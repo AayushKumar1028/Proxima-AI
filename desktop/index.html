@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Proxima — Desktop Studio</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <div class="bg" aria-hidden="true">
+    <span class="bg-glow"></span>
+    <span class="bg-glow two"></span>
+    <span class="bg-grid"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand-block">
+      <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect width="28" height="28" rx="8" fill="#ff6a3d" fill-opacity=".14" />
+        <ellipse cx="14" cy="14" rx="9.5" ry="5.2" transform="rotate(-28 14 14)" stroke="#ff6a3d" stroke-width="1.7" />
+        <circle cx="21.4" cy="8.2" r="2.7" fill="#ff6a3d" />
+      </svg>
+      <div class="brand-copy">
+        <span class="brand-name">Proxima</span>
+        <span class="brand-sub">Desktop studio</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="backend-chip" id="backend-chip" data-state="idle" title="Current backend URL">
+        <span class="chip-dot" aria-hidden="true"></span>
+        <span class="chip-label">Backend</span>
+        <span class="chip-url" id="backend-chip-url">http://100.123.97.38:8000</span>
+      </div>
+      <button type="button" class="btn btn-ghost" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z" />
+        </svg>
+        <span>Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="settings-drawer" id="settings-panel" hidden aria-label="Backend settings">
+    <div class="settings-inner">
+      <div class="settings-copy">
+        <p class="eyebrow">Connection</p>
+        <h2>Backend settings</h2>
+        <p>Prompts and downloads go to this address. Local files stay on this computer; the address is saved in this app's local storage.</p>
+      </div>
+      <form id="settings-form" class="settings-form" novalidate>
+        <label class="field" for="backend-url">
+          <span>Backend URL</span>
+          <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://100.123.97.38:8000" />
+        </label>
+        <div class="settings-actions">
+          <button type="submit" class="btn btn-primary btn-small">Save URL</button>
+          <button type="button" class="btn btn-secondary btn-small" id="settings-reset">Reset to Dell G15</button>
+          <button type="button" class="btn btn-secondary btn-small" id="settings-test">Test connection</button>
+        </div>
+        <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://100.123.97.38:8000 over Tailscale.</p>
+      </form>
+    </div>
+  </section>
+
+  <main class="shell" id="workspace">
+    <aside class="rail" aria-label="Workflows and notes">
+      <p class="rail-title">Workflows</p>
+      <div class="nav" role="tablist" aria-label="Proxima workflows" aria-orientation="vertical">
+        <button class="nav-item" type="button" role="tab" id="tab-rewrite" aria-selected="true" aria-controls="panel-rewrite" data-tab="rewrite">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" /><path d="M14.5 5.5l3 3" /><path d="M13 20h7" /></svg>
+          </span>
+          <span class="nav-text"><strong>Website rewriter</strong><small>Local files · /api/rewrite</small></span>
+        </button>
+        <button class="nav-item" type="button" role="tab" id="tab-pptx" aria-selected="false" aria-controls="panel-pptx" data-tab="pptx" tabindex="-1">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="M7.5 8.5h6M7.5 12h9.5" /></svg>
+          </span>
+          <span class="nav-text"><strong>PowerPoint</strong><small>Deck download · /api/pptx</small></span>
+        </button>
+        <button class="nav-item" type="button" role="tab" id="tab-study" aria-selected="false" aria-controls="panel-study" data-tab="study" tabindex="-1">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="13" height="15" rx="2" /><path d="M4 7v12a2 2 0 0 0 2 2h10" /><path d="M10.5 8.5h6M10.5 12h4" /></svg>
+          </span>
+          <span class="nav-text"><strong>Study kit</strong><small>Markdown download · /api/study</small></span>
+        </button>
+        <button class="nav-item" type="button" role="tab" id="tab-model" aria-selected="false" aria-controls="panel-model" data-tab="model" tabindex="-1">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
+          </span>
+          <span class="nav-text"><strong>3D part</strong><small>STL download · /api/model</small></span>
+        </button>
+      </div>
+
+      <div class="rail-card">
+        <p class="eyebrow">How it works</p>
+        <ol class="pipeline">
+          <li><span>Local file</span><small>Read on your ThinkPad</small></li>
+          <li><span>Proxima backend</span><small>Dell G15 · Tailscale</small></li>
+          <li><span>Native save</span><small>Written straight to disk</small></li>
+        </ol>
+      </div>
+      <p class="rail-foot">File access uses native dialogs only. No broad disk scope is granted.</p>
+    </aside>
+
+    <div class="workspace">
+      <!-- Website Rewriter -->
+      <section class="panel" id="panel-rewrite" role="tabpanel" aria-labelledby="tab-rewrite">
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow">Local file workflow</p>
+            <h1>Website rewriter</h1>
+            <p class="panel-lede">Pick a local file or folder, say what to change, and send the code to your Proxima backend. Save the rewritten file over the original or as a new copy.</p>
+          </div>
+          <span class="head-tag">/api/rewrite</span>
+        </header>
+
+        <section class="card" aria-labelledby="source-title">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="source-title">Local source</h2>
+              <p class="card-sub">Pick Local File / Folder. Reads and writes use the native dialog and fs plugins.</p>
+            </div>
+            <div class="button-row">
+              <button type="button" class="btn btn-secondary" id="pick-files">Pick file(s)…</button>
+              <button type="button" class="btn btn-secondary" id="pick-folder">Pick folder…</button>
+            </div>
+          </div>
+          <p class="inline-status" id="pick-status" role="status" aria-live="polite">No local file loaded yet.</p>
+          <div class="file-list" id="rewrite-file-list" role="group" aria-label="Loaded local files" hidden></div>
+
+          <div class="editor-grid" id="rewrite-editor" hidden>
+            <div class="field-col">
+              <div class="field-head">
+                <label class="field-label" for="rewrite-code">Original code</label>
+                <span class="meta-chip" id="rewrite-file-meta">—</span>
+              </div>
+              <textarea id="rewrite-code" class="code-area" spellcheck="false" placeholder="Load a file to see its code here."></textarea>
+            </div>
+            <div class="field-col">
+              <label class="field-label" for="rewrite-instructions">Rewrite instructions</label>
+              <textarea id="rewrite-instructions" rows="6" maxlength="2000" placeholder="e.g. Make this page responsive, keep the content, and switch the palette to warm charcoal with orange accents."></textarea>
+              <div class="prompt-row">
+                <button type="button" class="btn btn-primary" id="rewrite-run">
+                  <span class="spinner" aria-hidden="true" hidden></span>
+                  <span class="btn-label">Rewrite with Proxima</span>
+                </button>
+                <span class="meta-chip path-chip" id="rewrite-path" title="Selected file path"></span>
+              </div>
+              <p class="form-note">Sends the code and instructions to <span class="mono" id="rewrite-backend-echo">http://100.123.97.38:8000</span>. Nothing goes to another service.</p>
+            </div>
+          </div>
+          <div class="inline-status status-box" id="rewrite-status" role="status" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="card result-card" id="rewrite-result" aria-labelledby="rewrite-result-title" hidden>
+          <div class="card-head">
+            <div>
+              <p class="eyebrow" id="rewrite-provider">Rewritten</p>
+              <h2 class="card-title" id="rewrite-result-title">Rewritten code</h2>
+              <p class="card-sub" id="rewrite-result-sub">Review the result, then save it with a native dialog.</p>
+            </div>
+            <div class="button-row">
+              <button type="button" class="btn btn-secondary" id="rewrite-backup">Back up original…</button>
+              <button type="button" class="btn btn-primary" id="rewrite-save">Save rewritten…</button>
+            </div>
+          </div>
+          <label class="sr-only" for="rewrite-output">Rewritten code</label>
+          <textarea id="rewrite-output" class="code-area code-output" spellcheck="false"></textarea>
+          <p class="inline-status" id="rewrite-save-status" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+
+      <!-- PowerPoint -->
+      <section class="panel" id="panel-pptx" role="tabpanel" aria-labelledby="tab-pptx" hidden>
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow">Download workflow · .pptx</p>
+            <h1>PowerPoint deck</h1>
+            <p class="panel-lede">Write a topic and slide count. The backend builds a clean 16:9 deck, and this client saves the binary straight to this computer.</p>
+          </div>
+          <span class="head-tag">/api/pptx</span>
+        </header>
+
+        <section class="card">
+          <form id="pptx-form" class="form-stack">
+            <div class="form-grid">
+              <label class="field grow" for="pptx-topic">
+                <span>Deck topic</span>
+                <input id="pptx-topic" name="topic" type="text" maxlength="120" required placeholder="e.g. How heat pumps work" autocomplete="off" />
+              </label>
+              <label class="field narrow" for="pptx-slides">
+                <span>Slides</span>
+                <input id="pptx-slides" name="slide_count" type="number" min="1" max="12" step="1" value="6" required inputmode="numeric" />
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="pptx-submit">
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Generate deck &amp; Save…</span>
+              </button>
+              <span class="form-hint">Opens a native Save dialog, then writes with <span class="mono">writeFile</span>.</span>
+            </div>
+          </form>
+          <div class="inline-status status-box" id="pptx-status" role="status" aria-live="polite" hidden></div>
+          <div class="saved-card" id="pptx-result" hidden></div>
+        </section>
+      </section>
+
+      <!-- Study kit -->
+      <section class="panel" id="panel-study" role="tabpanel" aria-labelledby="tab-study" hidden>
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow">Download workflow · .md</p>
+            <h1>Study kit</h1>
+            <p class="panel-lede">Build short notes, active-recall cards, and a mini quiz. The kit comes back as Markdown, and this client writes it to the file you choose.</p>
+          </div>
+          <span class="head-tag">/api/study</span>
+        </header>
+
+        <section class="card">
+          <form id="study-form" class="form-stack">
+            <div class="form-grid">
+              <label class="field grow" for="study-topic">
+                <span>Topic</span>
+                <input id="study-topic" name="topic" type="text" maxlength="120" required placeholder="e.g. Photosynthesis" autocomplete="off" />
+              </label>
+              <label class="field narrow" for="study-count">
+                <span>Cards &amp; quiz</span>
+                <input id="study-count" name="count" type="number" min="3" max="8" step="1" value="5" required inputmode="numeric" />
+              </label>
+            </div>
+            <label class="field" for="study-notes">
+              <span>Your notes <em class="field-opt">(optional)</em></span>
+              <textarea id="study-notes" name="notes" rows="4" maxlength="6000" placeholder="Paste notes to quiz yourself on them. Leave blank for a revision framework."></textarea>
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="study-submit">
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Build study kit &amp; Save .md…</span>
+              </button>
+              <span class="form-hint">Opens a native Save dialog, then writes with <span class="mono">writeTextFile</span>.</span>
+            </div>
+          </form>
+          <div class="inline-status status-box" id="study-status" role="status" aria-live="polite" hidden></div>
+          <div class="study-result" id="study-result" hidden></div>
+        </section>
+      </section>
+
+      <!-- 3D part -->
+      <section class="panel" id="panel-model" role="tabpanel" aria-labelledby="tab-model" hidden>
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow">Download workflow · .stl</p>
+            <h1>3D part</h1>
+            <p class="panel-lede">Set the size of a printable phone stand, or describe a part in words. OpenSCAD compiles a real STL on the backend, and this client saves the binary to disk.</p>
+          </div>
+          <span class="head-tag">/api/model</span>
+        </header>
+
+        <section class="card">
+          <form id="model-form" class="form-stack">
+            <fieldset class="segmented" aria-label="Model input mode">
+              <legend class="sr-only">Model input mode</legend>
+              <label><input type="radio" name="model-mode" value="dims" checked /><span>Dimensions</span></label>
+              <label><input type="radio" name="model-mode" value="prompt" /><span>Prompt</span></label>
+            </fieldset>
+
+            <div id="model-dims">
+              <div class="dim-grid">
+                <label class="field" for="model-width"><span>Width (mm)</span><input id="model-width" type="number" min="30" max="400" step="1" value="100" inputmode="decimal" /></label>
+                <label class="field" for="model-depth"><span>Depth (mm)</span><input id="model-depth" type="number" min="50" max="400" step="1" value="120" inputmode="decimal" /></label>
+                <label class="field" for="model-height"><span>Back height (mm)</span><input id="model-height" type="number" min="30" max="400" step="1" value="150" inputmode="decimal" /></label>
+                <label class="field" for="model-thickness"><span>Wall (mm)</span><input id="model-thickness" type="number" min="2" max="30" step="0.5" value="6" inputmode="decimal" /></label>
+                <label class="field" for="model-lip"><span>Lip (mm)</span><input id="model-lip" type="number" min="3" max="80" step="1" value="18" inputmode="decimal" /></label>
+                <label class="field" for="model-lean"><span>Lean (°)</span><input id="model-lean" type="number" min="0" max="45" step="1" value="15" inputmode="decimal" /></label>
+              </div>
+              <p class="form-hint">Phone stand template in millimetres and degrees. Width 30–400, depth 50–400, back height 30–400.</p>
+            </div>
+            <div id="model-prompt-wrap" hidden>
+              <label class="field" for="model-prompt">
+                <span>Describe the part</span>
+                <textarea id="model-prompt" rows="4" maxlength="500" placeholder="e.g. A wall hook for a 25 mm broom handle with two 4 mm screw holes."></textarea>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="model-submit">
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Compile STL &amp; Save…</span>
+              </button>
+              <span class="form-hint">Opens a native Save dialog, then writes binary with <span class="mono">writeFile</span>.</span>
+            </div>
+          </form>
+          <div class="inline-status status-box" id="model-status" role="status" aria-live="polite" hidden></div>
+          <div class="saved-card" id="model-result" hidden></div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-foot">
+    <span>Proxima Desktop · local files + Tailscale backend</span>
+    <span class="mono">Tauri v2 · fs · dialog · http</span>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# NEVER commit saved Gemini login sessions or secrets
+browser_profile/
+.env
+.freebuff/
+
+# Python & Node/Rust build artifacts
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+desktop/src-tauri/target/
+
+# Temp generated files
+*.pptx
+*.stl
+*.scad
+*.mp4

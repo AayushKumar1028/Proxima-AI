@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Proxima — Your one-stop shop for everything but AI slop.</title>
+<meta name="description" content="Proxima turns a topic into a clean slide deck, a study kit, a printable STL, or a short research brief. Zero API keys. Zero AI slop.">
+<meta name="theme-color" content="#090b0e">
+<meta name="application-name" content="Proxima">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Proxima">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+:root{
+  --bg:#090b0e;
+  --bg-2:#0d1015;
+  --panel:#11151b;
+  --panel-2:#151a22;
+  --stage:#0c0f14;
+  --input:#0a0d12;
+  --line:rgba(255,255,255,.085);
+  --line-strong:rgba(255,255,255,.16);
+  --ink:#f2f4f0;
+  --muted:#9aa4af;
+  --faint:#8b97a4;
+  --accent:#ff6a3d;
+  --accent-hi:#ff8159;
+  --accent-ink:#190b05;
+  --accent-soft:rgba(255,106,61,.12);
+  --accent-line:rgba(255,106,61,.48);
+  --ok:#7fe0a5;
+  --ok-soft:rgba(127,224,165,.12);
+  --danger:#ff9d8a;
+  --danger-soft:rgba(255,110,85,.11);
+  --radius:18px;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:dark;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+h1,h2,h3,h4,p,dl,dd,ol,ul,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+a{color:inherit}
+svg{display:block}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4,p,li,dd,a,button,label,span{overflow-wrap:break-word}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+input:focus-visible,textarea:focus-visible{outline:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:-9999px;top:0;z-index:30;padding:12px 16px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:700;text-decoration:none;border-radius:0 0 10px 0}
+.skip:focus{left:0}
+.wrap{width:100%;max-width:1280px;margin:0 auto;padding-left:24px;padding-right:24px}
+
+/* Ambient background */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse 90% 55% at 50% -10%,#151b23 0%,var(--bg) 62%)}
+.bg-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.036) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.036) 1px,transparent 1px);background-size:60px 60px;-webkit-mask-image:radial-gradient(ellipse 85% 70% at 50% 0%,#000 0%,transparent 78%);mask-image:radial-gradient(ellipse 85% 70% at 50% 0%,#000 0%,transparent 78%)}
+.bg-glow{position:absolute;top:-220px;right:-160px;width:640px;height:640px;border-radius:50%;background:radial-gradient(circle,rgba(255,106,61,.17) 0%,rgba(255,106,61,.05) 38%,transparent 70%);filter:blur(8px);pointer-events:none}
+.bg-glow.two{top:auto;right:auto;bottom:-360px;left:-220px;width:620px;height:620px;background:radial-gradient(circle,rgba(255,106,61,.08) 0%,transparent 68%)}
+
+/* Header */
+.site-head{position:sticky;top:0;z-index:20;background:rgba(9,11,14,.9);border-bottom:1px solid var(--line)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .site-head{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(9,11,14,.78)}
+}
+.head-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:750;font-size:19px;letter-spacing:-.03em;min-height:44px}
+.brand-mark{width:28px;height:28px;flex:none}
+.head-meta{display:flex;align-items:center;gap:8px;min-width:0}
+.net-chip{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.025);font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--muted)}
+.chip-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(127,224,165,.12)}
+.net-chip[data-online="false"] .chip-dot{background:var(--danger);box-shadow:none}
+.net-chip[data-online="false"]{color:var(--danger)}
+
+/* Hero */
+.hero{padding-top:56px;padding-bottom:42px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:44px;align-items:end}
+.kicker{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+.kicker::before{content:"";width:18px;height:1px;background:var(--accent)}
+h1{font-size:clamp(2.35rem,6.5vw,4.9rem);line-height:1;letter-spacing:-.055em;font-weight:800;max-width:15ch}
+h1 .slop{color:var(--accent);white-space:nowrap}
+.lede{margin-top:22px;max-width:58ch;color:var(--muted);font-size:clamp(1rem,1.25vw,1.13rem);line-height:1.6}
+.hero-points{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.hero-points li{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;font-family:var(--mono);font-size:11px;color:var(--muted);background:rgba(255,255,255,.02)}
+.hero-points li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.hero-card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.hero-card-top{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);padding-bottom:14px;border-bottom:1px solid var(--line)}
+.hero-card-top::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.pipeline{display:grid;gap:0;margin-top:4px}
+.pipeline li{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.055);font-size:13.5px;color:var(--ink)}
+.pipeline li:last-child{border-bottom:0}
+.pipeline .p-label{display:inline-flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+.pipeline .p-label::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--faint)}
+.pipeline .p-meta{font-family:var(--mono);font-size:11px;color:var(--faint);text-align:right;overflow-wrap:anywhere}
+.hero-card-foot{margin-top:8px;padding-top:13px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+
+/* Workbench */
+.workbench{padding-bottom:56px}
+.console{background:linear-gradient(180deg,rgba(19,24,32,.94),rgba(14,18,24,.96));border:1px solid var(--line);border-radius:22px;box-shadow:0 34px 90px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.045);overflow:hidden}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);background:rgba(7,9,12,.42);-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1 0 auto;min-height:54px;padding:12px 22px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:14px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;transition:color .18s ease,background-color .18s ease}
+.tab svg{width:17px;height:17px;flex:none;opacity:.8}
+.tab:hover{color:var(--ink);background:rgba(255,255,255,.025)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:linear-gradient(180deg,rgba(255,106,61,.07),transparent)}
+.tab[aria-selected="true"] svg{color:var(--accent);opacity:1}
+.tab .tab-count{font-family:var(--mono);font-size:10px;color:var(--faint);margin-left:1px}
+.panel{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);min-height:480px}
+.panel-brief{padding:36px 32px 30px;display:flex;flex-direction:column;justify-content:flex-start;gap:0}
+.panel-stage{position:relative;padding:30px 28px;background:radial-gradient(120% 100% at 100% 0%,rgba(255,106,61,.055),transparent 55%),var(--stage);border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.panel-brief h2{margin-top:9px;font-size:clamp(1.55rem,2.4vw,2.05rem);line-height:1.08;letter-spacing:-.035em;font-weight:750}
+.panel-brief .panel-desc{margin-top:11px;color:var(--muted);font-size:14.5px;line-height:1.55;max-width:44ch}
+.form{display:grid;gap:15px;margin-top:24px}
+.field{display:grid;gap:6px;min-width:0}
+.field>span,.field-label{font-size:12px;font-weight:650;letter-spacing:.02em;color:var(--muted)}
+.field-opt{font-style:normal;font-weight:500;color:var(--faint)}
+.field input,.field textarea{width:100%;min-height:46px;padding:11px 12px;background:var(--input);border:1px solid var(--line-strong);border-radius:10px;color:var(--ink);font-size:16px;line-height:1.4;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;appearance:none;-webkit-appearance:none}
+.field textarea{min-height:92px;resize:vertical}
+.field input::placeholder,.field textarea::placeholder{color:#7d8894;opacity:1}
+.field input:hover,.field textarea:hover{border-color:rgba(255,255,255,.24)}
+.field input:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,106,61,.17);background:#0b0f15}
+.field input[type="number"]{font-variant-numeric:tabular-nums}
+.field-row{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:12px}
+.field-row.model-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.field-hint{margin-top:-7px;font-size:12px;color:var(--faint);line-height:1.45}
+.form-note{display:flex;gap:8px;align-items:flex-start;margin-top:15px;font-size:12px;line-height:1.5;color:var(--faint)}
+.form-note::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none;margin-top:6px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:11px 18px;border-radius:10px;border:1px solid transparent;font-size:14.5px;font-weight:700;letter-spacing:-.005em;line-height:1.2;text-decoration:none;white-space:nowrap;transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .12s ease,opacity .16s ease}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 26px rgba(255,106,61,.18)}
+.btn-primary:hover{background:var(--accent-hi)}
+.btn-secondary{background:var(--panel-2);border-color:var(--line-strong);color:var(--ink)}
+.btn-secondary:hover{border-color:var(--accent-line);background:#19202a}
+.btn-small{min-height:40px;padding:8px 14px;font-size:13px}
+.btn:disabled,.btn[disabled]{opacity:.62;cursor:wait;transform:none}
+.btn .btn-label{display:inline-block}
+.spinner{display:inline-block;width:14px;height:14px;flex:none;border:2px solid rgba(255,255,255,.24);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+.btn-primary .spinner{border-color:rgba(25,11,5,.25);border-top-color:var(--accent-ink)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Segmented control */
+.segmented{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--input);border:1px solid var(--line);border-radius:11px;width:fit-content;max-width:100%}
+.segmented label{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap}
+.segmented label span{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:36px;padding:6px 16px;border-radius:8px;font-size:13px;font-weight:650;color:var(--muted);transition:background-color .16s ease,color .16s ease}
+.segmented input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.segmented input:checked+span{color:var(--ink);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.segmented input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.segmented-mode{margin-bottom:2px}
+
+/* Stage */
+.stage-empty{display:flex;flex-direction:column;align-items:flex-start;gap:14px;max-width:38ch;margin:0 auto;width:100%}
+.stage-art{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(150deg,rgba(255,106,61,.14),rgba(255,255,255,.02));color:var(--accent)}
+.stage-art svg{width:27px;height:27px}
+.stage-empty h3{font-size:19px;letter-spacing:-.025em;line-height:1.2;font-weight:700}
+.stage-empty p{font-size:13.5px;line-height:1.6;color:var(--muted);max-width:36ch}
+.stage-rule{width:100%;height:1px;background:linear-gradient(90deg,var(--line-strong),transparent);margin:2px 0}
+.stage-hint{display:flex;flex-wrap:wrap;gap:7px}
+.stage-hint span{font-family:var(--mono);font-size:10.5px;color:var(--faint);padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+.status{display:flex;align-items:flex-start;gap:11px;width:100%;padding:15px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);color:var(--muted);font-size:13.5px;line-height:1.55}
+.status[data-state="loading"]{color:var(--ink);border-color:rgba(255,106,61,.26);background:rgba(255,106,61,.055)}
+.status[data-state="loading"] .spinner{margin-top:2px}
+.status[data-state="error"]{color:var(--danger);border-color:rgba(255,110,85,.28);background:var(--danger-soft)}
+.status .status-text{min-width:0}
+.status .status-sub{display:block;margin-top:3px;color:var(--muted);font-size:12.5px}
+.result{width:100%;min-width:0}
+
+/* File result */
+.file-card{display:grid;gap:15px;padding:20px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}
+.file-head{display:flex;align-items:flex-start;gap:13px;min-width:0}
+.file-icon{display:flex;align-items:center;justify-content:center;width:46px;height:46px;flex:none;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(255,106,61,.25);color:var(--accent)}
+.file-icon svg{width:22px;height:22px}
+.file-text{min-width:0}
+.file-kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--ok);font-weight:600}
+.file-name{margin-top:3px;font-family:var(--mono);font-size:13.5px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.file-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.file-meta span{padding:3px 8px;border:1px solid var(--line);border-radius:999px;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.file-note{font-size:12.5px;line-height:1.55;color:var(--faint)}
+.result-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* Study result */
+.study-result{display:grid;gap:18px}
+.result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.result-head h3{font-size:clamp(1.3rem,2.2vw,1.65rem);line-height:1.15;letter-spacing:-.03em;margin-top:5px;font-weight:750}
+.study-summary{font-size:14.5px;line-height:1.6;color:var(--ink);padding-left:13px;border-left:2px solid var(--accent)}
+.study-section-title{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:600;margin-bottom:9px}
+.study-section-title .count{color:var(--accent)}
+.study-points{display:grid;gap:7px}
+.study-points li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+.study-points li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.flash-grid{display:grid;gap:8px}
+.flash{border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.022);overflow:hidden}
+.flash summary{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;cursor:pointer;list-style:none;font-size:13.5px;line-height:1.5;font-weight:600;color:var(--ink);min-height:44px}
+.flash summary::-webkit-details-marker{display:none}
+.flash .q-tag{font-family:var(--mono);font-size:10px;color:var(--accent);border:1px solid rgba(255,106,61,.3);border-radius:5px;padding:1px 5px;margin-top:2px;flex:none}
+.flash summary::after{content:"+";margin-left:auto;color:var(--faint);font-family:var(--mono);font-size:15px;line-height:1.2;flex:none;padding-left:8px}
+.flash[open] summary::after{content:"–"}
+.flash[open] summary{border-bottom:1px solid var(--line)}
+.flash-back{padding:11px 13px 13px 13px;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.quiz-list{display:grid;gap:14px}
+.quiz-item{padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.022)}
+.quiz-q{display:flex;gap:9px;font-size:13.5px;font-weight:650;line-height:1.5;color:var(--ink)}
+.quiz-num{font-family:var(--mono);font-size:11px;color:var(--accent);padding-top:2px;flex:none}
+.choices{display:grid;gap:7px;margin-top:11px}
+.choice{display:flex;align-items:flex-start;gap:9px;width:100%;min-height:42px;padding:9px 11px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--input);color:var(--muted);font-size:13px;line-height:1.45;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.choice .choice-letter{font-family:var(--mono);font-size:11px;color:var(--faint);flex:none;padding-top:1px}
+.choice:not(:disabled):hover{border-color:var(--accent-line);color:var(--ink);background:rgba(255,106,61,.055)}
+.choice:disabled{cursor:default;opacity:.72}
+.choice.is-correct{border-color:rgba(127,224,165,.52);background:var(--ok-soft);color:var(--ink);opacity:1}
+.choice.is-correct .choice-letter{color:var(--ok)}
+.choice.is-wrong{border-color:rgba(255,110,85,.5);background:var(--danger-soft);color:var(--ink);opacity:1}
+.choice.is-wrong .choice-letter{color:var(--danger)}
+.quiz-feedback{margin-top:10px;padding:10px 11px;border-left:2px solid var(--accent);background:rgba(255,255,255,.025);border-radius:0 8px 8px 0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.quiz-feedback strong{color:var(--ink);font-weight:650}
+
+/* Research result */
+.research-result{display:grid;gap:14px}
+.research-query{font-family:var(--mono);font-size:11.5px;line-height:1.55;color:var(--faint);padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.022);overflow-wrap:anywhere}
+.research-text{white-space:pre-wrap;font-size:14px;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}
+.research-text strong{color:var(--ink)}
+.research-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--faint);padding-top:2px}
+.research-foot::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ok)}
+
+/* Footer */
+.site-foot{border-top:1px solid var(--line);padding-top:22px;padding-bottom:34px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--faint);font-size:12px}
+.site-foot .mono{font-family:var(--mono);font-size:11px}
+.noscript{max-width:1280px;margin:0 auto 24px;padding:14px 18px;border:1px solid rgba(255,106,61,.35);border-radius:12px;background:var(--accent-soft);color:var(--ink);font-size:14px}
+
+/* Responsive */
+@media (max-width:980px){
+  .hero{padding-top:40px;padding-bottom:34px}
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  h1{max-width:17ch}
+  .hero-card{max-width:560px}
+  .panel{grid-template-columns:1fr;min-height:0}
+  .panel-brief{padding:28px 26px 24px}
+  .panel-stage{border-left:0;border-top:1px solid var(--line);padding:26px;min-height:280px;justify-content:flex-start}
+  .stage-empty{margin:0;max-width:44ch}
+  .result{max-width:720px}
+}
+@media (max-width:620px){
+  .wrap{padding-left:14px;padding-right:14px}
+  .head-inner{min-height:58px}
+  .brand{font-size:18px}
+  .hero{padding-top:30px;padding-bottom:26px}
+  .kicker{margin-bottom:14px;font-size:10.5px}
+  h1{font-size:clamp(2.15rem,11vw,3.2rem);letter-spacing:-.05em}
+  .lede{margin-top:16px;font-size:15.5px}
+  .hero-points{margin-top:18px;gap:6px}
+  .hero-points li{font-size:10px;padding:5px 9px}
+  .hero-card{padding:14px;border-radius:15px}
+  .pipeline li{font-size:12.5px;padding:8px 0;gap:8px}
+  .pipeline .p-meta{font-size:10px}
+  .workbench{padding-bottom:38px}
+  .console{border-radius:17px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;overflow-x:visible}
+  .tab{min-height:46px;padding:10px 12px;font-size:12.5px;gap:6px;justify-content:flex-start;text-align:left;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+  .tab:nth-child(2n){border-right:0}
+  .tab[aria-selected="true"]{border-bottom-color:var(--accent)}
+  .tab svg{width:15px;height:15px}
+  .tab .tab-count{display:none}
+  .panel-brief{padding:22px 17px 20px}
+  .panel-brief h2{font-size:1.5rem}
+  .panel-desc{font-size:13.5px}
+  .form{gap:13px;margin-top:19px}
+  .field-row{grid-template-columns:minmax(0,1fr) 88px;gap:9px}
+  .field-row.model-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .field input,.field textarea{min-height:46px;font-size:16px}
+  .btn{min-height:48px;font-size:14px}
+  .panel-stage{padding:20px 15px;min-height:240px}
+  .stage-empty{gap:11px}
+  .stage-art{width:48px;height:48px;border-radius:13px}
+  .stage-art svg{width:23px;height:23px}
+  .stage-empty h3{font-size:17px}
+  .stage-empty p{font-size:13px}
+  .status{padding:13px 13px;font-size:13px}
+  .file-card{padding:15px;gap:12px}
+  .file-icon{width:40px;height:40px;border-radius:10px}
+  .file-name{font-size:12.5px}
+  .result-head{gap:10px}
+  .study-summary{font-size:13.5px}
+  .flash summary,.quiz-q,.quiz-feedback{font-size:13px}
+  .flash-back{font-size:13px}
+  .choice{font-size:12.5px}
+  .site-foot{padding-top:18px;padding-bottom:26px;font-size:11.5px}
+}
+@media (max-width:380px){
+  .field-row{grid-template-columns:1fr}
+  .field-row.model-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero-points li:nth-child(3){display:none}
+  .tab{padding:10px 12px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+  .spinner{animation:none;border-top-color:var(--accent);opacity:.8}
+  .btn:active{transform:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to tools</a>
+<div class="bg" aria-hidden="true"><div class="bg-glow"></div><div class="bg-glow two"></div><div class="bg-grid"></div></div>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="#top" aria-label="Proxima home">
+      <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect width="28" height="28" rx="8" fill="#ff6a3d" fill-opacity=".14"/>
+        <ellipse cx="14" cy="14" rx="9.5" ry="5.2" transform="rotate(-28 14 14)" stroke="#ff6a3d" stroke-width="1.7"/>
+        <circle cx="21.4" cy="8.2" r="2.7" fill="#ff6a3d"/>
+      </svg>
+      <span>Proxima</span>
+    </a>
+    <div class="head-meta">
+      <span class="net-chip" id="net-chip" data-online="true" aria-live="polite"><span class="chip-dot" aria-hidden="true"></span><span id="net-label">Online</span></span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" id="top" aria-labelledby="hero-title">
+    <div class="hero-grid">
+      <div>
+        <p class="kicker">Local AI studio · zero API keys</p>
+        <h1 id="hero-title">Your one-stop shop for everything but <span class="slop">AI slop.</span></h1>
+        <p class="lede">Turn one topic into a clean slide deck, a study kit that tests you, a printable STL, or a short research brief. Your browser session does the work, and local Ollama catches the fallback.</p>
+        <ul class="hero-points" aria-label="What Proxima runs on">
+          <li>Your own hardware</li>
+          <li>0 API keys</li>
+          <li>1 small PWA</li>
+        </ul>
+      </div>
+      <aside class="hero-card" aria-label="How Proxima works">
+        <div class="hero-card-top">Studio pipeline</div>
+        <ol class="pipeline">
+          <li><span class="p-label">Prompt</span><span class="p-meta">topic → brief</span></li>
+          <li><span class="p-label">Playbook</span><span class="p-meta">.agents/skills</span></li>
+          <li><span class="p-label">Browser worker</span><span class="p-meta">gemini.google.com</span></li>
+          <li><span class="p-label">Fallback</span><span class="p-meta">ollama · llama3.2:3b</span></li>
+        </ol>
+        <p class="hero-card-foot">No API keys, no cloud bill. Files come straight back to you.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="workbench wrap" aria-label="Proxima tools">
+    <div class="console">
+      <div class="tabs" role="tablist" aria-label="Choose a tool">
+        <button class="tab" type="button" role="tab" id="tab-pptx" aria-selected="true" aria-controls="panel-pptx" data-tab="pptx">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>PowerPoint</span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-study" aria-selected="false" aria-controls="panel-study" tabindex="-1" data-tab="study">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10.5 8.5h6M10.5 12h4"/></svg><span>Study Prep</span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-model" aria-selected="false" aria-controls="panel-model" tabindex="-1" data-tab="model">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>3D CAD</span>
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-research" aria-selected="false" aria-controls="panel-research" tabindex="-1" data-tab="research">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg><span>Research</span>
+        </button>
+      </div>
+
+      <!-- PowerPoint -->
+      <section class="panel" id="panel-pptx" role="tabpanel" aria-labelledby="tab-pptx" data-panel="pptx">
+        <div class="panel-brief">
+          <p class="eyebrow">Deck studio</p>
+          <h2>PowerPoint deck</h2>
+          <p class="panel-desc">A clean 16:9 deck with a cover, clear headlines, and short bullets. Built in memory and streamed as a .pptx file.</p>
+          <form class="form" id="pptx-form">
+            <div class="field-row">
+              <label class="field" for="pptx-topic"><span>Deck topic</span><input id="pptx-topic" name="topic" type="text" maxlength="120" required placeholder="e.g. How heat pumps work" autocomplete="off"></label>
+              <label class="field" for="pptx-count"><span>Slides</span><input id="pptx-count" name="slide_count" type="number" min="1" max="12" step="1" value="6" required inputmode="numeric"></label>
+            </div>
+            <button class="btn btn-primary" type="submit"><span class="btn-label">Build deck</span></button>
+          </form>
+          <p class="form-note">Runs in your signed-in Gemini browser session. Falls back to local Ollama when needed.</p>
+        </div>
+        <div class="panel-stage">
+          <div class="stage-empty" id="pptx-empty">
+            <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7.5 8.5h6M7.5 12h9.5"/><path d="M8 21h8M12 17v4"/></svg></span>
+            <h3>Your deck will land here</h3>
+            <p>Pick a topic and a slide count. Proxima writes the outline with the powerpoint-designer playbook, then builds each slide.</p>
+            <div class="stage-rule"></div>
+            <div class="stage-hint" aria-hidden="true"><span>.pptx</span><span>16:9</span><span>1–12 slides</span></div>
+          </div>
+          <div class="status" id="pptx-status" role="status" aria-live="polite" hidden></div>
+          <div class="result" id="pptx-result" hidden></div>
+        </div>
+      </section>
+
+      <!-- Study -->
+      <section class="panel" id="panel-study" role="tabpanel" aria-labelledby="tab-study" data-panel="study" hidden>
+        <div class="panel-brief">
+          <p class="eyebrow">Recall studio</p>
+          <h2>Study kit</h2>
+          <p class="panel-desc">Short notes, active-recall flashcards, and a mini quiz. Tap a card to flip it, answer the quiz, or save the whole kit as Markdown.</p>
+          <form class="form" id="study-form">
+            <div class="field-row">
+              <label class="field" for="study-topic"><span>Topic</span><input id="study-topic" name="topic" type="text" maxlength="120" required placeholder="e.g. Photosynthesis" autocomplete="off"></label>
+              <label class="field" for="study-count"><span>Cards &amp; quiz</span><input id="study-count" name="count" type="number" min="3" max="8" step="1" value="5" required inputmode="numeric"></label>
+            </div>
+            <label class="field" for="study-notes"><span>Your notes <em class="field-opt">(optional)</em></span><textarea id="study-notes" name="notes" maxlength="6000" rows="4" placeholder="Paste notes to quiz yourself on them. Leave blank for a revision framework."></textarea></label>
+            <button class="btn btn-primary" type="submit"><span class="btn-label">Make study kit</span></button>
+          </form>
+          <p class="form-note">Notes stay the source of truth. With no notes, Proxima labels the kit as a study framework.</p>
+        </div>
+        <div class="panel-stage">
+          <div class="stage-empty" id="study-empty">
+            <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10.5 8.5h6M10.5 12h4"/></svg></span>
+            <h3>Your study kit will land here</h3>
+            <p>Get a summary, key points, flip cards, and a mini quiz. One tap saves a print-ready Markdown file.</p>
+            <div class="stage-rule"></div>
+            <div class="stage-hint" aria-hidden="true"><span>flashcards</span><span>quiz</span><span>.md</span></div>
+          </div>
+          <div class="status" id="study-status" role="status" aria-live="polite" hidden></div>
+          <div class="result" id="study-result" hidden></div>
+        </div>
+      </section>
+
+      <!-- 3D CAD -->
+      <section class="panel" id="panel-model" role="tabpanel" aria-labelledby="tab-model" data-panel="model" hidden>
+        <div class="panel-brief">
+          <p class="eyebrow">Part studio</p>
+          <h2>3D CAD → STL</h2>
+          <p class="panel-desc">Set the sizes for a printable phone stand, or describe a part in words. OpenSCAD compiles a real STL and deletes the temp files.</p>
+          <form class="form" id="model-form">
+            <fieldset class="segmented segmented-mode" aria-label="Model input mode">
+              <legend class="sr-only">Model input mode</legend>
+              <label><input type="radio" name="model-mode" value="dims" checked><span>Dimensions</span></label>
+              <label><input type="radio" name="model-mode" value="prompt"><span>Prompt</span></label>
+            </fieldset>
+            <div id="model-dims">
+              <div class="field-row model-grid">
+                <label class="field" for="model-width"><span>Width (mm)</span><input id="model-width" type="number" min="30" max="400" step="1" value="100" inputmode="decimal"></label>
+                <label class="field" for="model-depth"><span>Depth (mm)</span><input id="model-depth" type="number" min="50" max="400" step="1" value="120" inputmode="decimal"></label>
+                <label class="field" for="model-height"><span>Back height (mm)</span><input id="model-height" type="number" min="30" max="400" step="1" value="150" inputmode="decimal"></label>
+                <label class="field" for="model-thickness"><span>Wall (mm)</span><input id="model-thickness" type="number" min="2" max="30" step="0.5" value="6" inputmode="decimal"></label>
+                <label class="field" for="model-lip"><span>Lip (mm)</span><input id="model-lip" type="number" min="3" max="80" step="1" value="18" inputmode="decimal"></label>
+                <label class="field" for="model-lean"><span>Lean (°)</span><input id="model-lean" type="number" min="0" max="45" step="1" value="15" inputmode="decimal"></label>
+              </div>
+              <p class="field-hint">Phone stand template. Width 30–400, depth 50–400, back height 30–400.</p>
+            </div>
+            <div id="model-prompt-wrap" hidden>
+              <label class="field" for="model-prompt"><span>Describe the part</span><textarea id="model-prompt" maxlength="500" rows="4" placeholder="e.g. A wall hook for a 25 mm broom handle, with two 4 mm screw holes."></textarea></label>
+              <p class="field-hint">The openscad-cad playbook writes a self-contained script. OpenSCAD then checks and compiles it.</p>
+            </div>
+            <button class="btn btn-primary" type="submit"><span class="btn-label">Compile STL</span></button>
+          </form>
+          <p class="form-note">Uses OpenSCAD on the server. Dimensions must leave room for the device; the compiled file is checked before it is sent.</p>
+        </div>
+        <div class="panel-stage">
+          <div class="stage-empty" id="model-empty">
+            <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span>
+            <h3>Your STL will land here</h3>
+            <p>Start from the phone stand template or describe any printable part. Proxima writes the OpenSCAD script and compiles a real STL.</p>
+            <div class="stage-rule"></div>
+            <div class="stage-hint" aria-hidden="true"><span>.scad</span><span>OpenSCAD</span><span>.stl</span></div>
+          </div>
+          <div class="status" id="model-status" role="status" aria-live="polite" hidden></div>
+          <div class="result" id="model-result" hidden></div>
+        </div>
+      </section>
+
+      <!-- Research -->
+      <section class="panel" id="panel-research" role="tabpanel" aria-labelledby="tab-research" data-panel="research" hidden>
+        <div class="panel-brief">
+          <p class="eyebrow">Research desk</p>
+          <h2>Research brief</h2>
+          <p class="panel-desc">Send a question to the background worker. It returns a short brief with no invented sources, links, or numbers. You can switch tools while it runs.</p>
+          <form class="form" id="research-form">
+            <label class="field" for="research-query"><span>Research question</span><textarea id="research-query" name="query" minlength="2" maxlength="300" rows="3" required placeholder="e.g. Compare sodium-ion and LFP batteries for home storage."></textarea></label>
+            <button class="btn btn-primary" type="submit"><span class="btn-label">Start research</span></button>
+          </form>
+          <p class="form-note">The job runs in the background on the server and uses the same browser worker with Ollama fallback.</p>
+        </div>
+        <div class="panel-stage">
+          <div class="stage-empty" id="research-empty">
+            <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg></span>
+            <h3>Your brief will land here</h3>
+            <p>Ask a focused question. The background runner sends it through the browser worker and reports back when the answer is ready.</p>
+            <div class="stage-rule"></div>
+            <div class="stage-hint" aria-hidden="true"><span>background job</span><span>plain text</span></div>
+          </div>
+          <div class="status" id="research-status" role="status" aria-live="polite" hidden></div>
+          <div class="result" id="research-result" hidden></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <noscript><p class="noscript">Proxima needs JavaScript for its forms and downloads. Turn it on, then reload this page.</p></noscript>
+</main>
+
+<footer class="site-foot wrap">
+  <span>Proxima — zero API keys, zero slop.</span>
+  <span class="mono">Your hardware · Tailscale ready</span>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function formatBytes(bytes) {
+    if (!isFinite(bytes) || bytes < 1) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function providerLabel(provider) {
+    if (provider === 'gemini') return 'via Gemini browser';
+    if (provider === 'ollama') return 'via Ollama fallback';
+    if (provider === 'template') return 'dimensions template';
+    return '';
+  }
+
+  function filenameFrom(headers, fallback) {
+    var cd = headers.get('Content-Disposition') || '';
+    var match = /filename="?([^";]+)"?/i.exec(cd);
+    if (!match) return fallback;
+    return match[1].split(/[\\/]/).pop() || fallback;
+  }
+
+  function saveBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+
+  async function errorMessage(response) {
+    var detail = '';
+    try {
+      var data = await response.json();
+      if (typeof data.detail === 'string') {
+        detail = data.detail;
+      } else if (Array.isArray(data.detail)) {
+        detail = data.detail.map(function (item) { return item && item.msg ? item.msg : ''; }).filter(Boolean).join(' ');
+      }
+    } catch (error) { /* not JSON */ }
+    var base = 'Request failed (HTTP ' + response.status + ').';
+    return detail ? base + ' ' + detail : base;
+  }
+
+  function networkError(error) {
+    if (error && error.name === 'AbortError') {
+      return new Error('The request took too long. Check the server and try again.');
+    }
+    if (error && error.name === 'TypeError') {
+      return new Error('Cannot reach the Proxima server. Check that it is running and try again.');
+    }
+    return error instanceof Error ? error : new Error(String(error || 'Something went wrong.'));
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, timeoutMs || 420000);
+    var merged = Object.assign({}, options || {}, { signal: controller.signal });
+    try {
+      return await fetch(url, merged);
+    } catch (error) {
+      throw networkError(error);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function requestJSON(url, options, timeoutMs) {
+    var response = await fetchWithTimeout(url, options, timeoutMs);
+    if (!response.ok) throw new Error(await errorMessage(response));
+    return response.json();
+  }
+
+  async function requestBlob(url, options, timeoutMs) {
+    var response = await fetchWithTimeout(url, options, timeoutMs);
+    if (!response.ok) throw new Error(await errorMessage(response));
+    return { blob: await response.blob(), headers: response.headers };
+  }
+
+  function setBusy(button, busy, busyLabel) {
+    var label = button.querySelector('.btn-label');
+    if (!label) return;
+    if (busy) {
+      button.dataset.idleLabel = label.textContent;
+      label.textContent = busyLabel || 'Working…';
+      button.disabled = true;
+      button.classList.add('is-busy');
+    } else {
+      label.textContent = button.dataset.idleLabel || label.textContent;
+      button.disabled = false;
+      button.classList.remove('is-busy');
+    }
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function prepareStage(prefix) {
+    $('' + prefix + '-empty').hidden = true;
+    var status = $(prefix + '-status');
+    var result = $(prefix + '-result');
+    clearNode(status);
+    clearNode(result);
+    status.hidden = true;
+    status.removeAttribute('data-state');
+    result.hidden = true;
+    return { status: status, result: result };
+  }
+
+  function setStatus(status, message, state, sub) {
+    clearNode(status);
+    status.hidden = false;
+    status.dataset.state = state || '';
+    if (state === 'loading') {
+      var spin = el('span', 'spinner');
+      spin.setAttribute('aria-hidden', 'true');
+      status.appendChild(spin);
+    }
+    var body = el('span', 'status-text');
+    body.appendChild(el('span', '', message));
+    if (sub) body.appendChild(el('span', 'status-sub', sub));
+    status.appendChild(body);
+  }
+
+  function stageLoading(prefix, message, sub) {
+    var stage = prepareStage(prefix);
+    setStatus(stage.status, message, 'loading', sub);
+    return stage;
+  }
+
+  function stageError(prefix, message) {
+    var stage = prepareStage(prefix);
+    setStatus(stage.status, message, 'error');
+  }
+
+  function fileIcon(kind) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.6');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    if (kind === 'cube') {
+      path.setAttribute('d', 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9');
+    } else {
+      path.setAttribute('d', 'M6 3h8l4 4v14H6zM14 3v5h4M9 13h6M9 17h6');
+    }
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function showFileResult(prefix, options) {
+    var stage = prepareStage(prefix);
+    var card = el('div', 'file-card');
+    var head = el('div', 'file-head');
+    var icon = el('span', 'file-icon');
+    icon.appendChild(fileIcon(options.icon || 'file'));
+    head.appendChild(icon);
+    var text = el('div', 'file-text');
+    text.appendChild(el('p', 'file-kicker', options.kicker || 'File ready'));
+    text.appendChild(el('p', 'file-name', options.filename));
+    if (options.meta && options.meta.length) {
+      var meta = el('div', 'file-meta');
+      options.meta.forEach(function (item) { if (item) meta.appendChild(el('span', '', item)); });
+      text.appendChild(meta);
+    }
+    head.appendChild(text);
+    card.appendChild(head);
+    var actions = el('div', 'result-actions');
+    var again = el('button', 'btn btn-primary btn-small', 'Download again');
+    again.type = 'button';
+    again.addEventListener('click', function () { saveBlob(options.blob, options.filename); });
+    actions.appendChild(again);
+    card.appendChild(actions);
+    card.appendChild(el('p', 'file-note', options.note || ''));
+    stage.result.appendChild(card);
+    stage.result.hidden = false;
+    if (options.autoDownload) saveBlob(options.blob, options.filename);
+  }
+
+  /* ---- Tabs ---- */
+  var tabs = $$('.tab');
+  var panels = $$('.panel');
+  function activateTab(name, focus) {
+    tabs.forEach(function (tab) {
+      var active = tab.dataset.tab === name;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.tabIndex = active ? 0 : -1;
+      if (active && focus) tab.focus();
+    });
+    panels.forEach(function (panel) {
+      panel.hidden = panel.dataset.panel !== name;
+    });
+  }
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { activateTab(tab.dataset.tab, false); });
+    tab.addEventListener('keydown', function (event) {
+      var next = null;
+      if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
+      else if (event.key === 'ArrowLeft') next = tabs[(index - 1 + tabs.length) % tabs.length];
+      else if (event.key === 'Home') next = tabs[0];
+      else if (event.key === 'End') next = tabs[tabs.length - 1];
+      if (next) {
+        event.preventDefault();
+        activateTab(next.dataset.tab, true);
+      }
+    });
+  });
+
+  /* ---- Network chip ---- */
+  var netChip = $('net-chip');
+  var netLabel = $('net-label');
+  function updateNet() {
+    var online = navigator.onLine !== false;
+    netChip.dataset.online = online ? 'true' : 'false';
+    netLabel.textContent = online ? 'Online' : 'Offline';
+    netChip.setAttribute('aria-label', online ? 'Network online' : 'Network offline');
+  }
+  window.addEventListener('online', updateNet);
+  window.addEventListener('offline', updateNet);
+  updateNet();
+
+  /* ---- PowerPoint ---- */
+  $('pptx-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var button = form.querySelector('button[type="submit"]');
+    var payload = {
+      topic: $('pptx-topic').value.trim(),
+      slide_count: Number($('pptx-count').value)
+    };
+    setBusy(button, true, 'Building deck…');
+    stageLoading('pptx', 'Building your deck…', 'The browser session writes each slide. This can take a minute.');
+    try {
+      var result = await requestBlob('/api/pptx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      var filename = filenameFrom(result.headers, 'proxima-deck.pptx');
+      var slides = result.headers.get('X-Proxima-Slides') || '';
+      var provider = result.headers.get('X-Proxima-Provider') || '';
+      showFileResult('pptx', {
+        icon: 'file',
+        kicker: 'Deck ready · saved to your device',
+        filename: filename,
+        blob: result.blob,
+        meta: [slides ? slides + ' slides' : '', formatBytes(result.blob.size), providerLabel(provider)],
+        note: 'The deck was built in memory. Nothing is stored on the server.',
+        autoDownload: true
+      });
+    } catch (error) {
+      stageError('pptx', error.message);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+
+  /* ---- Study kit ---- */
+  var studyData = null;
+  function renderStudy(data) {
+    var stage = prepareStage('study');
+    studyData = data;
+    var wrap = el('div', 'study-result');
+    var head = el('div', 'result-head');
+    var titles = el('div');
+    var eyebrow = 'Study kit · ' + (data.mode_label || 'Study framework');
+    if (data.provider) eyebrow += ' · ' + providerLabel(data.provider);
+    titles.appendChild(el('p', 'eyebrow', eyebrow));
+    titles.appendChild(el('h3', '', data.topic));
+    head.appendChild(titles);
+    var download = el('button', 'btn btn-primary btn-small', 'Download .md');
+    download.type = 'button';
+    download.addEventListener('click', function () { saveBlob(new Blob([studyData.markdown], { type: 'text/markdown;charset=utf-8' }), studyData.filename); });
+    head.appendChild(download);
+    wrap.appendChild(head);
+    wrap.appendChild(el('p', 'study-summary', data.summary));
+
+    var pointsTitle = el('div', 'study-section-title', 'Key points');
+    wrap.appendChild(pointsTitle);
+    var points = el('ul', 'study-points');
+    (data.key_points || []).forEach(function (point) { points.appendChild(el('li', '', point)); });
+    wrap.appendChild(points);
+
+    var cardsTitle = el('div', 'study-section-title');
+    cardsTitle.appendChild(document.createTextNode('Flashcards'));
+    cardsTitle.appendChild(el('span', 'count', (data.flashcards || []).length));
+    wrap.appendChild(cardsTitle);
+    var flashGrid = el('div', 'flash-grid');
+    (data.flashcards || []).forEach(function (card, index) {
+      var details = el('details', 'flash');
+      var summary = el('summary');
+      summary.appendChild(el('span', 'q-tag', 'Q' + (index + 1)));
+      summary.appendChild(el('span', '', card.front));
+      details.appendChild(summary);
+      details.appendChild(el('p', 'flash-back', card.back));
+      flashGrid.appendChild(details);
+    });
+    wrap.appendChild(flashGrid);
+
+    var quizTitle = el('div', 'study-section-title');
+    quizTitle.appendChild(document.createTextNode('Mini quiz'));
+    quizTitle.appendChild(el('span', 'count', (data.quiz || []).length));
+    wrap.appendChild(quizTitle);
+    var quizList = el('div', 'quiz-list');
+    (data.quiz || []).forEach(function (item, qIndex) {
+      var card = el('div', 'quiz-item');
+      var question = el('p', 'quiz-q');
+      question.appendChild(el('span', 'quiz-num', (qIndex + 1 < 10 ? '0' : '') + (qIndex + 1)));
+      question.appendChild(el('span', '', item.question));
+      card.appendChild(question);
+      var choices = el('div', 'choices');
+      var feedback = el('p', 'quiz-feedback');
+      feedback.hidden = true;
+      feedback.setAttribute('aria-live', 'polite');
+      var answered = false;
+      (item.choices || []).forEach(function (choice, cIndex) {
+        var button = el('button', 'choice');
+        button.type = 'button';
+        button.appendChild(el('span', 'choice-letter', String.fromCharCode(65 + cIndex)));
+        button.appendChild(el('span', '', choice));
+        button.addEventListener('click', function () {
+          if (answered) return;
+          answered = true;
+          Array.prototype.forEach.call(choices.children, function (other, otherIndex) {
+            other.disabled = true;
+            if (otherIndex === item.answer_index) other.classList.add('is-correct');
+          });
+          if (cIndex === item.answer_index) {
+            button.classList.add('is-correct');
+            feedback.textContent = 'Correct. ' + item.explanation;
+          } else {
+            button.classList.add('is-wrong');
+            feedback.textContent = 'Not quite. The answer is ' + String.fromCharCode(65 + item.answer_index) + '. ' + item.explanation;
+          }
+          feedback.hidden = false;
+        });
+        choices.appendChild(button);
+      });
+      card.appendChild(choices);
+      card.appendChild(feedback);
+      quizList.appendChild(card);
+    });
+    wrap.appendChild(quizList);
+    stage.result.appendChild(wrap);
+    stage.result.hidden = false;
+  }
+
+  $('study-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var button = form.querySelector('button[type="submit"]');
+    var payload = {
+      topic: $('study-topic').value.trim(),
+      notes: $('study-notes').value.trim(),
+      count: Number($('study-count').value)
+    };
+    setBusy(button, true, 'Making study kit…');
+    stageLoading('study', 'Building your study kit…', 'The browser session writes the notes, cards, and quiz.');
+    try {
+      var data = await requestJSON('/api/study', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      renderStudy(data);
+    } catch (error) {
+      stageError('study', error.message);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+
+  /* ---- 3D CAD ---- */
+  var modelModes = $$('input[name="model-mode"]');
+  var modelDims = $('model-dims');
+  var modelPromptWrap = $('model-prompt-wrap');
+  var modelPrompt = $('model-prompt');
+  var modelDimInputs = ['model-width', 'model-depth', 'model-height', 'model-thickness', 'model-lip', 'model-lean'].map($);
+  function syncModelMode() {
+    var active = (modelModes.filter(function (input) { return input.checked; })[0] || modelModes[0]).value;
+    var dimsMode = active === 'dims';
+    modelDims.hidden = !dimsMode;
+    modelPromptWrap.hidden = dimsMode;
+    modelDimInputs.forEach(function (input) {
+      input.disabled = !dimsMode;
+      input.required = dimsMode;
+    });
+    modelPrompt.disabled = dimsMode;
+    modelPrompt.required = !dimsMode;
+  }
+  modelModes.forEach(function (input) { input.addEventListener('change', syncModelMode); });
+  syncModelMode();
+
+  $('model-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var button = form.querySelector('button[type="submit"]');
+    var mode = (modelModes.filter(function (input) { return input.checked; })[0] || modelModes[0]).value;
+    var payload;
+    if (mode === 'prompt') {
+      payload = { prompt: modelPrompt.value.trim() };
+    } else {
+      payload = {
+        width: Number($('model-width').value),
+        depth: Number($('model-depth').value),
+        height: Number($('model-height').value),
+        thickness: Number($('model-thickness').value),
+        lip_height: Number($('model-lip').value),
+        lean: Number($('model-lean').value)
+      };
+    }
+    setBusy(button, true, mode === 'prompt' ? 'Designing part…' : 'Compiling STL…');
+    stageLoading('model', mode === 'prompt' ? 'Designing and compiling your part…' : 'Compiling your STL…', 'OpenSCAD builds the model, checks the STL, then removes the temp files.');
+    try {
+      var result = await requestBlob('/api/model', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      var fallback = mode === 'prompt' ? 'proxima-part.stl' : 'proxima-stand-' + payload.width + 'x' + payload.depth + 'x' + payload.height + '.stl';
+      var filename = filenameFrom(result.headers, fallback);
+      var triangles = result.headers.get('X-Proxima-Triangles') || '';
+      var provider = result.headers.get('X-Proxima-Provider') || '';
+      showFileResult('model', {
+        icon: 'cube',
+        kicker: 'STL ready · saved to your device',
+        filename: filename,
+        blob: result.blob,
+        meta: [triangles ? triangles + ' triangles' : '', formatBytes(result.blob.size), mode === 'prompt' ? providerLabel(provider) : 'OpenSCAD template', 'in millimetres'],
+        note: 'OpenSCAD compiled the part and deleted the temporary .scad and .stl files.',
+        autoDownload: true
+      });
+    } catch (error) {
+      stageError('model', error.message);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+
+  /* ---- Research ---- */
+  function renderResearch(job) {
+    var stage = prepareStage('research');
+    var wrap = el('div', 'research-result');
+    var eyebrow = 'Research brief · done';
+    if (job.provider) eyebrow += ' · ' + providerLabel(job.provider);
+    wrap.appendChild(el('p', 'eyebrow', eyebrow));
+    wrap.appendChild(el('p', 'research-query', job.query));
+    wrap.appendChild(el('div', 'research-text', job.result || ''));
+    wrap.appendChild(el('p', 'research-foot', 'Background job ' + job.id + ' finished'));
+    stage.result.appendChild(wrap);
+    stage.result.hidden = false;
+  }
+
+  $('research-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    var button = form.querySelector('button[type="submit"]');
+    var query = $('research-query').value.trim();
+    setBusy(button, true, 'Researching…');
+    var stage = stageLoading('research', 'Starting research job…', 'The background runner is picking up your question.');
+    try {
+      var job = await requestJSON('/api/research', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: query })
+      }, 30000);
+      setStatus(stage.status, 'Researching in the browser session…', 'loading', 'You can switch tools while this runs. The job keeps going.');
+      var failures = 0;
+      var finished = false;
+      for (var attempt = 0; attempt < 220; attempt += 1) {
+        await sleep(1800);
+        var current;
+        try {
+          current = await requestJSON('/api/research/' + encodeURIComponent(job.id), {}, 20000);
+          failures = 0;
+        } catch (pollError) {
+          failures += 1;
+          if (failures >= 3) throw pollError;
+          continue;
+        }
+        if (current.status === 'done') {
+          renderResearch(current);
+          finished = true;
+          break;
+        }
+        if (current.status === 'error') {
+          throw new Error(current.error || 'The research job failed.');
+        }
+        setStatus(stage.status, current.status === 'queued' ? 'Waiting for the worker…' : 'Researching in the browser session…', 'loading', 'You can switch tools while this runs. The job keeps going.');
+      }
+      if (!finished) throw new Error('Research took too long. Try a shorter question.');
+    } catch (error) {
+      stageError('research', error.message);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+
+  /* ---- Service worker ---- */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () { /* offline shell is optional */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

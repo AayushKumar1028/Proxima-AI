@@ -1,7 +1,7 @@
 {
   "name": "Proxima — Your one-stop shop for everything but AI slop.",
   "short_name": "Proxima",
-  "description": "PowerPoint decks, study kits, 3D-printable STL parts, and short research briefs. Zero API keys.",
+  "description": "PowerPoint decks, study kits, 3D-printable STL parts, and Markdown research briefs. Zero API keys.",
   "lang": "en",
   "dir": "ltr",
   "id": "/",
@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#090b0e",
-  "theme_color": "#090b0e",
+  "background_color": "#FAF9F5",
+  "theme_color": "#FAF9F5",
   "categories": ["productivity", "education", "utilities"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

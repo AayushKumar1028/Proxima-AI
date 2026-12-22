@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import time
 
 import pytest
 from pptx import Presentation
@@ -223,3 +224,47 @@ def test_cancel_finished_job_keeps_result(client, monkeypatch):
     after = client.post(f"/api/chat/{job['job_id']}/cancel").json()
     assert after["status"] == "done"
     assert after["result"]["markdown"] == "Done text"
+
+
+def test_task_handles_are_cleared_after_done_and_cancel(client, monkeypatch):
+    install_ai(monkeypatch, ("Done text", "gemini"))
+    done_job = client.post("/api/chat", json={"message": "Say hello."}).json()
+    assert wait_for_job(client, done_job["job_id"])["status"] == "done"
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        with server._CHAT_LOCK:
+            if done_job["job_id"] not in server._CHAT_TASKS:
+                break
+        time.sleep(0.02)
+    with server._CHAT_LOCK:
+        assert done_job["job_id"] not in server._CHAT_TASKS
+
+    async def slow(prompt, skill, expect_json):
+        await asyncio.sleep(20)
+        return browser_ai.AIResult(text="too late", provider="gemini")
+
+    install_ai(monkeypatch, slow)
+    job = client.post("/api/chat", json={"message": "Explain gravity."}).json()
+    assert client.post(f"/api/chat/{job['job_id']}/cancel").json()["status"] == "cancelled"
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        with server._CHAT_LOCK:
+            if job["job_id"] not in server._CHAT_TASKS:
+                break
+        time.sleep(0.02)
+    with server._CHAT_LOCK:
+        assert job["job_id"] not in server._CHAT_TASKS
+        assert server._CHAT_JOBS[job["job_id"]]["status"] == "cancelled"
+
+
+def test_chat_python_accepts_long_snippet(client):
+    code = "x = 6 * 7\n" + "# padding line\n" * 400 + "print(x)\n"
+    assert 6000 < len(code) < 20000
+    response = client.post("/api/chat", json={"message": "/python " + code})
+    assert response.status_code == 202
+    job = response.json()
+    assert job["route"] == "python"
+    done = wait_for_job(client, job["job_id"], timeout=15)
+    assert done["status"] == "done"
+    assert done["result"]["stdout"] == "42\n"
+    assert done["result"]["exit_code"] == 0

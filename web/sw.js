@@ -34,7 +34,13 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-function offlineResponse() {
+function offlineResponse(isNavigate) {
+  if (!isNavigate) {
+    return new Response('Proxima is offline.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
+  }
   return new Response(OFFLINE_HTML, {
     status: 503,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
@@ -55,10 +61,10 @@ function networkFirst(request) {
       if (hit) return hit;
       if (request.mode === 'navigate') {
         return caches.match('/').then(function (shell) {
-          return shell || offlineResponse();
+          return shell || offlineResponse(true);
         });
       }
-      return offlineResponse();
+      return offlineResponse(false);
     });
   });
 }

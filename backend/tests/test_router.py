@@ -39,6 +39,7 @@ def test_natural_language_routing(message, expected):
         ("/slides 8 slides on volcanoes", "pptx", lambda p: p["slide_count"] == 8),
         ("/study French Revolution", "study", lambda p: p["topic"] == "French Revolution" and p["count"] == 5),
         ("/quiz 6 flashcards on mitosis", "study", lambda p: p["count"] == 6),
+        ("/flashcard rocks", "study", lambda p: p["topic"] == "rocks"),
         ("/cad a cable clip for 6 mm cable", "model", lambda p: p["prompt"] == "a cable clip for 6 mm cable"),
         ("/research Is lithium scarce?", "research", lambda p: p["query"] == "Is lithium scarce?"),
         ("/python print(6 * 7)", "python", lambda p: p["code"] == "print(6 * 7)"),
@@ -88,3 +89,10 @@ def test_chat_api_rejects_bad_slash(client):
     response = client.post("/api/chat", json={"message": "/pptx"})
     assert response.status_code == 422
     assert "after /pptx" in response.json()["detail"]
+
+
+def test_unknown_slash_is_plain_chat(client):
+    assert server._plan_chat("/bogus hello world")["route"] == "chat"
+    install = client.post("/api/chat", json={"message": "/bogus hello world"})
+    assert install.status_code == 202
+    assert install.json()["route"] == "chat"

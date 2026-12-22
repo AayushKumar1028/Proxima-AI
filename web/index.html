@@ -43,6 +43,10 @@
   --faint:#6c6c67;
   --line:rgba(255,255,255,0.09);
   --line-strong:rgba(255,255,255,0.2);
+  --text:var(--ink);
+  --text-muted:var(--muted);
+  --surface-hover:var(--hover);
+  --border:var(--line);
   --accent:#D97757;
   --accent-text:#e89175;
   --accent-solid:#D97757;
@@ -81,6 +85,10 @@
   --faint:#85857d;
   --line:rgba(14,14,14,0.1);
   --line-strong:rgba(14,14,14,0.24);
+  --text:var(--ink);
+  --text-muted:var(--muted);
+  --surface-hover:var(--hover);
+  --border:var(--line);
   --accent:#D97757;
   --accent-text:#a44a2a;
   --accent-solid:#D97757;
@@ -809,7 +817,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
         <form class="form composer" id="chat-form">
           <div class="composer-box">
             <label class="sr-only" for="chat-input">Message Proxima</label>
-            <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="4000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash-menu" aria-haspopup="listbox"></textarea>
+            <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="20000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash-menu" aria-haspopup="listbox"></textarea>
             <div class="composer-row">
               <button class="mode-pill" id="mode-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu" aria-label="Tool: Auto. Change the tool for the next message.">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
@@ -1897,6 +1905,41 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var request = msg && msg.request;
     return !!(request && typeof request.message === 'string');
   }
+  /* Convert v3 saved requests ({tool, payload}) into v1.1 job requests. */
+  function migrateLegacyRequest(msg) {
+    if (isNewJobMessage(msg)) return;
+    var request = msg.request;
+    if (!request || typeof request !== 'object') return;
+    var tool = request.tool || msg.tool || 'chat';
+    var payload = request.payload && typeof request.payload === 'object' ? request.payload : {};
+    var message = '';
+    if (tool === 'research') {
+      message = '/research ' + String(payload.query || payload.topic || msg.promptText || '').trim();
+    } else if (tool === 'study') {
+      var studyBody = String(payload.topic || msg.promptText || '').trim();
+      var extraNotes = payload.notes ? String(payload.notes).trim() : '';
+      message = '/study ' + studyBody + (extraNotes ? '\n\nNotes: ' + extraNotes : '');
+    } else if (tool === 'pptx') {
+      var deckTopic = String(payload.topic || msg.promptText || '').trim();
+      var slideCount = Number(payload.slide_count);
+      message = '/pptx ' + deckTopic + (slideCount > 0 ? ', ' + slideCount + ' slides' : '');
+    } else if (tool === 'model') {
+      var dims = ['width', 'depth', 'height', 'thickness', 'lip_height', 'lean'].filter(function (key) { return payload[key] != null; }).map(function (key) { return key.replace('_', ' ') + ' ' + payload[key]; });
+      var detail = payload.prompt ? String(payload.prompt).trim() : (dims.length ? dims.join(', ') : String(msg.promptText || '').trim());
+      message = '/cad ' + detail;
+    } else if (tool === 'python') {
+      message = '/python ' + String(payload.code || '').trim();
+    } else {
+      tool = 'chat';
+      message = String(payload.message || msg.promptText || '').trim();
+    }
+    message = message.replace(/\s+$/, '');
+    if (!message || /^\/[a-z]+\s*$/i.test(message)) return;
+    msg.tool = tool;
+    msg.route = tool === 'chat' ? 'chat' : tool;
+    msg.job = true;
+    msg.request = { message: message, route: tool === 'chat' ? null : tool };
+  }
   function loadChats() {
     var data = [];
     try {
@@ -1910,6 +1953,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
       chat.messages = chat.messages.filter(function (msg) { return msg && typeof msg.id === 'string' && (msg.role === 'user' || msg.role === 'assistant'); });
       chat.messages.forEach(function (msg) {
         if (msg.role !== 'assistant') return;
+        migrateLegacyRequest(msg);
         if (msg.status === 'pending' && !(isNewJobMessage(msg) && msg.jobId)) {
           msg.status = 'error';
           msg.error = 'Interrupted before the job finished. Send it again.';
@@ -2264,7 +2308,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     }
     status.appendChild(text);
     box.appendChild(status);
-    if (isNewJobMessage(msg) || (msg.request && msg.request.tool && msg.request.payload)) {
+    if (isNewJobMessage(msg)) {
       var retry = el('button', 'btn btn-secondary retry-btn', 'Try again');
       retry.type = 'button';
       retry.addEventListener('click', function () { retryMessage(msg.id); });
@@ -2587,8 +2631,12 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var run = jobs[msgId];
     if (!run) return;
     run.stopped = true;
-    if (run.jobId) cancelRemoteJob(run.jobId);
-    try { run.controller.abort(); } catch (error) { /* already aborted */ }
+    if (run.jobId) {
+      cancelRemoteJob(run.jobId);
+      try { run.controller.abort(); } catch (error) { /* already aborted */ }
+    }
+    // During the first POST there is no job id yet. Let that request finish so
+    // runChatJob can cancel the new server job as soon as it learns the id.
     if (run.chat && run.msg && run.msg.status === 'pending') {
       run.msg.status = 'stopped';
       run.msg.notice = (TOOL_INFO[run.msg.tool] || TOOL_INFO.chat).stopped;
@@ -2677,7 +2725,10 @@ input:focus-visible,textarea:focus-visible{outline:none}
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         }, 45000, run);
-        if (run.discard) { cancelRemoteJob(current.job_id); return; }
+        if (run.stopped || run.discard) {
+          cancelRemoteJob(current.job_id);
+          throw stoppedError();
+        }
         run.jobId = current.job_id;
         msg.jobId = current.job_id;
         msg.job = true;

@@ -133,10 +133,6 @@ class ResearchRequest(BaseModel):
     query: QueryText
 
 
-class ChatRequest(BaseModel):
-    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
-
-
 # ---- PowerPoint: AI JSON -> styled 16:9 deck in memory ----------------------
 
 PAPER = RGBColor(0xF5, 0xF2, 0xEA)
@@ -783,9 +779,16 @@ app = FastAPI(
     version=APP_VERSION,
 )
 
+# Same-origin PWA requests need no CORS. Allow only local dev hosts and the
+# Tailscale CGNAT range so a random website cannot drive /api/run-python.
+ALLOWED_ORIGIN_REGEX = (
+    r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
+    r"|^https?://100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(:\d+)?$"
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -1073,10 +1076,33 @@ class RunPythonRequest(BaseModel):
     timeout: float = Field(default=10.0, ge=1.0, le=10.0)
 
 
+PYTHON_PIPE_CAP_BYTES = PYTHON_MAX_OUTPUT * 4
+
+
 def _truncate_output(text: str, limit: int = PYTHON_MAX_OUTPUT) -> tuple[str, bool]:
     if len(text) <= limit:
         return text, False
     return text[:limit] + "\n... [output truncated]", True
+
+
+async def _read_capped(stream: Any, limit: int) -> tuple[bytes, bool]:
+    """Read a pipe to EOF but keep at most `limit` bytes; drain the rest."""
+    chunks: list[bytes] = []
+    kept = 0
+    overflow = False
+    while True:
+        chunk = await stream.read(8192)
+        if not chunk:
+            break
+        if kept < limit:
+            room = limit - kept
+            chunks.append(chunk[:room])
+            kept += min(room, len(chunk))
+            if len(chunk) > room:
+                overflow = True
+        else:
+            overflow = True
+    return b"".join(chunks), overflow
 
 
 async def _kill_python_process(proc: Any) -> None:
@@ -1100,6 +1126,8 @@ async def _run_python_code(code: str, timeout: float) -> dict[str, Any]:
     tmpdir = Path(tempfile.mkdtemp(prefix="proxima-python-"))
     started = time.perf_counter()
     proc: Any = None
+    out_task: asyncio.Task[tuple[bytes, bool]] | None = None
+    err_task: asyncio.Task[tuple[bytes, bool]] | None = None
     timed_out = False
     stdout = ""
     stderr = ""
@@ -1137,18 +1165,29 @@ async def _run_python_code(code: str, timeout: float) -> dict[str, Any]:
             )
         except OSError as exc:
             raise RuntimeError("Python could not start on the server.") from exc
+        out_task = asyncio.create_task(_read_capped(proc.stdout, PYTHON_PIPE_CAP_BYTES))
+        err_task = asyncio.create_task(_read_capped(proc.stderr, PYTHON_PIPE_CAP_BYTES))
         try:
-            out_bytes, err_bytes = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            await asyncio.wait_for(proc.wait(), timeout=timeout)
         except asyncio.TimeoutError:
             timed_out = True
             await _kill_python_process(proc)
             try:
-                out_bytes, err_bytes = await asyncio.wait_for(proc.communicate(), timeout=3)
-            except Exception:  # noqa: BLE001 - pipes closed on kill
-                out_bytes, err_bytes = b"", b""
+                await asyncio.wait_for(proc.wait(), timeout=3)
+            except Exception:  # noqa: BLE001 - process already gone
+                pass
         except asyncio.CancelledError:
             await _kill_python_process(proc)
+            out_task.cancel()
+            err_task.cancel()
             raise
+        try:
+            out_bytes, out_over = await asyncio.wait_for(out_task, timeout=3)
+            err_bytes, err_over = await asyncio.wait_for(err_task, timeout=3)
+        except Exception:  # noqa: BLE001 - pipes closed on kill
+            out_task.cancel()
+            err_task.cancel()
+            out_bytes, err_bytes, out_over, err_over = b"", b"", False, False
         stdout = (out_bytes or b"").decode("utf-8", "replace")
         stderr = (err_bytes or b"").decode("utf-8", "replace")
         exit_code = proc.returncode
@@ -1183,11 +1222,14 @@ async def _run_python_code(code: str, timeout: float) -> dict[str, Any]:
             "timed_out": timed_out,
             "duration_ms": int((time.perf_counter() - started) * 1000),
             "images": images,
-            "truncated": bool(out_cut or err_cut),
+            "truncated": bool(out_cut or err_cut or out_over or err_over),
         }
     finally:
         if proc is not None and proc.returncode is None:
             await _kill_python_process(proc)
+        for reader in (out_task, err_task):
+            if reader is not None and not reader.done():
+                reader.cancel()
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
@@ -1212,7 +1254,8 @@ _CHAT_LOCK = threading.Lock()
 
 
 class ChatRequest(BaseModel):
-    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    # 20,100 chars leaves room for the "/python " prefix plus a 20,000-char script.
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20100)]
     route: Literal["auto", "chat", "pptx", "study", "model", "research", "python"] | None = None
 
 
@@ -1223,6 +1266,7 @@ SLASH_COMMANDS = {
     "powerpoint": "pptx",
     "study": "study",
     "flashcards": "study",
+    "flashcard": "study",
     "quiz": "study",
     "cad": "model",
     "model": "model",
@@ -1237,16 +1281,6 @@ SLASH_COMMANDS = {
     "chat": "chat",
     "ask": "chat",
 }
-
-ROUTE_LABELS = {
-    "chat": "chat reply",
-    "pptx": "slide deck",
-    "study": "study kit",
-    "model": "3D part",
-    "research": "research brief",
-    "python": "Python snippet",
-}
-
 
 def _clean_text(value: Any) -> str:
     return " ".join(str(value or "").split()).strip()
@@ -1642,60 +1676,62 @@ async def _execute_chat_route(plan: dict[str, Any]) -> tuple[dict[str, Any], lis
 
 
 async def _run_chat_job(job_id: str) -> None:
-    with _CHAT_LOCK:
-        job = _CHAT_JOBS.get(job_id)
-        if job is None:
-            return
-        if job["_cancel"] or job["status"] == "cancelled":
-            job["status"] = "cancelled"
-            job["_finished"] = job["_finished"] or time.monotonic()
-            job["updated_at"] = _now()
-            return
-        job["status"] = "running"
-        job["updated_at"] = _now()
-        plan = job["_plan"]
+    current = asyncio.current_task()
     try:
-        result, artifacts, provider = await _execute_chat_route(plan)
-    except asyncio.CancelledError:
         with _CHAT_LOCK:
             job = _CHAT_JOBS.get(job_id)
-            if job is not None and job["status"] not in ("done", "error", "cancelled"):
+            if job is None:
+                return
+            if job["_cancel"] or job["status"] == "cancelled":
                 job["status"] = "cancelled"
-                job["_finished"] = time.monotonic()
+                job["_finished"] = job["_finished"] or time.monotonic()
                 job["updated_at"] = _now()
-        return
-    except (AIError, ValidationError) as exc:
-        detail = _ai_http_error(exc).detail
-        _finish_chat_job(job_id, status="error", error=str(detail))
-        return
-    except ModelError as exc:
-        _finish_chat_job(job_id, status="error", error=str(exc))
-        return
-    except HTTPException as exc:
-        _finish_chat_job(job_id, status="error", error=str(exc.detail))
-        return
-    except Exception:  # noqa: BLE001
-        LOG.exception("Chat job %s (%s) crashed", job_id, plan.get("route"))
-        _finish_chat_job(job_id, status="error", error="The job failed on the server. Check the server log.")
-        return
-    with _CHAT_LOCK:
-        job = _CHAT_JOBS.get(job_id)
-        if job is None or job["_cancel"] or job["status"] == "cancelled":
+                return
+            job["status"] = "running"
+            job["updated_at"] = _now()
+            plan = job["_plan"]
+        try:
+            result, artifacts, provider = await _execute_chat_route(plan)
+        except asyncio.CancelledError:
+            with _CHAT_LOCK:
+                job = _CHAT_JOBS.get(job_id)
+                if job is not None and job["status"] not in ("done", "error", "cancelled"):
+                    job["status"] = "cancelled"
+                    job["_finished"] = time.monotonic()
+                    job["updated_at"] = _now()
+            raise
+        except (AIError, ValidationError) as exc:
+            detail = _ai_http_error(exc).detail
+            _finish_chat_job(job_id, status="error", error=str(detail))
             return
-        descriptors, stored = _artifact_list(job_id, artifacts)
-        _CHAT_ARTIFACTS[job_id] = stored
-        job["result"] = result
-        job["artifacts"] = descriptors
-        job["provider"] = provider
-        job["status"] = "done"
-        job["error"] = None
-        job["_finished"] = time.monotonic()
-        job["updated_at"] = _now()
-    # Drop the finished task handle after it returns.
-    with _CHAT_LOCK:
-        task_ref = _CHAT_TASKS.get(job_id)
-        if task_ref is asyncio.current_task():
-            _CHAT_TASKS.pop(job_id, None)
+        except ModelError as exc:
+            _finish_chat_job(job_id, status="error", error=str(exc))
+            return
+        except HTTPException as exc:
+            _finish_chat_job(job_id, status="error", error=str(exc.detail))
+            return
+        except Exception:  # noqa: BLE001
+            LOG.exception("Chat job %s (%s) crashed", job_id, plan.get("route"))
+            _finish_chat_job(job_id, status="error", error="The job failed on the server. Check the server log.")
+            return
+        with _CHAT_LOCK:
+            job = _CHAT_JOBS.get(job_id)
+            if job is None or job["_cancel"] or job["status"] == "cancelled":
+                return
+            descriptors, stored = _artifact_list(job_id, artifacts)
+            _CHAT_ARTIFACTS[job_id] = stored
+            job["result"] = result
+            job["artifacts"] = descriptors
+            job["provider"] = provider
+            job["status"] = "done"
+            job["error"] = None
+            job["_finished"] = time.monotonic()
+            job["updated_at"] = _now()
+    finally:
+        with _CHAT_LOCK:
+            task_ref = _CHAT_TASKS.get(job_id)
+            if current is not None and task_ref is current:
+                _CHAT_TASKS.pop(job_id, None)
 
 
 @app.post("/api/chat", status_code=202)

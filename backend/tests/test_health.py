@@ -13,10 +13,11 @@ def test_health_endpoint(client):
     assert data["memory"] is False
 
 
-def test_cors_allows_browser_origins(client):
-    response = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
-    assert response.status_code == 200
-    assert response.headers.get("access-control-allow-origin") == "*"
+def test_cors_allows_local_and_tailscale_origins(client):
+    for origin in ("http://localhost:5173", "http://127.0.0.1:8000", "http://100.123.97.38:8000"):
+        response = client.get("/api/health", headers={"Origin": origin})
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == origin
     preflight = client.options(
         "/api/chat",
         headers={
@@ -26,7 +27,24 @@ def test_cors_allows_browser_origins(client):
         },
     )
     assert preflight.status_code in (200, 204)
-    assert preflight.headers.get("access-control-allow-origin") == "*"
+    assert preflight.headers.get("access-control-allow-origin") == "http://100.123.97.38:8000"
+
+
+def test_cors_rejects_untrusted_origins(client):
+    for origin in ("https://evil.example", "http://100.128.0.5:8000", "http://100.63.1.1:8000"):
+        response = client.get("/api/health", headers={"Origin": origin})
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") is None
+    preflight = client.options(
+        "/api/run-python",
+        headers={
+            "Origin": "https://evil.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.headers.get("access-control-allow-origin") is None
+    assert preflight.status_code == 400
 
 
 def test_index_and_manifest_served(client):

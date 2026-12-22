@@ -76,3 +76,20 @@ def test_matplotlib_show_is_saved_as_png(client):
 def test_empty_code_rejected(client):
     assert client.post("/api/run-python", json={"code": ""}).status_code == 422
     assert client.post("/api/run-python", json={"code": "print(1)", "timeout": 30}).status_code == 422
+
+
+def test_large_output_is_capped_and_truncated(client):
+    response = client.post("/api/run-python", json={"code": "print('x' * 200000)\n"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["exit_code"] == 0
+    assert data["timed_out"] is False
+    assert data["truncated"] is True
+    assert len(data["stdout"]) <= server_limit() + 40
+    assert data["stdout"].rstrip().endswith("... [output truncated]")
+
+
+def server_limit():
+    import server
+
+    return server.PYTHON_MAX_OUTPUT

@@ -8,7 +8,7 @@ Proxima is a self-hosted, zero-API-key productivity engine. It runs on your Dell
 
 ## What is new in v1.1
 
-- **Unified single chat** — one thread, one composer. No tool tabs. `+ New chat`, searchable history (rename, delete, persisted in `localStorage`), slash autocomplete, and background jobs that finish in the right thread while you are elsewhere.
+- **Unified single chat** — one thread, one composer. Slash commands include `/pptx`, `/study`, `/cad`, `/research`, `/python`, `/chat` and aliases such as `/slides`, `/quiz`, `/flashcard`, `/py`. No tool tabs. `+ New chat`, searchable history (rename, delete, persisted in `localStorage`), slash autocomplete, and background jobs that finish in the right thread while you are elsewhere.
 - **Smart intent router** — natural language or explicit `/pptx`, `/study`, `/cad`, `/research`, `/python`, `/chat` commands. An Auto / tool pill in the composer can override the route for the next message.
 - **Background chat jobs** — `POST /api/chat`, `GET /api/chat/{job_id}`, `POST /api/chat/{job_id}/cancel`, plus artifact downloads. Status cards show a pulsing dot, monospace route badge, live elapsed timer, and a working Stop button.
 - **Local Python sandbox** — `POST /api/run-python` runs snippets in a temp directory with a 10 s strict limit, captures stdout/stderr, turns `matplotlib` figures into inline PNGs, and powers a **Run** button on every Python fenced code block next to **Copy**.
@@ -51,7 +51,7 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | `{status, service, version, python, memory}`; version is `1.1.0`. |
-| `POST` | `/api/chat` | Body `{message, route?}`. `route` is one of `auto`, `chat`, `pptx`, `study`, `model`, `research`, `python`. Returns HTTP 202 with a job (`job_id`, `route`, `status`, `elapsed_ms`, `result`, `artifacts`, `error`). Invalid slash commands return 422. |
+| `POST` | `/api/chat` | Body `{message, route?}` (message up to 20,100 chars so `/python` can carry a 20,000-char script; general chat replies use the first 4,000 chars). `route` is one of `auto`, `chat`, `pptx`, `study`, `model`, `research`, `python`. Returns HTTP 202 with a job (`job_id`, `route`, `status`, `elapsed_ms`, `result`, `artifacts`, `error`). A known slash command with no body (for example `/pptx`) returns 422; unknown `/words` are treated as normal chat text. |
 | `GET` | `/api/chat/{job_id}` | Poll job status: `queued`, `running`, `done`, `error`, or `cancelled`. |
 | `POST` | `/api/chat/{job_id}/cancel` | Request cancellation; marks the job `cancelled`. |
 | `GET` | `/api/chat/{job_id}/artifacts/{index}` | Download an artifact (`.pptx`, `.stl`, `.scad`, `.md`, `.py`). |
@@ -198,4 +198,5 @@ If no tag is pushed, the desktop app can still be built locally on Windows with 
 
 - Never commit `backend/.env`, `browser_profile/`, `backend/MEMORY.md`, `.venv/`, or build output; they are covered by `.gitignore`.
 - Proxima is designed for a private Tailscale network. Do not expose port 8000 to the public internet without your own authentication proxy.
+- Backend CORS is limited to localhost (`localhost`, `127.0.0.1`, `[::1]`) and Tailscale `100.64.0.0/10` origins. Same-origin PWA requests do not need CORS; other websites are rejected so they cannot call `/api/run-python` or change memory.
 - The Python sandbox is for short local snippets, with a 10 s timeout and a temporary working directory. It is not a security boundary for untrusted code.

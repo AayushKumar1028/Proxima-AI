@@ -1,0 +1,80 @@
+"""Shared pytest fixtures for the Proxima backend suite."""
+from __future__ import annotations
+
+import inspect
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import browser_ai  # noqa: E402
+import server  # noqa: E402
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    """A TestClient with an isolated MEMORY.md and clean chat job stores."""
+    monkeypatch.setattr(server, "MEMORY_FILE", tmp_path / "MEMORY.md")
+    with server._CHAT_LOCK:
+        for task in list(server._CHAT_TASKS.values()):
+            if task is not None and not task.done():
+                task.cancel()
+        server._CHAT_TASKS.clear()
+        server._CHAT_JOBS.clear()
+        server._CHAT_ARTIFACTS.clear()
+    with TestClient(server.app) as test_client:
+        yield test_client
+    with server._CHAT_LOCK:
+        server._CHAT_JOBS.clear()
+        server._CHAT_ARTIFACTS.clear()
+
+
+def install_ai(monkeypatch, responder):
+    """Replace server.ask_detailed with a scripted async worker.
+
+    responder may be a string, an AIResult, an Exception, a (text, provider)
+    tuple, or a callable taking (prompt, skill, expect_json). It may also
+    return an awaitable.
+    """
+    calls: list[dict[str, Any]] = []
+
+    async def fake(prompt, skill=None, *, expect_json=False):
+        record = {"prompt": prompt, "skill": skill, "expect_json": expect_json}
+        calls.append(record)
+        value = responder(prompt, skill, expect_json) if callable(responder) else responder
+        if inspect.isawaitable(value):
+            value = await value
+        if isinstance(value, Exception):
+            raise value
+        if isinstance(value, browser_ai.AIResult):
+            return value
+        if isinstance(value, tuple):
+            text, provider = value
+        else:
+            text, provider = str(value), "gemini"
+        return browser_ai.AIResult(text=text, provider=provider)
+
+    monkeypatch.setattr(server, "ask_detailed", fake)
+    return calls
+
+
+def wait_for_job(client, job_id, timeout=8.0):
+    """Poll /api/chat/{job_id} until it reaches a terminal state."""
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/chat/{job_id}")
+        assert response.status_code == 200
+        last = response.json()
+        if last["status"] in {"done", "error", "cancelled"}:
+            return last
+        time.sleep(0.03)
+    raise AssertionError(f"Job {job_id} did not finish in time: {last}")

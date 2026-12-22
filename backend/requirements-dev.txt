@@ -1,0 +1,6 @@
+# Test tools for the backend suite.
+# Run from the repository root:
+#   pip install -r backend/requirements-dev.txt
+#   python -m pytest backend/tests -q
+-r requirements.txt
+pytest>=8,<9

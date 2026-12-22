@@ -1501,3 +1501,32 @@ textarea:focus-visible {
     transform: none;
   }
 }
+
+/* v1.1 connection help */
+.settings-help {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.settings-help .eyebrow {
+  margin: 0 0 8px;
+}
+.help-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  list-style: decimal;
+}
+.settings-help code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}

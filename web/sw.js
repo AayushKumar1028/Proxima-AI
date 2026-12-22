@@ -1,7 +1,14 @@
 /* Proxima service worker: fresh network first, cached shell when offline. */
 var CACHE = 'proxima-v3';
-var SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+var SHELL = [
+  '/',
+  '/manifest.json',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/vendor/three.module.min.js'
+];
 var RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
+var OFFLINE_HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proxima is offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0e;color:#f4f4f0;font-family:system-ui,sans-serif;text-align:center;padding:24px}main{max-width:34rem}h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 10px}p{margin:0;color:#9a9a94;line-height:1.6}code{color:#D97757}</style></head><body><main><h1>Proxima is offline</h1><p>This page is not cached yet. Reconnect to your Tailscale network and start the backend at <code>http://100.123.97.38:8000</code>, then reload.</p></main></body></html>';
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -27,6 +34,13 @@ self.addEventListener('activate', function (event) {
   );
 });
 
+function offlineResponse() {
+  return new Response(OFFLINE_HTML, {
+    status: 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
+
 function networkFirst(request) {
   return fetch(request).then(function (response) {
     if (response && response.status === 200) {
@@ -39,8 +53,12 @@ function networkFirst(request) {
   }).catch(function () {
     return caches.match(request).then(function (hit) {
       if (hit) return hit;
-      if (request.mode === 'navigate') return caches.match('/');
-      return undefined;
+      if (request.mode === 'navigate') {
+        return caches.match('/').then(function (shell) {
+          return shell || offlineResponse();
+        });
+      }
+      return offlineResponse();
     });
   });
 }

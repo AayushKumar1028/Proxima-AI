@@ -256,19 +256,39 @@ function setBusy(button, busy, busyLabel = "Working…") {
 
 /* ---- Backend URL --------------------------------------------------------- */
 
-function normalizeBackendUrl(value) {
+const BACKEND_EXAMPLE = "http://100.123.97.38:8000";
+const UNREACHABLE_HELP =
+  "On this device, check Tailscale is connected. On the Dell G15, run sudo systemctl start proxima and confirm the address with tailscale ip -4 (use port 8000).";
+
+function validateBackendUrl(value) {
   let raw = String(value ?? "").trim();
-  if (!raw) return null;
+  if (!raw) return { ok: false, url: null, message: `Enter a backend URL, such as ${BACKEND_EXAMPLE}.` };
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) raw = `http://${raw}`;
+  let parsed;
   try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    if (!parsed.hostname) return null;
-    const path = parsed.pathname.replace(/\/+$/, "");
-    return `${parsed.origin}${path}`;
+    parsed = new URL(raw);
   } catch {
-    return null;
+    return { ok: false, url: null, message: `That is not a valid URL. Use the form ${BACKEND_EXAMPLE}: host and port, with no spaces.` };
   }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { ok: false, url: null, message: `Use http:// or https:// for the backend URL. Example: ${BACKEND_EXAMPLE}.` };
+  }
+  if (!parsed.hostname) return { ok: false, url: null, message: "Add a host name or Tailscale IP, such as 100.123.97.38." };
+  if (parsed.username || parsed.password) {
+    return { ok: false, url: null, message: "Remove the username and password from the URL. Proxima does not use them." };
+  }
+  if (parsed.search || parsed.hash) {
+    return { ok: false, url: null, message: "Remove the ?query and #hash parts from the URL. Keep only the scheme, host, port, and optional path." };
+  }
+  const path = parsed.pathname.replace(/\/+$/, "");
+  if (path && !/^\/[A-Za-z0-9._~\-/]*$/.test(path)) {
+    return { ok: false, url: null, message: `Use a plain path such as /proxima, or leave the path empty like ${BACKEND_EXAMPLE}.` };
+  }
+  return { ok: true, url: `${parsed.origin}${path}`, message: "" };
+}
+
+function normalizeBackendUrl(value) {
+  return validateBackendUrl(value).url;
 }
 
 function loadBackendUrl() {
@@ -328,6 +348,14 @@ async function readErrorDetail(response) {
   return detail;
 }
 
+async function readJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
 async function apiFetch(path, options = {}, timeoutMs = 420000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -340,9 +368,7 @@ async function apiFetch(path, options = {}, timeoutMs = 420000) {
       throw new Error("The backend took too long to answer. Check the Dell G15 and try again.");
     }
     setBackendHealth("error");
-    throw new Error(
-      `Cannot reach the backend at ${state.backendUrl}. Check Tailscale, the Proxima service, and the URL in Settings.`,
-    );
+    throw new Error(`Cannot reach the backend at ${state.backendUrl}. ${UNREACHABLE_HELP} Check the URL in Settings.`);
   } finally {
     clearTimeout(timer);
   }
@@ -356,55 +382,99 @@ async function apiFetch(path, options = {}, timeoutMs = 420000) {
 
 async function testConnection() {
   if (state.testing) return;
-  const url = normalizeBackendUrl(dom.backendUrl.value);
-  if (!url) {
-    setStatus(dom.settingsStatus, "Enter a valid backend URL first, such as http://100.123.97.38:8000.", "error");
+  const checked = validateBackendUrl(dom.backendUrl.value);
+  if (!checked.ok) {
+    setStatus(dom.settingsStatus, checked.message, "error");
     dom.backendUrl.focus();
     return;
   }
+  const url = checked.url;
+  const differs = url !== state.backendUrl;
   state.testing = true;
   dom.settingsTest.disabled = true;
   setStatus(dom.settingsStatus, `Testing ${url}…`, "loading");
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
+  const timer = setTimeout(() => controller.abort(), 6500);
+  const request = (path) =>
+    httpFetch(`${url}${path}`, { method: "GET", cache: "no-store", signal: controller.signal });
   try {
-    const response = await httpFetch(`${url}/manifest.json`, {
-      method: "GET",
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     let label = "Proxima backend";
+    let version = "";
+    let connected = false;
+    let healthStatus = 0;
+    let networkError = null;
+
+    // v1.1 backends answer /api/health with service and version metadata.
     try {
-      const manifest = await response.json();
-      if (manifest && typeof manifest.short_name === "string" && manifest.short_name.trim()) {
-        label = manifest.short_name.trim();
-      } else if (manifest && typeof manifest.name === "string" && manifest.name.trim()) {
-        label = manifest.name.trim().split("—")[0].trim() || manifest.name.trim();
+      const healthResponse = await request("/api/health");
+      healthStatus = healthResponse.status;
+      if (healthResponse.ok) {
+        const health = await readJsonSafe(healthResponse);
+        if (health && (health.service === "proxima" || health.status === "ok")) {
+          connected = true;
+          version = typeof health.version === "string" ? health.version : "";
+          label = `Proxima${version ? ` v${version}` : ""}`;
+        }
       }
-    } catch {
-      /* A reachable server with a non-JSON manifest still counts as connected. */
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
+      networkError = error;
     }
+
+    // Older backends only serve the PWA manifest; keep them working.
+    if (!connected && (healthStatus === 404 || healthStatus === 0)) {
+      try {
+        const manifestResponse = await request("/manifest.json");
+        if (manifestResponse.ok) {
+          const manifest = await readJsonSafe(manifestResponse);
+          if (manifest && typeof manifest.name === "string" && manifest.name.trim()) {
+            label = manifest.name.trim().split("—")[0].trim() || manifest.name.trim();
+          } else if (manifest) {
+            label = "Proxima backend";
+          }
+          connected = true;
+          version = "";
+        }
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        networkError = networkError || error;
+      }
+    }
+
+    if (!connected) {
+      if (networkError) throw networkError;
+      if (url === state.backendUrl) setBackendHealth(healthStatus >= 400 ? "warn" : "error");
+      if (healthStatus >= 400) {
+        setStatus(
+          dom.settingsStatus,
+          `The server at ${url} answered HTTP ${healthStatus}. It is reachable, but it is not answering like Proxima. Check that the port is 8000 and the URL points to the Dell G15 backend.`,
+          "warn",
+        );
+      } else {
+        setStatus(
+          dom.settingsStatus,
+          `The server at ${url} answered, but /api/health did not look like Proxima. Check the port and path, then try again.`,
+          "warn",
+        );
+      }
+      return;
+    }
+
     if (url === state.backendUrl) setBackendHealth("ok");
-    const suffix = url === state.backendUrl ? "" : " Press Save URL to use it.";
+    const suffix = differs ? " Press Save URL to use it." : "";
     setStatus(dom.settingsStatus, `Connected to ${label} at ${url}.${suffix}`, "ok");
   } catch (error) {
+    if (url === state.backendUrl) setBackendHealth("error");
     if (controller.signal.aborted) {
-      if (url === state.backendUrl) setBackendHealth("error");
-      setStatus(
-        dom.settingsStatus,
-        `No answer from ${url} within 6 seconds. Check Tailscale and the Proxima service.`,
-        "error",
-      );
+      setStatus(dom.settingsStatus, `No answer from ${url} within 6 seconds. ${UNREACHABLE_HELP}`, "error");
     } else if (error instanceof Error && /^HTTP \d+$/.test(error.message)) {
       setStatus(
         dom.settingsStatus,
-        `The server at ${url} answered ${error.message}, so it is reachable but not answering like Proxima.`,
+        `The server at ${url} answered ${error.message}. It is reachable but not answering like Proxima. Check the port and path.`,
         "warn",
       );
     } else {
-      if (url === state.backendUrl) setBackendHealth("error");
-      setStatus(dom.settingsStatus, `Cannot reach ${url}. Check Tailscale, the Proxima service, and the URL.`, "error");
+      setStatus(dom.settingsStatus, `Cannot reach ${url}. ${UNREACHABLE_HELP}`, "error");
     }
   } finally {
     clearTimeout(timer);
@@ -429,13 +499,13 @@ function initSettings() {
 
   dom.settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const clean = normalizeBackendUrl(dom.backendUrl.value);
-    if (!clean || !saveBackendUrl(clean)) {
-      setStatus(dom.settingsStatus, "Enter a valid URL that starts with http:// or https://, such as http://100.123.97.38:8000.", "error");
+    const checked = validateBackendUrl(dom.backendUrl.value);
+    if (!checked.ok || !saveBackendUrl(checked.url)) {
+      setStatus(dom.settingsStatus, checked.message || `Enter a backend URL, such as ${BACKEND_EXAMPLE}.`, "error");
       dom.backendUrl.focus();
       return;
     }
-    setStatus(dom.settingsStatus, `Saved. Requests now go to ${clean}.`, "ok");
+    setStatus(dom.settingsStatus, `Saved. Requests now go to ${checked.url}. Press Test connection to verify it.`, "ok");
   });
 
   dom.settingsReset.addEventListener("click", () => {

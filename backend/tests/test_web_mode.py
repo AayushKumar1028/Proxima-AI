@@ -214,6 +214,46 @@ def test_provider_endpoints_require_desktop_mode(client):
     assert len(ok.json()["providers"]) == 6
 
 
+def test_web_client_pins_web_mode_header():
+    html = (server.BASE_DIR.parent / "web" / "index.html").read_text(encoding="utf-8")
+    assert "'X-Proxima-Mode': 'web'" in html
+    assert "function apiFetch(" in html
+    assert "fetch('/api/" not in html
+    assert 'fetch("/api/' not in html
+
+
+def test_web_header_stays_local_when_desktop_is_default(client, monkeypatch):
+    monkeypatch.setenv("PROXIMA_DEFAULT_MODE", "desktop")
+    _block_cloud(monkeypatch)
+    calls = install_ai(monkeypatch, ("Local only.", "ollama"))
+    web = {"X-Proxima-Mode": "web"}
+
+    assert client.get("/api/health", headers=web).json()["mode"] == "web"
+    assert client.get("/api/providers", headers=web).status_code == 403
+    orchestrated = client.post("/api/orchestrate", json={"message": "Explain gravity."}, headers=web)
+    assert orchestrated.status_code == 200
+    data = orchestrated.json()
+    assert data["mode"] == "web"
+    assert data["provider"] == "ollama"
+    assert data["badge"] == "OLLAMA"
+    assert data["attempted"] == []
+    assert data["final"] == "Local only."
+
+    job = client.post("/api/chat", json={"message": "Explain tides."}, headers=web)
+    assert job.status_code == 202
+    assert job.json()["mode"] == "web"
+    done = wait_for_job(client, job.json()["job_id"])
+    assert done["status"] == "done"
+    assert done["badge"] == "OLLAMA"
+    assert len(calls) == 2
+    assert orchestrator.usage_snapshot() == {}
+
+    # The env default only applies to clients that send no mode header or body.
+    desktop = client.get("/api/providers")
+    assert desktop.status_code == 200
+    assert len(desktop.json()["providers"]) == 6
+
+
 def test_ollama_settings_endpoints(client, monkeypatch, tmp_path):
     async def fake_models(config=None):
         return {"reachable": True, "models": ["llama3.1:8b", "qwen2.5-coder:7b"], "error": None}

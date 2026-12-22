@@ -40,6 +40,16 @@ RESEARCH_WORDS = re.compile(
     r"sources?|look up|latest|news|market|trade-?offs?|difference between)\b",
     re.IGNORECASE,
 )
+# Strong coding intent: implementation verbs and code deliverables. Incidental code
+# topic words (api, react, class, query) do not count as intent, so research prompts
+# such as "Compare OpenAI API pricing vs Anthropic API pricing" stay research.
+CODE_INTENT = re.compile(
+    r"```|\b(code|coding|program|script|python|javascript|typescript|refactor|debug|debugging|compile|compiler|"
+    r"stack trace|traceback|exception|algorithm|unit test|pytest|function|implement|openscad|scad|stl|"
+    r"3d[- ]print(?:able|ing)?|cad|bash|shell command|regex|sql|database|html|css|"
+    r"fix (?:this|the|my) (?:bug|code|function|error|api|script))\b",
+    re.IGNORECASE,
+)
 
 QA_SYSTEM = (
     "You are Ollama QA, the final local reviewer inside Proxima. Review the draft answer for accuracy, "
@@ -86,9 +96,13 @@ def classify_task(message: str, *, route: str | None = None, explicit: str | Non
     if route in ("pptx", "study"):
         return "general"
     text = str(message or "")
-    if "```" in text or CODE_WORDS.search(text):
+    has_research = bool(RESEARCH_WORDS.search(text))
+    has_code_intent = bool(CODE_INTENT.search(text))
+    if has_research and not has_code_intent:
+        return "research"
+    if "```" in text or has_code_intent or CODE_WORDS.search(text):
         return "code"
-    if RESEARCH_WORDS.search(text):
+    if has_research:
         return "research"
     return "general"
 

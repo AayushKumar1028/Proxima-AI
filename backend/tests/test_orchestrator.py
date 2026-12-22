@@ -51,6 +51,14 @@ def test_classify_task_and_routing_pools():
     assert orchestrator.classify_task("anything", route="research") == "research"
     assert orchestrator.classify_task("anything", route="model") == "code"
     assert orchestrator.classify_task("anything", explicit="code") == "code"
+    # Research intent outranks incidental code topic words.
+    assert orchestrator.classify_task("Compare OpenAI API pricing vs Anthropic API pricing.") == "research"
+    assert orchestrator.classify_task("Research the latest trade-offs of React vs Vue.") == "research"
+    assert orchestrator.classify_task("What is the latest React version?") == "research"
+    # Real coding intent still routes to the code pool.
+    assert orchestrator.classify_task("Write a Python script to compare two CSV files.") == "code"
+    assert orchestrator.classify_task("Refactor this React component to use hooks.") == "code"
+    assert orchestrator.classify_task("Fix this bug in my API handler.") == "code"
     pools = providers.ROUTING_POOLS
     assert pools["research"]["preferred"] == ["perplexity"]
     assert set(pools["code"]["preferred"]) == {"claude", "copilot"}
@@ -129,6 +137,26 @@ def test_orchestrate_routes_research_to_perplexity_with_ollama_qa(client, monkey
     assert "<mcp>" in qa_calls[0]["system"]
     assert "<original_request>" in qa_calls[0]["prompt"]
     assert "<draft>\nCLOUD DRAFT from perplexity\n</draft>" in qa_calls[0]["prompt"]
+
+
+def test_orchestrate_research_prompt_with_code_words_routes_to_perplexity(client, monkeypatch):
+    _enable(client, "perplexity", key="pplx-test-secret-1234567890")
+    _enable(client, "claude", key="sk-ant-test-secret-1234567890")
+    complete_calls = _mock_complete(monkeypatch, lambda pid, user, ej: "draft")
+    _mock_qa(
+        monkeypatch,
+        lambda prompt, system: {"final": "Polished comparison.", "qa_notes": "Checked claims.", "changed": True},
+    )
+    data = client.post(
+        "/api/orchestrate",
+        json={"message": "Compare OpenAI API pricing vs Anthropic API pricing."},
+        headers=DESKTOP,
+    ).json()
+    assert data["task_type"] == "research"
+    assert data["provider"] == "perplexity"
+    assert data["badge"] == "PERPLEXITY + OLLAMA QA"
+    assert data["final"] == "Polished comparison."
+    assert [call["provider"] for call in complete_calls] == ["perplexity"]
 
 
 def test_orchestrate_code_uses_claude_and_qa_can_report_no_change(client, monkeypatch):

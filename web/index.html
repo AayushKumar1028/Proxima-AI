@@ -925,6 +925,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
     return node;
   }
   function clear(node) { if (!node) return; while (node.firstChild) node.removeChild(node.firstChild); }
+  /* Web mode pin: every API request from this page must stay on local Ollama. */
+  var WEB_MODE_HEADERS = { 'X-Proxima-Mode': 'web' };
+  function apiFetch(url, options) {
+    var opts = Object.assign({}, options || {});
+    opts.headers = Object.assign({}, WEB_MODE_HEADERS, opts.headers || {});
+    return fetch(url, opts);
+  }
   function announce(message) {
     var region = $('sr-announcer');
     if (!region) return;
@@ -1558,7 +1565,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (controller) options.signal = controller.signal;
     var started = (window.performance && performance.now) ? performance.now() : Date.now();
     var request;
-    try { request = fetch('/api/health', options); } catch (error) { request = Promise.reject(error); }
+    try { request = apiFetch('/api/health', options); } catch (error) { request = Promise.reject(error); }
     Promise.resolve(request).then(function (response) {
       if (response && response.ok) {
         return response.json().catch(function () { return {}; }).then(function (data) {
@@ -2703,7 +2710,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
       try { run.controller.abort(); } catch (error) { /* already aborted */ }
     }, timeoutMs || 420000);
     try {
-      return await fetch(url, Object.assign({}, options || {}, { signal: run.controller.signal }));
+      return await apiFetch(url, Object.assign({}, options || {}, { signal: run.controller.signal }));
     } catch (error) {
       if (run.stopped || run.discard) throw stoppedError();
       if (run.timedOut) throw new Error('The request took too long. Check the server and try again.');
@@ -2721,7 +2728,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   function cancelRemoteJob(jobId) {
     if (!jobId) return;
     try {
-      fetch('/api/chat/' + encodeURIComponent(jobId) + '/cancel', { method: 'POST', keepalive: true }).catch(function () { /* job may be gone */ });
+      apiFetch('/api/chat/' + encodeURIComponent(jobId) + '/cancel', { method: 'POST', keepalive: true }).catch(function () { /* job may be gone */ });
     } catch (error) { /* fetch unavailable */ }
   }
   function stopMessage(msgId) {
@@ -2886,7 +2893,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     button.disabled = true;
     button.textContent = 'Saving…';
     try {
-      var response = await fetch(art.url, { cache: 'no-store' });
+      var response = await apiFetch(art.url, { cache: 'no-store' });
       if (!response.ok) throw new Error(await errorMessage(response));
       var blob = await response.blob();
       saveBlob(blob, art.name || 'download');
@@ -2914,7 +2921,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
       var timer = window.setTimeout(function () { try { controller.abort(); } catch (error) { /* noop */ } }, 20000);
       var response;
       try {
-        response = await fetch('/api/run-python', {
+        response = await apiFetch('/api/run-python', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: code }),
@@ -3070,7 +3077,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (memoryLoaded && !force) return;
     setMemoryStatus('Loading memory…', 'loading');
     try {
-      var response = await fetch('/api/memory', { cache: 'no-store' });
+      var response = await apiFetch('/api/memory', { cache: 'no-store' });
       if (!response.ok) throw new Error(await errorMessage(response));
       var data = await response.json();
       input.value = typeof data.content === 'string' ? data.content : '';
@@ -3091,7 +3098,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (button) button.disabled = true;
     setMemoryStatus('Saving memory…', 'loading');
     try {
-      var response = await fetch('/api/memory', {
+      var response = await apiFetch('/api/memory', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: input.value })
@@ -3144,7 +3151,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (ollamaLoaded && !force) return;
     setOllamaStatus('Checking local Ollama…', 'loading');
     try {
-      var response = await fetch('/api/ollama', { cache: 'no-store' });
+      var response = await apiFetch('/api/ollama', { cache: 'no-store' });
       if (!response.ok) throw new Error(await errorMessage(response));
       var data = await response.json();
       input.value = data.model || '';
@@ -3168,7 +3175,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (button) button.disabled = true;
     setOllamaStatus('Saving model…', 'loading');
     try {
-      var response = await fetch('/api/ollama', {
+      var response = await apiFetch('/api/ollama', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: name })

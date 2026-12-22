@@ -13,7 +13,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 
 ## What is new
 
-- **Web vs. desktop mode** — every request resolves a mode from the `X-Proxima-Mode: web|desktop` header (default `web`, or `PROXIMA_DEFAULT_MODE`) or an explicit `mode` body field. `GET /api/mode` reports the current mode and capabilities.
+- **Web vs. desktop mode** — every request resolves a mode from the `X-Proxima-Mode: web|desktop` header (default `web`, or `PROXIMA_DEFAULT_MODE`) or an explicit `mode` body field. The web app sends `X-Proxima-Mode: web` on every API call, so browser traffic stays Ollama-only even when the backend default is `desktop`. `GET /api/mode` reports the current mode and capabilities.
 - **Web mode is Ollama only** — `local_ai.py` replaces the old Playwright Gemini browser worker. `browser_ai.py` stays as a thin compatibility shim. Playwright and `login_gemini.py` are removed. The Ollama model is configurable in **Settings → Local AI** (for example `llama3.1:8b` or `qwen2.5-coder:7b`).
 - **Automatic context injection** — `ai_context.py` builds the system prompt from the core `AGENTS.md` rules (without the long skills index), the best matching skill playbook, configured MCP server definitions, and `backend/MEMORY.md`.
 - **Desktop Providers / Setup tab** — six providers (Gemini, OpenAI, Claude, Perplexity, Grok, GitHub / Copilot) with an enable toggle, model field, API key field or local CLI/session mode for Copilot, a **Test connection** button, and a status dot per provider.
@@ -25,7 +25,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 - **Mandatory Ollama QA / rewrite pass** — after a cloud draft, local Ollama checks accuracy, formatting, code cleanliness, and adherence to `AGENTS.md`, the skill playbook, MCP context, and memory, then rewrites what needs improvement. Structured routes (`/api/pptx`, `/api/study`, `/api/model`, and chat routes for them) validate the QA rewrite and keep the cloud draft (`kept_draft`) if the rewrite breaks the required shape.
 - **Provider badge + draft comparison** — chat, research, study, and file cards show a badge such as `CLAUDE + OLLAMA QA`, `PERPLEXITY + OLLAMA QA`, `OPENAI + OLLAMA QA UNAVAILABLE`, `OLLAMA` (local only), or `OLLAMA FALLBACK`. The polished final answer shows by default; a collapsible **Original draft vs. Ollama QA notes** panel shows the cloud draft and the QA notes.
 - **Safe local provider storage** — keys live on the backend machine in `~/.proxima/providers.json` with owner-only permissions (`0600`). The API never returns raw keys, only `has_key`, `key_hint`, and `key_source`. Provider endpoints require desktop mode.
-- **Test suite** — 98 `pytest` + FastAPI `TestClient` tests, including web-mode isolation, provider config validation and secret redaction, orchestrator routing/fallback, and the Ollama QA pass.
+- **Test suite** — 101 `pytest` + FastAPI `TestClient` tests, including web-mode isolation, provider config validation and secret redaction, orchestrator routing/fallback, and the Ollama QA pass.
 
 ---
 
@@ -183,7 +183,7 @@ curl -s http://100.123.97.38:8000/api/health
 
 Open `http://100.123.97.38:8000` (Tailscale IP from `tailscale ip -4`; use `http://localhost:8000` on the Dell G15 itself). Pick the Ollama model in **Settings → Local AI**. To refresh the PWA after an upgrade, hard-reload once; the `proxima-v4` service worker replaces the old cache.
 
-Web mode is the default. To make desktop mode the default for a backend, set `PROXIMA_DEFAULT_MODE=desktop` in `backend/.env`. The desktop app always sends `X-Proxima-Mode: desktop`.
+Web mode is the default. To make desktop mode the default for non-browser clients, set `PROXIMA_DEFAULT_MODE=desktop` in `backend/.env`. The desktop app always sends `X-Proxima-Mode: desktop`, and the web app always sends `X-Proxima-Mode: web`, so the env default never moves browser traffic to cloud providers.
 
 ### Environment variables (`backend/.env`)
 

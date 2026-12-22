@@ -1,4 +1,4 @@
-"""Proxima backend: zero-API-key AI tools with a small FastAPI + PWA shell."""
+"""Proxima backend: local web mode (Ollama only) and desktop mode (multi-AI + Ollama QA)."""
 from __future__ import annotations
 
 import asyncio
@@ -20,12 +20,13 @@ import threading
 import unicodedata
 import uuid
 from collections import OrderedDict
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
@@ -36,8 +37,11 @@ from pptx.util import Inches, Pt
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 from starlette.background import BackgroundTask
 
-import browser_ai
-from browser_ai import AIError, AIFormatError, AIUnavailable, ask_detailed, extract_json
+import ai_context
+import local_ai
+import orchestrator
+import providers
+from local_ai import AIError, AIFormatError, AIResult, AIUnavailable, ask_detailed, extract_json
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR.parent / "web"
@@ -69,9 +73,6 @@ def _memory_block() -> str:
         f"<memory>\n{text[:MEMORY_PROMPT_LIMIT]}\n</memory>"
     )
 
-
-def _with_memory(prompt: str) -> str:
-    return prompt + _memory_block()
 
 TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=300)]
@@ -146,6 +147,7 @@ SLIDE_H = Inches(7.5)
 PP_SKILL = "powerpoint-designer"
 STUDY_SKILL = "school-study-prep"
 CAD_SKILL = "openscad-cad"
+RESEARCH_SKILL = "research"
 
 
 class DeckSlide(BaseModel):
@@ -168,7 +170,7 @@ def _as_text(value: Any, limit: int) -> str:
 
 def _pptx_prompt(topic: str, slide_count: int) -> str:
     content_count = max(0, slide_count - 1)
-    prompt = (
+    return (
         f"Create a complete {slide_count}-slide presentation about: {topic}.\n"
         "Use the powerpoint-designer skill. Treat the topic as an outline request. "
         "Do not invent statistics, dates, quotes, or sources. Mark unknowns as [confirm].\n"
@@ -180,7 +182,6 @@ def _pptx_prompt(topic: str, slide_count: int) -> str:
         "Each content slide needs 2 to 5 short bullets, about 10 to 12 words each. "
         "Do not repeat the cover title as a content slide."
     )
-    return _with_memory(prompt)
 
 
 def _normalize_deck(raw: dict[str, Any], topic: str, slide_count: int) -> DeckSpec:
@@ -425,7 +426,7 @@ def _study_prompt(topic: str, notes: str, count: int) -> str:
             "No student notes were supplied. Use framework mode (set mode to \"framework\"): build a clear revision "
             "framework for the topic. Do not present guesses as researched facts or invent citations."
         )
-    prompt = (
+    return (
         f"Create a study kit about: {topic}.\n"
         "Use the school-study-prep skill.\n"
         f"{source_block}\n"
@@ -437,7 +438,6 @@ def _study_prompt(topic: str, notes: str, count: int) -> str:
         "Each quiz item must have 3 or 4 unique choices, one valid zero-based answer_index, and a short explanation. "
         "Spread correct answers across different positions. Make every card and question self-contained."
     )
-    return _with_memory(prompt)
 
 
 def _study_markdown(kit: dict[str, Any]) -> str:
@@ -606,7 +606,7 @@ def validate_scad_source(source: str) -> str:
 
 
 def _model_prompt(prompt: str) -> str:
-    task = (
+    return (
         "Design a 3D-printable part for this request.\n"
         f"Request: {prompt}\n\n"
         "Use the openscad-cad skill. Return ONLY one valid JSON object with this exact shape "
@@ -617,7 +617,6 @@ def _model_prompt(prompt: str) -> str:
         "Keep overhangs at or below 45 degrees or add relief. Put the base on z = 0. "
         "Use $fn = 64 or less. Add a short comment with print settings. End with one top-level call."
     )
-    return _with_memory(task)
 
 
 def _openscad_binary() -> str | None:
@@ -700,7 +699,7 @@ def _compile_scad(scad_path: Path, stl_path: Path, expected_width: float | None)
     return triangles, extents, stl_path.stat().st_size
 
 
-# ---- Research jobs (in memory; background runner uses browser_ai.py) --------
+# ---- Research jobs (in memory; background runner uses local_ai/orchestrator) --
 
 MAX_JOBS = 50
 _JOBS: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
@@ -711,7 +710,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _create_job(query: str) -> dict[str, Any]:
+def _create_job(query: str, mode: str = "web") -> dict[str, Any]:
     job_id = uuid.uuid4().hex[:12]
     now = _now()
     job = {
@@ -719,6 +718,8 @@ def _create_job(query: str) -> dict[str, Any]:
         "query": query,
         "status": "queued",
         "provider": None,
+        "badge": None,
+        "mode": mode,
         "result": None,
         "error": None,
         "created_at": now,
@@ -747,20 +748,19 @@ def _get_job(job_id: str) -> dict[str, Any] | None:
 
 
 def _research_prompt(query: str) -> str:
-    prompt = (
+    return (
         "You are the research runner inside Proxima. Answer this query with a short, practical brief. "
         "Use plain language and clear paragraphs or short headings. State uncertainty plainly. "
         "Do not invent sources, links, prices, quotes, or statistics. If you cannot verify a fact, say so. "
         "Do not use markdown tables.\n\n"
         f"Query:\n{query}"
     )
-    return _with_memory(prompt)
 
 
-async def _run_research_job(job_id: str, query: str) -> None:
+async def _run_research_job(job_id: str, query: str, mode: str = "web") -> None:
     _update_job(job_id, status="running")
     try:
-        result = await ask_detailed(_research_prompt(query))
+        outcome = await _execute_research_brief(query, mode)
     except AIError as exc:
         LOG.warning("Research job %s failed: %s", job_id, exc)
         _update_job(job_id, status="error", error=_clean_error(exc, 400))
@@ -768,7 +768,13 @@ async def _run_research_job(job_id: str, query: str) -> None:
         LOG.exception("Research job %s crashed", job_id)
         _update_job(job_id, status="error", error="Research job failed on the server. Check the server log.")
     else:
-        _update_job(job_id, status="done", result=result.text, provider=result.provider)
+        _update_job(
+            job_id,
+            status="done",
+            result=outcome.result["markdown"],
+            provider=outcome.provider,
+            badge=outcome.badge,
+        )
 
 
 # ---- FastAPI app ------------------------------------------------------------
@@ -796,11 +802,12 @@ app.add_middleware(
 
 
 @app.get("/api/health")
-async def api_health() -> dict[str, Any]:
+async def api_health(request: Request) -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "proxima",
         "version": APP_VERSION,
+        "mode": _resolve_mode(request),
         "python": sys.version.split()[0],
         "memory": MEMORY_FILE.is_file(),
     }
@@ -852,74 +859,89 @@ def vendor_three() -> FileResponse:
     )
 
 
-def _attachment_headers(filename: str, provider: str, extra: dict[str, str] | None = None) -> dict[str, str]:
+ALLOWED_PROVIDER_HEADERS = {
+    "gemini",
+    "openai",
+    "claude",
+    "perplexity",
+    "grok",
+    "copilot",
+    "ollama",
+    "template",
+    "sandbox",
+}
+
+
+def _attachment_headers(
+    filename: str,
+    provider: str,
+    extra: dict[str, str] | None = None,
+    badge: str | None = None,
+) -> dict[str, str]:
     headers = {
         "Content-Disposition": f'attachment; filename="{filename}"',
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
-        "X-Proxima-Provider": provider if provider in {"gemini", "ollama"} else "template",
+        "X-Proxima-Provider": provider if provider in ALLOWED_PROVIDER_HEADERS else "template",
     }
+    if badge:
+        safe_badge = re.sub(r"[^A-Za-z0-9 +_.-]", "", badge)[:80].strip()
+        if safe_badge:
+            headers["X-Proxima-Badge"] = safe_badge
     if extra:
         headers.update(extra)
     return headers
 
 
 @app.post("/api/pptx")
-async def api_pptx(req: PptxRequest) -> StreamingResponse:
-    prompt = _pptx_prompt(req.topic, req.slide_count)
+async def api_pptx(req: PptxRequest, request: Request) -> StreamingResponse:
+    mode = _resolve_mode(request)
     try:
-        result = await ask_detailed(prompt, PP_SKILL, expect_json=True)
-        raw = extract_json(result.text)
-        deck = _normalize_deck(raw, req.topic, req.slide_count)
-        pptx_bytes = build_deck(deck, req.topic, req.slide_count)
+        outcome = await _execute_pptx(req.topic, req.slide_count, mode)
     except (AIError, ValidationError) as exc:
         raise _ai_http_error(exc) from exc
-    filename = f"{slugify(req.topic, 'proxima-deck')}.pptx"
+    filename = outcome.result["filename"]
+    pptx_bytes = outcome.artifacts[0][2]
     headers = _attachment_headers(
         filename,
-        result.provider,
+        outcome.provider,
         {
             "Content-Length": str(len(pptx_bytes)),
             "X-Proxima-Slides": str(req.slide_count),
         },
+        outcome.badge,
     )
     return StreamingResponse(iter([pptx_bytes]), media_type=PPTX_MIME, headers=headers)
 
 
 @app.post("/api/study")
-async def api_study(req: StudyRequest) -> dict[str, Any]:
-    prompt = _study_prompt(req.topic, req.notes, req.count)
+async def api_study(req: StudyRequest, request: Request) -> dict[str, Any]:
+    mode = _resolve_mode(request)
     try:
-        result = await ask_detailed(prompt, STUDY_SKILL, expect_json=True)
-        raw = extract_json(result.text)
-        spec = _normalize_study(raw, req.topic, req.notes, req.count)
+        outcome = await _execute_study(req.topic, req.notes, req.count, mode)
     except (AIError, ValidationError) as exc:
         raise _ai_http_error(exc) from exc
-    kit = spec.model_dump()
-    kit["mode_label"] = "Built from your notes" if spec.mode == "notes" else "Study framework"
-    kit["markdown"] = _study_markdown(kit)
-    kit["filename"] = f"{slugify(req.topic, 'study')}-study.md"
-    kit["provider"] = result.provider
-    return kit
+    return outcome.result
 
 
 @app.post("/api/model")
-async def api_model(req: ModelRequest) -> StreamingResponse:
+async def api_model(req: ModelRequest, request: Request) -> StreamingResponse:
+    mode = _resolve_mode(request)
     prompt_provider = "template"
+    prompt_badge: str | None = "TEMPLATE"
     expected_width: float | None = req.width
     if req.prompt:
         try:
-            result = await ask_detailed(_model_prompt(req.prompt), CAD_SKILL, expect_json=True)
-            raw = extract_json(result.text)
-            scad_spec = ScadSpec.model_validate(raw)
-            scad_source = validate_scad_source(scad_spec.scad)
+            outcome = await _execute_model(req.prompt, mode)
         except ModelError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         except (AIError, ValidationError) as exc:
             raise _ai_http_error(exc) from exc
-        prompt_provider = result.provider
+        prompt_provider = outcome.provider
+        prompt_badge = outcome.badge
+        scad_source = outcome.result["scad"]
         expected_width = None
-        filename = f"{slugify(req.prompt, 'proxima-part')[:42]}.stl"
+        filename = outcome.result["filename"]
     else:
         try:
             scad_source = generate_stand_scad(req)
@@ -953,6 +975,7 @@ async def api_model(req: ModelRequest) -> StreamingResponse:
                 "Content-Length": str(size),
                 "X-Proxima-Triangles": str(triangles),
             },
+            prompt_badge,
         )
         response = StreamingResponse(
             stream_stl(),
@@ -974,9 +997,10 @@ async def api_model(req: ModelRequest) -> StreamingResponse:
 
 
 @app.post("/api/research", status_code=202)
-async def api_research(req: ResearchRequest, background_tasks: BackgroundTasks) -> dict[str, Any]:
-    job = _create_job(req.query)
-    background_tasks.add_task(_run_research_job, job["id"], req.query)
+async def api_research(req: ResearchRequest, background_tasks: BackgroundTasks, request: Request) -> dict[str, Any]:
+    mode = _resolve_mode(request)
+    job = _create_job(req.query, mode)
+    background_tasks.add_task(_run_research_job, job["id"], req.query, mode)
     return job
 
 
@@ -986,6 +1010,171 @@ async def api_research_status(job_id: str) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Research job not found.")
     return job
+
+
+# ---- Mode, local Ollama settings, providers, orchestrator -------------------
+
+MODE_HEADER = "X-Proxima-Mode"
+MODES = ("web", "desktop")
+
+
+def _resolve_mode(request: Request | None = None, explicit: str | None = None) -> str:
+    raw = explicit
+    if raw is None and request is not None:
+        raw = request.headers.get(MODE_HEADER)
+    mode = (raw or local_ai.default_mode()).strip().lower()
+    if mode not in MODES:
+        raise HTTPException(status_code=400, detail="Mode must be 'web' or 'desktop'.")
+    return mode
+
+
+def _require_desktop(request: Request, explicit: str | None = None) -> str:
+    mode = _resolve_mode(request, explicit)
+    if mode != "desktop":
+        raise HTTPException(
+            status_code=403,
+            detail="Provider setup is available in desktop mode only. Send the X-Proxima-Mode: desktop header.",
+        )
+    return mode
+
+
+class OllamaModelRequest(BaseModel):
+    model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class OrchestrateRequest(BaseModel):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20100)]
+    route: Literal["auto", "chat", "pptx", "study", "model", "research", "python"] | None = None
+    task_type: Literal["auto", "research", "code", "general"] | None = None
+    skill: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)] | None = None
+    mode: Literal["web", "desktop"] | None = None
+
+
+@app.get("/api/mode")
+async def api_mode(request: Request) -> dict[str, Any]:
+    return {
+        "mode": _resolve_mode(request),
+        "default_mode": local_ai.default_mode(),
+        "modes": list(MODES),
+        "header": MODE_HEADER,
+        "version": APP_VERSION,
+        "web": {"ai": "ollama", "external_calls": False},
+        "desktop": {"ai": "multi-provider + ollama qa", "providers": list(providers.PROVIDER_IDS)},
+    }
+
+
+@app.get("/api/ollama")
+async def api_ollama_get() -> dict[str, Any]:
+    return await local_ai.ollama_status()
+
+
+@app.put("/api/ollama")
+async def api_ollama_put(req: OllamaModelRequest) -> dict[str, Any]:
+    try:
+        local_ai.save_ollama_model(req.model)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        LOG.warning("Could not save Ollama settings: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save the Ollama model. Check folder permissions.") from exc
+    return await local_ai.ollama_status()
+
+
+@app.get("/api/providers")
+async def api_providers_get(request: Request) -> dict[str, Any]:
+    _require_desktop(request)
+    return providers.public_config()
+
+
+@app.put("/api/providers/{provider_id}")
+async def api_providers_put(provider_id: str, req: providers.ProviderUpdate, request: Request) -> dict[str, Any]:
+    _require_desktop(request)
+    try:
+        entry = providers.update_provider(provider_id, req.model_dump(exclude_unset=True))
+    except providers.UnknownProvider as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except providers.ProviderConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        LOG.warning("Could not save provider settings: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save provider settings. Check folder permissions.") from exc
+    return {"provider": entry, "config": providers.public_config()}
+
+
+@app.post("/api/providers/{provider_id}/test")
+async def api_providers_test(provider_id: str, request: Request) -> dict[str, Any]:
+    _require_desktop(request)
+    try:
+        result = await providers.test_connection(provider_id)
+    except providers.UnknownProvider as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except OSError as exc:
+        LOG.warning("Could not save provider test result: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save provider settings. Check folder permissions.") from exc
+    result["config"] = providers.public_config()
+    return result
+
+
+@app.post("/api/orchestrate")
+async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str, Any]:
+    mode = _resolve_mode(request, req.mode)
+    plan = _plan_chat(req.message, req.route if req.route and req.route != "auto" else None)
+    if plan["route"] == "python":
+        raise HTTPException(
+            status_code=422,
+            detail="The orchestrator routes AI text tasks. Use /api/chat or /api/run-python for Python.",
+        )
+    route = plan["route"]
+    explicit_skill = req.skill
+    if explicit_skill and not ai_context.known_skill(explicit_skill):
+        raise HTTPException(status_code=422, detail=f"Unknown skill: {explicit_skill}.")
+    task_type = req.task_type if req.task_type and req.task_type != "auto" else None
+    started = time.perf_counter()
+    if mode == "web":
+        # Web mode is local Ollama only. It never touches providers.py.
+        try:
+            context = ai_context.build_context(
+                req.message, route=route, skill=explicit_skill, memory_block=_memory_block()
+            )
+            result = await ask_detailed(req.message, explicit_skill, system=context.system)
+        except (AIError, ValidationError) as exc:
+            raise _ai_http_error(exc) from exc
+        resolved_task = orchestrator.classify_task(req.message, route=route, explicit=task_type)
+        badge = orchestrator.provider_badge(result.provider)
+        elapsed_ms = int(max(0.0, (time.perf_counter() - started) * 1000))
+        return {
+            "id": uuid.uuid4().hex[:12],
+            "mode": "web",
+            "task_type": resolved_task,
+            "provider": result.provider,
+            "model": result.model,
+            "badge": badge,
+            "draft": result.text,
+            "final": result.text,
+            "qa": {
+                "provider": "ollama",
+                "model": result.model,
+                "status": "skipped",
+                "changed": False,
+                "notes": "Web mode uses local Ollama only. No cloud draft or QA rewrite runs.",
+                "error": None,
+            },
+            "attempted": [],
+            "fallback": False,
+            "elapsed_ms": elapsed_ms,
+        }
+    try:
+        outcome = await orchestrator.orchestrate(
+            req.message,
+            route=route,
+            task_type=task_type,
+            skill=explicit_skill,
+            memory_block=_memory_block(),
+        )
+    except (AIError, ValidationError) as exc:
+        raise _ai_http_error(exc) from exc
+    return {"id": uuid.uuid4().hex[:12], **outcome.public_dict()}
+
 
 # ---- Persistent memory (MEMORY.md) ------------------------------------------
 
@@ -1257,6 +1446,7 @@ class ChatRequest(BaseModel):
     # 20,100 chars leaves room for the "/python " prefix plus a 20,000-char script.
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20100)]
     route: Literal["auto", "chat", "pptx", "study", "model", "research", "python"] | None = None
+    mode: Literal["web", "desktop"] | None = None
 
 
 SLASH_COMMANDS = {
@@ -1478,12 +1668,248 @@ def _plan_chat(message: str, override: str | None = None) -> dict[str, Any]:
 
 
 def _chat_prompt(message: str) -> str:
-    return _with_memory(
-        "You are Proxima, a calm, practical local AI assistant. Answer the user's message directly. "
-        "Use clean Markdown with short paragraphs, lists, and fenced code blocks with a language tag when code helps. "
-        "Do not invent sources, links, prices, quotes, or statistics. If you are unsure, say so plainly.\n\n"
+    return (
+        "Answer the user's message directly. Use clean Markdown with short paragraphs, lists, and fenced code "
+        "blocks with a language tag when code helps. Do not invent sources, links, prices, quotes, or statistics. "
+        "If you are unsure, say so plainly.\n\n"
         f"User message:\n{message}"
     )
+
+
+# ---- Web (local Ollama only) and desktop (provider + Ollama QA) executors ---
+
+
+@dataclass
+class RouteOutcome:
+    result: dict[str, Any]
+    artifacts: list[tuple[str, str, bytes]]
+    provider: str
+    badge: str
+
+
+def _context_system(message: str, *, route: str | None, skill: str | None) -> str:
+    """AGENTS.md + matching skill + MCP context + memory, for the system prompt."""
+    return ai_context.build_context(message, route=route, skill=skill, memory_block=_memory_block()).system
+
+
+def _local_badge(provider: str) -> str:
+    return orchestrator.provider_badge(provider)
+
+
+async def _web_generate(
+    prompt: str,
+    *,
+    message: str,
+    route: str,
+    skill: str | None,
+    expect_json: bool = False,
+) -> AIResult:
+    """Run one prompt on local Ollama only, with full Proxima context."""
+    system = _context_system(message, route=route, skill=skill)
+    return await ask_detailed(prompt, skill, expect_json=expect_json, system=system)
+
+
+async def _execute_chat(message: str, mode: str) -> RouteOutcome:
+    if mode == "desktop":
+        orch = await orchestrator.orchestrate(message, route="chat", memory_block=_memory_block())
+        payload = {
+            "markdown": orch.final,
+            "reply": orch.final,
+            "draft": orch.draft,
+            "qa": orch.qa,
+            "badge": orch.badge,
+            "provider": orch.provider,
+            "model": orch.model,
+            "mode": "desktop",
+            "task_type": orch.task_type,
+        }
+        return RouteOutcome(payload, [], orch.provider, orch.badge)
+    prompt = _chat_prompt(message)
+    result = await _web_generate(prompt, message=message, route="chat", skill=None)
+    badge = _local_badge(result.provider)
+    payload = {
+        "markdown": result.text,
+        "reply": result.text,
+        "provider": result.provider,
+        "badge": badge,
+        "mode": "web",
+    }
+    return RouteOutcome(payload, [], result.provider, badge)
+
+
+async def _execute_research_brief(query: str, mode: str) -> RouteOutcome:
+    prompt = _research_prompt(query)
+    filename = f"{slugify(query, 'research-brief')}.md"
+    if mode == "desktop":
+        orch = await orchestrator.orchestrate(
+            prompt,
+            route="research",
+            task_type="research",
+            skill=RESEARCH_SKILL,
+            context_message=query,
+            memory_block=_memory_block(),
+        )
+        markdown = orch.final
+        payload = {
+            "markdown": markdown,
+            "filename": filename,
+            "draft": orch.draft,
+            "qa": orch.qa,
+            "badge": orch.badge,
+            "provider": orch.provider,
+            "model": orch.model,
+            "mode": "desktop",
+            "task_type": orch.task_type,
+        }
+        artifact = (filename, "text/markdown; charset=utf-8", markdown.encode("utf-8"))
+        return RouteOutcome(payload, [artifact], orch.provider, orch.badge)
+    result = await _web_generate(prompt, message=query, route="research", skill=RESEARCH_SKILL)
+    badge = _local_badge(result.provider)
+    payload = {
+        "markdown": result.text,
+        "filename": filename,
+        "provider": result.provider,
+        "badge": badge,
+        "mode": "web",
+    }
+    artifact = (filename, "text/markdown; charset=utf-8", result.text.encode("utf-8"))
+    return RouteOutcome(payload, [artifact], result.provider, badge)
+
+
+def _deck_validator(topic: str, count: int):
+    def validate(text: str) -> None:
+        _normalize_deck(extract_json(text), topic, count)
+
+    return validate
+
+
+async def _execute_pptx(topic: str, count: int, mode: str) -> RouteOutcome:
+    prompt = _pptx_prompt(topic, count)
+    filename = f"{slugify(topic, 'proxima-deck')}.pptx"
+    extra: dict[str, Any]
+    if mode == "desktop":
+        orch = await orchestrator.orchestrate(
+            prompt,
+            route="pptx",
+            task_type="general",
+            skill=PP_SKILL,
+            context_message=topic,
+            memory_block=_memory_block(),
+            expect_json=True,
+            validate=_deck_validator(topic, count),
+        )
+        provider, badge = orch.provider, orch.badge
+        deck = _normalize_deck(extract_json(orch.final), topic, count)
+        extra = {"draft": orch.draft, "qa": orch.qa, "badge": badge, "provider": provider, "mode": "desktop"}
+    else:
+        result = await _web_generate(prompt, message=topic, route="pptx", skill=PP_SKILL, expect_json=True)
+        provider = result.provider
+        badge = _local_badge(provider)
+        deck = _normalize_deck(extract_json(result.text), topic, count)
+        extra = {"badge": badge, "provider": provider, "mode": "web"}
+    data = build_deck(deck, topic, count)
+    payload = {
+        "markdown": f"Built a {count}-slide deck: **{deck.title}**.",
+        "title": deck.title,
+        "subtitle": deck.subtitle,
+        "slides": count,
+        "filename": filename,
+        **extra,
+    }
+    return RouteOutcome(payload, [(filename, PPTX_MIME, data)], provider, badge)
+
+
+async def _execute_study(topic: str, notes: str, count: int, mode: str) -> RouteOutcome:
+    prompt = _study_prompt(topic, notes, count)
+    filename = f"{slugify(topic, 'study')}-study.md"
+
+    def validate(text: str) -> None:
+        _normalize_study(extract_json(text), topic, notes, count)
+
+    if mode == "desktop":
+        orch = await orchestrator.orchestrate(
+            prompt,
+            route="study",
+            task_type="general",
+            skill=STUDY_SKILL,
+            context_message=topic,
+            memory_block=_memory_block(),
+            expect_json=True,
+            validate=validate,
+        )
+        provider, badge = orch.provider, orch.badge
+        spec = _normalize_study(extract_json(orch.final), topic, notes, count)
+        extra: dict[str, Any] = {"draft": orch.draft, "qa": orch.qa, "badge": badge}
+    else:
+        result = await _web_generate(prompt, message=topic, route="study", skill=STUDY_SKILL, expect_json=True)
+        provider = result.provider
+        badge = _local_badge(provider)
+        spec = _normalize_study(extract_json(result.text), topic, notes, count)
+        extra = {"badge": badge}
+    kit = spec.model_dump()
+    kit["mode_label"] = "Built from your notes" if spec.mode == "notes" else "Study framework"
+    kit["markdown"] = _study_markdown(kit)
+    kit["filename"] = filename
+    kit["provider"] = provider
+    kit.update(extra)
+    artifact = (filename, "text/markdown; charset=utf-8", kit["markdown"].encode("utf-8"))
+    return RouteOutcome(kit, [artifact], provider, badge)
+
+
+async def _execute_model(prompt_text: str, mode: str) -> RouteOutcome:
+    task_prompt = _model_prompt(prompt_text)
+
+    def validate(text: str) -> None:
+        validate_scad_source(ScadSpec.model_validate(extract_json(text)).scad)
+
+    extra: dict[str, Any]
+    if mode == "desktop":
+        orch = await orchestrator.orchestrate(
+            task_prompt,
+            route="model",
+            task_type="code",
+            skill=CAD_SKILL,
+            context_message=prompt_text,
+            memory_block=_memory_block(),
+            expect_json=True,
+            validate=validate,
+        )
+        provider, badge = orch.provider, orch.badge
+        scad_source = validate_scad_source(ScadSpec.model_validate(extract_json(orch.final)).scad)
+        extra = {"draft": orch.draft, "qa": orch.qa, "badge": badge, "mode": "desktop"}
+    else:
+        result = await _web_generate(task_prompt, message=prompt_text, route="model", skill=CAD_SKILL, expect_json=True)
+        provider = result.provider
+        badge = _local_badge(provider)
+        scad_source = validate_scad_source(ScadSpec.model_validate(extract_json(result.text)).scad)
+        extra = {"badge": badge, "mode": "web"}
+    filename = f"{slugify(prompt_text, 'proxima-part')[:42]}.stl"
+    tmpdir = Path(tempfile.mkdtemp(prefix="proxima-model-"))
+    try:
+        scad_path = tmpdir / "part.scad"
+        stl_path = tmpdir / "part.stl"
+        scad_path.write_text(scad_source, encoding="utf-8")
+        triangles, extents, size = await asyncio.to_thread(_compile_scad, scad_path, stl_path, None)
+        stl_bytes = stl_path.read_bytes()
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+    scad_name = (filename[:-4] if filename.lower().endswith(".stl") else filename) + ".scad"
+    payload = {
+        "markdown": f"Compiled **{filename}** with {triangles} triangles.",
+        "filename": filename,
+        "scad_filename": scad_name,
+        "triangles": triangles,
+        "extents_mm": [round(value, 2) for value in extents],
+        "size": size,
+        "scad": scad_source,
+        "provider": provider,
+        **extra,
+    }
+    artifacts = [
+        (filename, STL_MIME, stl_bytes),
+        (scad_name, "text/plain; charset=utf-8", scad_source.encode("utf-8")),
+    ]
+    return RouteOutcome(payload, artifacts, provider, badge)
 
 
 def _public_chat_job(job: dict[str, Any]) -> dict[str, Any]:
@@ -1495,6 +1921,8 @@ def _public_chat_job(job: dict[str, Any]) -> dict[str, Any]:
         "status": job["status"],
         "message": job["message"],
         "provider": job["provider"],
+        "badge": job.get("badge"),
+        "mode": job.get("mode", "web"),
         "result": copy.deepcopy(job["result"]),
         "artifacts": copy.deepcopy(job["artifacts"]),
         "error": job["error"],
@@ -1504,7 +1932,7 @@ def _public_chat_job(job: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _create_chat_job(message: str, plan: dict[str, Any]) -> dict[str, Any]:
+def _create_chat_job(message: str, plan: dict[str, Any], mode: str = "web") -> dict[str, Any]:
     job_id = uuid.uuid4().hex[:12]
     now = _now()
     job: dict[str, Any] = {
@@ -1513,6 +1941,8 @@ def _create_chat_job(message: str, plan: dict[str, Any]) -> dict[str, Any]:
         "status": "queued",
         "message": message,
         "provider": None,
+        "badge": None,
+        "mode": mode,
         "result": None,
         "artifacts": [],
         "error": None,
@@ -1585,93 +2015,23 @@ def _artifact_list(job_id: str, items: list[tuple[str, str, bytes]]) -> tuple[li
     return descriptors, stored
 
 
-async def _execute_chat_route(plan: dict[str, Any]) -> tuple[dict[str, Any], list[tuple[str, str, bytes]], str]:
+async def _execute_chat_route(plan: dict[str, Any], mode: str = "web") -> RouteOutcome:
     route = plan["route"]
     params = plan["params"]
     if route == "chat":
-        result = await ask_detailed(_chat_prompt(params["message"]))
-        return {"markdown": result.text, "reply": result.text}, [], result.provider
+        return await _execute_chat(params["message"], mode)
     if route == "research":
-        result = await ask_detailed(_research_prompt(params["query"]))
-        filename = f"{slugify(params['query'], 'research-brief')}.md"
-        return (
-            {"markdown": result.text, "filename": filename},
-            [(filename, "text/markdown; charset=utf-8", result.text.encode("utf-8"))],
-            result.provider,
-        )
+        return await _execute_research_brief(params["query"], mode)
     if route == "pptx":
-        topic = params["topic"]
-        count = params["slide_count"]
-        result = await ask_detailed(_pptx_prompt(topic, count), PP_SKILL, expect_json=True)
-        raw = extract_json(result.text)
-        deck = _normalize_deck(raw, topic, count)
-        data = build_deck(deck, topic, count)
-        filename = f"{slugify(topic, 'proxima-deck')}.pptx"
-        return (
-            {
-                "markdown": f"Built a {count}-slide deck: **{deck.title}**.",
-                "title": deck.title,
-                "subtitle": deck.subtitle,
-                "slides": count,
-                "filename": filename,
-            },
-            [(filename, PPTX_MIME, data)],
-            result.provider,
-        )
+        return await _execute_pptx(params["topic"], params["slide_count"], mode)
     if route == "study":
-        result = await ask_detailed(_study_prompt(params["topic"], params["notes"], params["count"]), STUDY_SKILL, expect_json=True)
-        raw = extract_json(result.text)
-        spec = _normalize_study(raw, params["topic"], params["notes"], params["count"])
-        kit = spec.model_dump()
-        kit["mode_label"] = "Built from your notes" if spec.mode == "notes" else "Study framework"
-        kit["markdown"] = _study_markdown(kit)
-        kit["filename"] = f"{slugify(params['topic'], 'study')}-study.md"
-        kit["provider"] = result.provider
-        return (
-            kit,
-            [(kit["filename"], "text/markdown; charset=utf-8", kit["markdown"].encode("utf-8"))],
-            result.provider,
-        )
+        return await _execute_study(params["topic"], params["notes"], params["count"], mode)
     if route == "model":
-        prompt = params["prompt"]
-        result = await ask_detailed(_model_prompt(prompt), CAD_SKILL, expect_json=True)
-        raw = extract_json(result.text)
-        scad_source = validate_scad_source(ScadSpec.model_validate(raw).scad)
-        filename = f"{slugify(prompt, 'proxima-part')[:42]}.stl"
-        tmpdir = Path(tempfile.mkdtemp(prefix="proxima-model-"))
-        try:
-            scad_path = tmpdir / "part.scad"
-            stl_path = tmpdir / "part.stl"
-            scad_path.write_text(scad_source, encoding="utf-8")
-            triangles, extents, size = await asyncio.to_thread(_compile_scad, scad_path, stl_path, None)
-            stl_bytes = stl_path.read_bytes()
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-        scad_name = (filename[:-4] if filename.lower().endswith(".stl") else filename) + ".scad"
-        payload = {
-            "markdown": f"Compiled **{filename}** with {triangles} triangles.",
-            "filename": filename,
-            "scad_filename": scad_name,
-            "triangles": triangles,
-            "extents_mm": [round(value, 2) for value in extents],
-            "size": size,
-            "scad": scad_source,
-        }
-        return (
-            payload,
-            [
-                (filename, STL_MIME, stl_bytes),
-                (scad_name, "text/plain; charset=utf-8", scad_source.encode("utf-8")),
-            ],
-            result.provider,
-        )
+        return await _execute_model(params["prompt"], mode)
     if route == "python":
         run = await _run_python_code(params["code"], min(10.0, max(1.0, float(params.get("timeout", 10.0)))))
-        return (
-            run,
-            [("snippet.py", "text/x-python; charset=utf-8", params["code"].encode("utf-8"))],
-            "sandbox",
-        )
+        artifact = ("snippet.py", "text/x-python; charset=utf-8", params["code"].encode("utf-8"))
+        return RouteOutcome(run, [artifact], "sandbox", "SANDBOX")
     raise HTTPException(status_code=400, detail="Unknown chat route.")
 
 
@@ -1690,8 +2050,10 @@ async def _run_chat_job(job_id: str) -> None:
             job["status"] = "running"
             job["updated_at"] = _now()
             plan = job["_plan"]
+            mode = job.get("mode") or "web"
         try:
-            result, artifacts, provider = await _execute_chat_route(plan)
+            outcome = await _execute_chat_route(plan, mode)
+            result, artifacts, provider, badge = outcome.result, outcome.artifacts, outcome.provider, outcome.badge
         except asyncio.CancelledError:
             with _CHAT_LOCK:
                 job = _CHAT_JOBS.get(job_id)
@@ -1723,6 +2085,7 @@ async def _run_chat_job(job_id: str) -> None:
             job["result"] = result
             job["artifacts"] = descriptors
             job["provider"] = provider
+            job["badge"] = badge
             job["status"] = "done"
             job["error"] = None
             job["_finished"] = time.monotonic()
@@ -1735,10 +2098,11 @@ async def _run_chat_job(job_id: str) -> None:
 
 
 @app.post("/api/chat", status_code=202)
-async def api_chat(req: ChatRequest) -> dict[str, Any]:
+async def api_chat(req: ChatRequest, request: Request) -> dict[str, Any]:
+    mode = _resolve_mode(request, req.mode)
     route = req.route if req.route and req.route != "auto" else None
     plan = _plan_chat(req.message, route)
-    job = _create_chat_job(req.message, plan)
+    job = _create_chat_job(req.message, plan, mode)
     task = asyncio.create_task(_run_chat_job(job["job_id"]))
     with _CHAT_LOCK:
         if job["job_id"] in _CHAT_JOBS:

@@ -49,7 +49,7 @@ def test_memory_injected_into_chat_and_study_prompts(client, monkeypatch):
     calls = install_ai(monkeypatch, ("Short summary: done.", "gemini"))
     job = client.post("/api/chat", json={"message": "Explain rainbows."}).json()
     wait_for_job(client, job["job_id"])
-    assert "Always answer with a short summary first." in calls[0]["prompt"]
+    assert "Always answer with a short summary first." in (calls[0]["system"] or "")
 
     study = {
         "topic": "Rocks",
@@ -62,4 +62,4 @@ def test_memory_injected_into_chat_and_study_prompts(client, monkeypatch):
     study_calls = install_ai(monkeypatch, (json.dumps(study), "gemini"))
     response = client.post("/api/study", json={"topic": "Rocks"})
     assert response.status_code == 200
-    assert "Always answer with a short summary first." in study_calls[0]["prompt"]
+    assert "Always answer with a short summary first." in (study_calls[0]["system"] or "")

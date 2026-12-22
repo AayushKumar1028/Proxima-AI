@@ -547,6 +547,27 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .memory-status[data-state="error"]{color:var(--danger)}
 .memory-status[data-state="loading"]{color:var(--muted)}
 
+/* Local AI tab + Ollama QA compare */
+.field-label{display:block;margin:2px 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.memory-input-single{min-height:0;height:42px;max-height:none;resize:none;padding:9px 12px}
+.field-hint{margin:8px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.03em;line-height:1.6;color:var(--faint)}
+.qa-compare{margin-top:4px;max-width:740px;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden}
+.qa-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:38px;padding:8px 12px;cursor:pointer;list-style:none;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.qa-summary::-webkit-details-marker{display:none}
+.qa-summary::before{content:"+";display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid var(--line-strong);border-radius:3px;font-size:11px;line-height:1;color:var(--accent-text);flex:none}
+.qa-compare[open] .qa-summary::before{content:"−"}
+.qa-summary:hover{color:var(--ink)}
+.qa-badge{display:inline-flex;align-items:center;min-height:20px;padding:1px 7px;border:1px solid var(--accent-border);border-radius:4px;background:var(--accent-soft);color:var(--accent-text);font-size:9px;font-weight:600;letter-spacing:.1em}
+.qa-badge.is-warn{border-color:var(--line-strong);background:transparent;color:var(--danger)}
+.qa-body{display:grid;gap:12px;padding:4px 12px 12px;border-top:1px solid var(--line)}
+.qa-block{padding-top:10px;min-width:0}
+.qa-label{margin:0 0 5px;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.qa-notes{margin:0;font-size:13px;line-height:1.65;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.qa-draft{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.qa-draft.md{font-family:inherit;font-size:14px;white-space:normal}
+.msg-badge{display:inline-flex;align-items:center;min-height:20px;padding:1px 7px;border:1px solid var(--accent-border);border-radius:4px;background:var(--accent-soft);color:var(--accent-text);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.file-card .qa-compare{background:var(--bg);margin-top:10px}
+
 /* Light editorial tweaks */
 [data-theme="light"] .welcome h2{letter-spacing:-.055em}
 [data-theme="light"] .composer-box,[data-theme="light"] .status,[data-theme="light"] .file-card,[data-theme="light"] .flash,[data-theme="light"] .quiz-item{background:var(--surface)}
@@ -851,6 +872,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   <div class="dialog-tabs" role="tablist" aria-label="Settings sections">
     <button class="dialog-tab" role="tab" id="settings-tab-general" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general" type="button">General</button>
     <button class="dialog-tab" role="tab" id="settings-tab-memory" aria-selected="false" aria-controls="settings-panel-memory" data-settings-tab="memory" type="button" tabindex="-1">Memory</button>
+    <button class="dialog-tab" role="tab" id="settings-tab-local" aria-selected="false" aria-controls="settings-panel-local" data-settings-tab="local" type="button" tabindex="-1">Local AI</button>
   </div>
   <div class="dialog-body" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general">
     <div class="setting-row"><span>Connection</span><strong id="settings-connection">Local · Checking…</strong></div>
@@ -858,9 +880,11 @@ input:focus-visible,textarea:focus-visible{outline:none}
     <div class="setting-row"><span>Appearance</span><strong id="settings-theme">Dark</strong></div>
     <div class="setting-row"><span>Tool routing</span><strong>Auto + slash commands</strong></div>
     <div class="setting-row"><span>Python sandbox</span><strong>Local · 10 s limit</strong></div>
-    <div class="setting-row"><span>API keys</span><strong>None needed</strong></div>
+    <div class="setting-row"><span>AI mode</span><strong>Web · local Ollama only</strong></div>
+    <div class="setting-row"><span>Cloud API keys</span><strong>None · Ollama only</strong></div>
+    <div class="setting-row"><span>Prompt context</span><strong>AGENTS.md + skill + MCP + memory</strong></div>
     <div class="setting-row"><span>Storage</span><strong>Browser history + MEMORY.md</strong></div>
-    <p class="dialog-note">Proxima runs on your hardware. Chats and theme stay in local storage. Preferences in the Memory tab save to backend/MEMORY.md and join every prompt. Every backend call is relative to this page, so localhost and Tailscale addresses both work.</p>
+    <p class="dialog-note">Proxima runs on your hardware. Web mode sends every AI request to your local Ollama model in the Local AI tab. Chats and theme stay in local storage. Preferences in the Memory tab save to backend/MEMORY.md and join every prompt. Every backend call is relative to this page, so localhost and Tailscale addresses both work.</p>
   </div>
   <div class="dialog-body" id="settings-panel-memory" role="tabpanel" aria-labelledby="settings-tab-memory" hidden>
     <p class="memory-note">Preferences saved to <code>backend/MEMORY.md</code>. Proxima adds this file to every chat, slide, study, CAD, and research prompt. Keep it short and skip private secrets.</p>
@@ -871,6 +895,18 @@ input:focus-visible,textarea:focus-visible{outline:none}
       <button class="btn btn-secondary btn-small" id="memory-reload" type="button">Reload</button>
     </div>
     <p class="memory-status" id="memory-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="dialog-body" id="settings-panel-local" role="tabpanel" aria-labelledby="settings-tab-local" hidden>
+    <p class="memory-note">Web mode sends every AI request to your local <strong>Ollama</strong> server. No cloud provider is called. AGENTS.md, the matching skill playbook, MCP server context, and memory join each system prompt.</p>
+    <label class="field-label" for="ollama-model-input">Ollama model</label>
+    <input id="ollama-model-input" class="memory-input memory-input-single" type="text" list="ollama-model-list" spellcheck="false" autocomplete="off" maxlength="100" placeholder="llama3.2:3b">
+    <datalist id="ollama-model-list"></datalist>
+    <p class="field-hint" id="ollama-url">Server: checking…</p>
+    <div class="memory-actions">
+      <button class="btn btn-primary btn-small" id="ollama-save" type="button">Save model</button>
+      <button class="btn btn-secondary btn-small" id="ollama-reload" type="button">Refresh</button>
+    </div>
+    <p class="memory-status" id="ollama-status" role="status" aria-live="polite"></p>
   </div>
 </dialog>
 
@@ -1559,18 +1595,20 @@ input:focus-visible,textarea:focus-visible{outline:none}
   var settingsOpen = $('settings-toggle');
   var settingsClose = $('settings-close');
   var settingsTabs = $$('.dialog-tab');
+  var settingsPanels = ['general', 'memory', 'local'];
   function setSettingsTab(name) {
-    var tab = name === 'memory' ? 'memory' : 'general';
+    var tab = settingsPanels.indexOf(name) === -1 ? 'general' : name;
     settingsTabs.forEach(function (button) {
       var selected = button.dataset.settingsTab === tab;
       button.setAttribute('aria-selected', selected ? 'true' : 'false');
       button.tabIndex = selected ? 0 : -1;
     });
-    var general = $('settings-panel-general');
-    var memory = $('settings-panel-memory');
-    if (general) general.hidden = tab !== 'general';
-    if (memory) memory.hidden = tab !== 'memory';
+    settingsPanels.forEach(function (key) {
+      var panel = $('settings-panel-' + key);
+      if (panel) panel.hidden = tab !== key;
+    });
     if (tab === 'memory' && typeof loadMemory === 'function') loadMemory(false);
+    if (tab === 'local' && typeof loadOllama === 'function') loadOllama(false);
   }
   function openSettings() {
     if (!dialog) return;
@@ -1829,8 +1867,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
   window.setInterval(function () { if (!document.hidden) tickElapsed(); }, 500);
   /* ---- Formatting helpers ---- */
   function providerLabel(provider) {
-    if (provider === 'gemini') return 'via Gemini browser';
-    if (provider === 'ollama') return 'via Ollama fallback';
+    if (provider === 'ollama') return 'local Ollama';
+    if (provider === 'gemini') return 'Gemini';
+    if (provider === 'openai') return 'OpenAI';
+    if (provider === 'claude') return 'Claude';
+    if (provider === 'perplexity') return 'Perplexity';
+    if (provider === 'grok') return 'Grok';
+    if (provider === 'copilot') return 'GitHub Copilot';
     if (provider === 'template') return 'dimensions template';
     if (provider === 'sandbox') return 'local Python sandbox';
     return '';
@@ -2316,12 +2359,57 @@ input:focus-visible,textarea:focus-visible{outline:none}
     }
     return box;
   }
-  function buildEyebrow(label, provider) {
+  function buildEyebrow(label, provider, badge) {
     var row = el('div', 'msg-eyebrow');
     row.appendChild(el('p', 'eyebrow', label));
+    if (badge) {
+      row.appendChild(el('span', 'msg-badge', badge));
+      return row;
+    }
     var prov = providerLabel(provider);
     if (prov) row.appendChild(el('span', 'msg-provider', prov));
     return row;
+  }
+  function qaStatusLabel(qa) {
+    var status = qa && qa.status;
+    if (status === 'ok') return qa.changed ? 'Ollama QA rewrote the draft' : 'Ollama QA kept the draft';
+    if (status === 'kept_draft') return 'Ollama QA kept the cloud draft';
+    if (status === 'unavailable') return 'Ollama QA unavailable · original draft shown';
+    if (status === 'skipped') return 'Ollama QA skipped';
+    return 'Ollama QA notes';
+  }
+  function buildQaDetails(msg, options) {
+    var qa = msg && msg.qa;
+    var draft = msg && typeof msg.draft === 'string' ? msg.draft : '';
+    if (!qa && !draft) return null;
+    var opts = options || {};
+    var box = el('details', 'qa-compare');
+    var summary = el('summary', 'qa-summary');
+    summary.appendChild(el('span', '', 'Original draft vs. Ollama QA notes'));
+    summary.appendChild(el('span', 'qa-badge' + (qa && qa.status === 'unavailable' ? ' is-warn' : ''), qaStatusLabel(qa)));
+    box.appendChild(summary);
+    var inner = el('div', 'qa-body');
+    if (qa && qa.notes) {
+      var notes = el('div', 'qa-block');
+      notes.appendChild(el('p', 'qa-label', 'Ollama QA notes'));
+      notes.appendChild(el('p', 'qa-notes', qa.notes));
+      inner.appendChild(notes);
+    }
+    if (draft) {
+      var draftWrap = el('div', 'qa-block');
+      draftWrap.appendChild(el('p', 'qa-label', 'Original draft'));
+      if (opts.markdown) {
+        var draftMd = el('div', 'qa-draft md');
+        renderMarkdownInto(draftMd, draft);
+        draftWrap.appendChild(draftMd);
+      } else {
+        draftWrap.appendChild(el('pre', 'qa-draft', draft));
+      }
+      inner.appendChild(draftWrap);
+    }
+    if (!inner.firstChild) inner.appendChild(el('p', 'qa-notes', 'No extra details were recorded.'));
+    box.appendChild(inner);
+    return box;
   }
   function buildPythonOutput(data) {
     var wrap = el('div', 'python-output');
@@ -2391,7 +2479,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
       return;
     }
     if (msg.tool === 'research') {
-      body.appendChild(buildEyebrow('Research brief', msg.provider));
+      body.appendChild(buildEyebrow('Research brief', msg.provider, msg.badge));
       var researchBody = el('div', 'msg-content md');
       renderMarkdownInto(researchBody, msg.text || (result.markdown || ''));
       if (!msg.text && !result.markdown) researchBody.appendChild(el('p', '', 'The job finished with an empty brief. Try a shorter question.'));
@@ -2409,6 +2497,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
         });
         body.appendChild(researchActions);
       }
+      var researchQa = buildQaDetails(msg, { markdown: true });
+      if (researchQa) body.appendChild(researchQa);
       if (msg.jobId) body.appendChild(el('p', 'msg-meta', 'Job ' + msg.jobId + ' finished'));
       return;
     }
@@ -2421,6 +2511,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
         missing.appendChild(el('span', 'status-text', 'The study kit data is not available in this browser. Run the prompt again.'));
         body.appendChild(missing);
       }
+      var studyQa = buildQaDetails(msg, { markdown: false });
+      if (studyQa) body.appendChild(studyQa);
       return;
     }
     if (msg.tool === 'pptx' || msg.tool === 'model') {
@@ -2428,11 +2520,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
       else body.appendChild(el('p', 'msg-meta is-warn', 'The file is no longer available. Run the prompt again.'));
       return;
     }
-    body.appendChild(buildEyebrow('Chat', msg.provider));
+    body.appendChild(buildEyebrow('Chat', msg.provider, msg.badge));
     var chatBody = el('div', 'msg-content md');
     renderMarkdownInto(chatBody, msg.text || result.markdown || '');
     if (!msg.text && !result.markdown) chatBody.appendChild(el('p', '', 'The reply was empty. Try again.'));
     body.appendChild(chatBody);
+    var chatQa = buildQaDetails(msg, { markdown: true });
+    if (chatQa) body.appendChild(chatQa);
   }
   function buildFileCard(msg) {
     var file = msg.file || {};
@@ -2467,6 +2561,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
       card.appendChild(el('p', 'file-actions-note', 'This file was saved when it first finished. Ask again to rebuild it.'));
     }
     if (file.note) card.appendChild(el('p', 'file-note', file.note));
+    var fileQa = buildQaDetails(msg, { markdown: false });
+    if (fileQa) card.appendChild(fileQa);
     return card;
   }
   function buildStudyNode(data) {
@@ -2474,7 +2570,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var head = el('div', 'result-head');
     var titles = el('div', 'result-titles');
     var eyebrow = 'Study kit · ' + (data.mode_label || 'Study framework');
-    if (data.provider) eyebrow += ' · ' + providerLabel(data.provider);
+    if (data.badge) eyebrow += ' · ' + data.badge;
+    else if (data.provider) eyebrow += ' · ' + providerLabel(data.provider);
     titles.appendChild(el('p', 'eyebrow', eyebrow));
     titles.appendChild(el('h3', '', data.topic || 'Study kit'));
     head.appendChild(titles);
@@ -2672,6 +2769,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
     msg.result = result;
     msg.artifacts = Array.isArray(job.artifacts) ? job.artifacts : [];
     msg.provider = job.provider || result.provider || '';
+    msg.badge = job.badge || result.badge || '';
+    msg.draft = typeof result.draft === 'string' ? result.draft : (result.draft && typeof result.draft === 'object' ? JSON.stringify(result.draft) : '');
+    msg.qa = result.qa && typeof result.qa === 'object' ? result.qa : null;
     msg.error = null;
     msg.notice = null;
     msg.elapsedMs = job.elapsed_ms;
@@ -2690,7 +2790,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
         meta: [
           result.slides ? result.slides + ' slides' : '',
           msg.artifacts[0] ? formatBytes(msg.artifacts[0].size) : '',
-          providerLabel(msg.provider)
+          msg.badge || providerLabel(msg.provider)
         ],
         note: 'Built in memory and held for this session. Download before the server restarts.'
       };
@@ -2703,7 +2803,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
           result.triangles ? result.triangles + ' triangles' : '',
           result.extents_mm ? result.extents_mm.join(' × ') + ' mm' : '',
           msg.artifacts[0] ? formatBytes(msg.artifacts[0].size) : '',
-          providerLabel(msg.provider)
+          msg.badge || providerLabel(msg.provider)
         ],
         note: 'STL and OpenSCAD source are held for this session. Download before the server restarts.'
       };
@@ -3011,6 +3111,87 @@ input:focus-visible,textarea:focus-visible{outline:none}
   if (memorySaveButton) memorySaveButton.addEventListener('click', saveMemory);
   var memoryReloadButton = $('memory-reload');
   if (memoryReloadButton) memoryReloadButton.addEventListener('click', function () { memoryLoaded = false; loadMemory(true); });
+
+  /* ---- Local AI tab (Ollama model) ---- */
+  var ollamaLoaded = false;
+  function setOllamaStatus(message, state) {
+    var node = $('ollama-status');
+    if (!node) return;
+    node.textContent = message || '';
+    if (state) node.dataset.state = state;
+    else delete node.dataset.state;
+  }
+  function fillOllama(data) {
+    var list = $('ollama-model-list');
+    var urlNode = $('ollama-url');
+    if (list) {
+      clear(list);
+      (Array.isArray(data.models) ? data.models : []).forEach(function (name) {
+        var option = document.createElement('option');
+        option.value = name;
+        list.appendChild(option);
+      });
+    }
+    if (urlNode) {
+      var models = Array.isArray(data.models) ? data.models : [];
+      var count = models.length ? models.length + (models.length === 1 ? ' model installed' : ' models installed') : 'no models installed yet';
+      urlNode.textContent = 'Server: ' + (data.url || 'local Ollama') + ' · ' + (data.reachable ? count : 'not reachable');
+    }
+  }
+  async function loadOllama(force) {
+    var input = $('ollama-model-input');
+    if (!input) return;
+    if (ollamaLoaded && !force) return;
+    setOllamaStatus('Checking local Ollama…', 'loading');
+    try {
+      var response = await fetch('/api/ollama', { cache: 'no-store' });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      input.value = data.model || '';
+      fillOllama(data);
+      ollamaLoaded = true;
+      if (data.reachable) setOllamaStatus('Ollama is reachable. Web mode uses this model for every AI request.', 'ok');
+      else setOllamaStatus((data.error || 'Ollama is not reachable.') + ' Start it with `ollama serve`.', 'error');
+    } catch (error) {
+      setOllamaStatus('Local AI settings need the Proxima backend. ' + (error && error.message ? error.message : ''), 'error');
+    }
+  }
+  async function saveOllama() {
+    var input = $('ollama-model-input');
+    if (!input) return;
+    var name = input.value.trim();
+    if (!name) {
+      setOllamaStatus('Enter an Ollama model name, such as llama3.2:3b.', 'error');
+      return;
+    }
+    var button = $('ollama-save');
+    if (button) button.disabled = true;
+    setOllamaStatus('Saving model…', 'loading');
+    try {
+      var response = await fetch('/api/ollama', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: name })
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      input.value = data.model || name;
+      fillOllama(data);
+      ollamaLoaded = true;
+      setOllamaStatus('Saved. Web mode now uses ' + (data.model || name) + '.', 'ok');
+      announce('Ollama model saved.');
+    } catch (error) {
+      setOllamaStatus('Could not save the model. ' + (error && error.message ? error.message : 'Check the backend and try again.'), 'error');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  var ollamaSaveButton = $('ollama-save');
+  if (ollamaSaveButton) ollamaSaveButton.addEventListener('click', saveOllama);
+  var ollamaReloadButton = $('ollama-reload');
+  if (ollamaReloadButton) ollamaReloadButton.addEventListener('click', function () { ollamaLoaded = false; loadOllama(true); });
+  var ollamaInput = $('ollama-model-input');
+  if (ollamaInput) ollamaInput.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); saveOllama(); } });
 
   /* ---- Cinematic preloader fade-out ---- */
   var preloaderHidden = false;

@@ -15,14 +15,37 @@ if str(BACKEND_DIR) not in sys.path:
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import browser_ai  # noqa: E402
+import local_ai  # noqa: E402
+import orchestrator  # noqa: E402
 import server  # noqa: E402
+
+DESKTOP = {"X-Proxima-Mode": "desktop"}
+
+PROVIDER_ENV_KEYS = (
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "PERPLEXITY_API_KEY",
+    "XAI_API_KEY",
+    "GROK_API_KEY",
+    "COPILOT_GITHUB_TOKEN",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+)
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    """A TestClient with an isolated MEMORY.md and clean chat job stores."""
+    """A TestClient with isolated MEMORY.md, Ollama settings, and provider store."""
     monkeypatch.setattr(server, "MEMORY_FILE", tmp_path / "MEMORY.md")
+    monkeypatch.setenv("PROXIMA_SETTINGS_FILE", str(tmp_path / "settings.json"))
+    monkeypatch.setenv("PROXIMA_PROVIDERS_FILE", str(tmp_path / "providers.json"))
+    monkeypatch.delenv("PROXIMA_DEFAULT_MODE", raising=False)
+    monkeypatch.delenv("PROXIMA_OLLAMA_MODEL", raising=False)
+    for name in PROVIDER_ENV_KEYS:
+        monkeypatch.delenv(name, raising=False)
+    orchestrator.reset_usage()
     with server._CHAT_LOCK:
         for task in list(server._CHAT_TASKS.values()):
             if task is not None and not task.done():
@@ -32,6 +55,7 @@ def client(tmp_path, monkeypatch):
         server._CHAT_ARTIFACTS.clear()
     with TestClient(server.app) as test_client:
         yield test_client
+    orchestrator.reset_usage()
     with server._CHAT_LOCK:
         server._CHAT_JOBS.clear()
         server._CHAT_ARTIFACTS.clear()
@@ -46,21 +70,21 @@ def install_ai(monkeypatch, responder):
     """
     calls: list[dict[str, Any]] = []
 
-    async def fake(prompt, skill=None, *, expect_json=False):
-        record = {"prompt": prompt, "skill": skill, "expect_json": expect_json}
+    async def fake(prompt, skill=None, *, expect_json=False, system=None):
+        record = {"prompt": prompt, "skill": skill, "expect_json": expect_json, "system": system}
         calls.append(record)
-        value = responder(prompt, skill, expect_json) if callable(responder) else responder
+        value = responder(prompt, skill, expect_json=expect_json) if callable(responder) else responder
         if inspect.isawaitable(value):
             value = await value
         if isinstance(value, Exception):
             raise value
-        if isinstance(value, browser_ai.AIResult):
+        if isinstance(value, local_ai.AIResult):
             return value
         if isinstance(value, tuple):
             text, provider = value
         else:
             text, provider = str(value), "gemini"
-        return browser_ai.AIResult(text=text, provider=provider)
+        return local_ai.AIResult(text=text, provider=provider)
 
     monkeypatch.setattr(server, "ask_detailed", fake)
     return calls

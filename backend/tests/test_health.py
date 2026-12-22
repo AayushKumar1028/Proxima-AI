@@ -9,6 +9,8 @@ def test_health_endpoint(client):
     assert data["status"] == "ok"
     assert data["service"] == "proxima"
     assert data["version"] == "1.1.0"
+    assert data["mode"] == "web"
+    assert client.get("/api/health", headers={"X-Proxima-Mode": "desktop"}).json()["mode"] == "desktop"
     assert data["python"]
     assert data["memory"] is False
 
@@ -55,7 +57,7 @@ def test_index_and_manifest_served(client):
     assert manifest.status_code == 200
     sw = client.get("/sw.js")
     assert sw.status_code == 200
-    assert "proxima-v3" in sw.text
+    assert "proxima-v4" in sw.text
 
 
 def test_vendor_three_is_local(client):

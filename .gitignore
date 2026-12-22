@@ -1,7 +1,11 @@
-# NEVER commit saved Gemini login sessions or secrets
+# NEVER commit secrets, local provider keys, or login sessions
 browser_profile/
 .env
 .freebuff/
+.proxima/
+backend/providers.json
+backend/settings.json
+*.local.json
 
 # Personal persistent memory stays on the host (see backend/MEMORY.example.md)
 backend/MEMORY.md
@@ -13,6 +17,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 node_modules/
+desktop/dist/
 desktop/src-tauri/target/
 
 # Temp generated files

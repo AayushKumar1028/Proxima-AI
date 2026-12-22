@@ -25,6 +25,9 @@ const state = {
   activePath: null,
   rewrite: null,
   testing: false,
+  providers: null,
+  providersLoaded: false,
+  providerMessages: {},
 };
 
 const dom = {};
@@ -39,6 +42,11 @@ const DOM_IDS = {
   settingsReset: "settings-reset",
   settingsTest: "settings-test",
   settingsStatus: "settings-status",
+  settingsPaneConnection: "settings-pane-connection",
+  settingsPaneProviders: "settings-pane-providers",
+  providersStatus: "providers-status",
+  providersList: "providers-list",
+  providerRouting: "provider-routing",
   pickFiles: "pick-files",
   pickFolder: "pick-folder",
   pickStatus: "pick-status",
@@ -186,9 +194,15 @@ function dialogFilters(label, extension) {
 
 function providerLabel(provider) {
   const value = String(provider || "").toLowerCase();
-  if (value === "gemini") return "via Gemini browser";
-  if (value === "ollama") return "via Ollama fallback";
+  if (value === "ollama") return "local Ollama";
+  if (value === "gemini") return "Gemini";
+  if (value === "openai") return "OpenAI";
+  if (value === "claude") return "Claude";
+  if (value === "perplexity") return "Perplexity";
+  if (value === "grok") return "Grok";
+  if (value === "copilot") return "GitHub Copilot";
   if (value === "template") return "dimensions template";
+  if (value === "sandbox") return "local Python sandbox";
   return value ? `via ${value}` : "";
 }
 
@@ -317,6 +331,15 @@ function applyBackendUrl(url) {
   dom.backendChipUrl.textContent = url;
   dom.backendChip.title = `Backend: ${url}`;
   dom.rewriteBackendEcho.textContent = url;
+  state.providers = null;
+  state.providersLoaded = false;
+  state.providerMessages = {};
+  if (dom.providersList) dom.providersList.replaceChildren();
+  if (dom.providerRouting) dom.providerRouting.replaceChildren();
+  if (dom.providersStatus) {
+    dom.providersStatus.hidden = true;
+    delete dom.providersStatus.dataset.state;
+  }
 }
 
 function saveBackendUrl(url) {
@@ -360,9 +383,10 @@ async function apiFetch(path, options = {}, timeoutMs = 420000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const url = `${state.backendUrl}${path}`;
+  const headers = { "X-Proxima-Mode": "desktop", ...(options.headers || {}) };
   let response;
   try {
-    response = await httpFetch(url, { ...options, signal: controller.signal });
+    response = await httpFetch(url, { ...options, headers, signal: controller.signal });
   } catch {
     if (controller.signal.aborted) {
       throw new Error("The backend took too long to answer. Check the Dell G15 and try again.");
@@ -396,7 +420,12 @@ async function testConnection() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6500);
   const request = (path) =>
-    httpFetch(`${url}${path}`, { method: "GET", cache: "no-store", signal: controller.signal });
+    httpFetch(`${url}${path}`, {
+      method: "GET",
+      cache: "no-store",
+      headers: { "X-Proxima-Mode": "desktop" },
+      signal: controller.signal,
+    });
   try {
     let label = "Proxima backend";
     let version = "";
@@ -485,12 +514,344 @@ async function testConnection() {
 
 /* ---- Settings and tabs --------------------------------------------------- */
 
+/* ---- Provider setup (desktop mode) -------------------------------------- */
+
+function providerEntry(id) {
+  const list = state.providers && Array.isArray(state.providers.providers) ? state.providers.providers : [];
+  return list.find((item) => item.id === id) || null;
+}
+
+function providerDotState(entry) {
+  if (entry && entry.last_test && typeof entry.last_test === "object") {
+    return entry.last_test.ok ? "ok" : "error";
+  }
+  return entry && entry.enabled ? "on" : "off";
+}
+
+function setProviderMessage(id, text, kind = "info") {
+  state.providerMessages[id] = text ? { text, kind } : null;
+}
+
+function renderRouting() {
+  const wrap = dom.providerRouting;
+  if (!wrap) return;
+  wrap.replaceChildren();
+  wrap.appendChild(htmlEl("p", "routing-title", "Balanced routing"));
+  const routing = state.providers && state.providers.routing;
+  ["research", "code", "general"].forEach((key) => {
+    const pool = routing && routing[key];
+    if (!pool) return;
+    const row = htmlEl("div", "routing-row");
+    row.appendChild(htmlEl("span", "routing-key", pool.label || key));
+    const preferred = (pool.preferred || []).map(providerLabel).filter(Boolean).join(" · ");
+    const secondary = (pool.secondary || []).map(providerLabel).filter(Boolean).join(" · ");
+    row.appendChild(htmlEl("span", "routing-val", secondary ? `${preferred}  →  ${secondary}` : preferred));
+    wrap.appendChild(row);
+  });
+  wrap.appendChild(
+    htmlEl(
+      "p",
+      "routing-note",
+      "Least-used provider first. If one fails, the next one answers. Every cloud draft gets a local Ollama QA pass before you see it.",
+    ),
+  );
+}
+
+async function putProvider(id, body) {
+  const response = await apiFetch(
+    `/api/providers/${encodeURIComponent(id)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+    },
+    30000,
+  );
+  return response.json();
+}
+
+function buildProviderCard(entry) {
+  const id = entry.id;
+  const card = htmlEl("article", "provider-card");
+  card.dataset.provider = id;
+  card.dataset.enabled = String(Boolean(entry.enabled));
+
+  const head = htmlEl("div", "provider-head");
+  const title = htmlEl("div", "provider-title");
+  const dot = htmlEl("span", "provider-dot");
+  dot.dataset.state = providerDotState(entry);
+  dot.setAttribute("aria-hidden", "true");
+  const dotTitle = entry.last_test && typeof entry.last_test === "object"
+    ? `${entry.last_test.ok ? "Connected" : "Failed"}: ${entry.last_test.message || ""}`.trim()
+    : entry.enabled ? "Enabled" : "Off";
+  dot.title = dotTitle;
+  const copy = htmlEl("div");
+  copy.appendChild(htmlEl("h3", "", entry.label || id));
+  copy.appendChild(htmlEl("p", "provider-desc", entry.description || ""));
+  title.append(dot, copy);
+
+  const toggle = htmlEl("label", "provider-toggle");
+  const enabled = document.createElement("input");
+  enabled.type = "checkbox";
+  enabled.className = "provider-enabled";
+  enabled.checked = Boolean(entry.enabled);
+  toggle.append(enabled, htmlEl("span", "", "Enabled"));
+  head.append(title, toggle);
+  card.appendChild(head);
+
+  const grid = htmlEl("div", "provider-grid");
+  const authModes = Array.isArray(entry.auth_modes) && entry.auth_modes.length ? entry.auth_modes : ["api_key"];
+  const auth = typeof entry.auth === "string" && authModes.includes(entry.auth) ? entry.auth : authModes[0];
+
+  let authSelect = null;
+  if (authModes.length > 1) {
+    const authField = htmlEl("label", "field provider-auth-field");
+    authField.appendChild(htmlEl("span", "", "Sign-in mode"));
+    authSelect = document.createElement("select");
+    authSelect.className = "provider-auth";
+    authModes.forEach((mode) => {
+      const option = document.createElement("option");
+      option.value = mode;
+      option.textContent = mode === "cli" ? "Local CLI / session" : "API key";
+      option.selected = mode === auth;
+      authSelect.appendChild(option);
+    });
+    authField.appendChild(authSelect);
+    grid.appendChild(authField);
+  }
+
+  const modelField = htmlEl("label", "field");
+  modelField.appendChild(htmlEl("span", "", "Model"));
+  const modelInput = document.createElement("input");
+  modelInput.type = "text";
+  modelInput.className = "provider-model";
+  modelInput.spellcheck = false;
+  modelInput.autocomplete = "off";
+  modelInput.maxLength = 120;
+  modelInput.value = entry.model || entry.default_model || "";
+  modelInput.placeholder = entry.default_model || "";
+  modelField.appendChild(modelInput);
+  grid.appendChild(modelField);
+
+  let keyField = null;
+  let keyInput = null;
+  let cliField = null;
+  let cliInput = null;
+
+  if (authModes.includes("api_key")) {
+    keyField = htmlEl("label", "field provider-key-field");
+    keyField.appendChild(htmlEl("span", "", "API key"));
+    keyInput = document.createElement("input");
+    keyInput.type = "password";
+    keyInput.className = "provider-key";
+    keyInput.spellcheck = false;
+    keyInput.autocomplete = "off";
+    keyInput.maxLength = 4096;
+    const hints = [];
+    if (entry.has_key && entry.key_hint) {
+      hints.push(`Saved ${entry.key_source === "env" ? "in backend env" : "locally"} (${entry.key_hint})`);
+    } else if (entry.has_key) {
+      hints.push(`Saved ${entry.key_source === "env" ? "in backend env" : "locally"}`);
+    } else {
+      hints.push("No key saved");
+    }
+    if (Array.isArray(entry.env_keys) && entry.env_keys.length) hints.push(`or set ${entry.env_keys.join(" / ")}`);
+    keyInput.placeholder = hints.join(" · ");
+    keyField.appendChild(keyInput);
+    grid.appendChild(keyField);
+  }
+
+  if (authModes.includes("cli")) {
+    cliField = htmlEl("label", "field provider-cli-field");
+    cliField.appendChild(htmlEl("span", "", "CLI command"));
+    cliInput = document.createElement("input");
+    cliInput.type = "text";
+    cliInput.className = "provider-cli";
+    cliInput.spellcheck = false;
+    cliInput.autocomplete = "off";
+    cliInput.maxLength = 260;
+    cliInput.value = entry.cli_path || "copilot";
+    cliInput.placeholder = "copilot";
+    cliField.appendChild(cliInput);
+    grid.appendChild(cliField);
+  }
+
+  const syncFields = () => {
+    const mode = authSelect ? authSelect.value : auth;
+    if (keyField) keyField.hidden = mode !== "api_key";
+    if (cliField) cliField.hidden = mode !== "cli";
+  };
+  if (authSelect) authSelect.addEventListener("change", syncFields);
+  syncFields();
+  card.appendChild(grid);
+
+  const actions = htmlEl("div", "provider-actions");
+  const saveButton = htmlEl("button", "btn btn-primary btn-small", "Save");
+  saveButton.type = "button";
+  const testButton = htmlEl("button", "btn btn-secondary btn-small", "Test connection");
+  testButton.type = "button";
+  actions.append(saveButton, testButton);
+  if (entry.has_key && entry.key_source === "config" && authModes.includes("api_key")) {
+    const removeButton = htmlEl("button", "btn btn-ghost btn-small", "Remove key");
+    removeButton.type = "button";
+    removeButton.addEventListener("click", async () => {
+      removeButton.disabled = true;
+      try {
+        const data = await putProvider(id, { clear_key: true, enabled: false });
+        state.providers = data.config;
+        setProviderMessage(id, "Saved API key removed. The provider is disabled.", "ok");
+      } catch (error) {
+        setProviderMessage(id, errorText(error), "error");
+      }
+      renderProviders();
+    });
+    actions.appendChild(removeButton);
+  }
+  if (entry.docs_url) {
+    const link = htmlEl("a", "provider-docs", "Docs");
+    link.href = entry.docs_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    actions.appendChild(link);
+  }
+  card.appendChild(actions);
+
+  if (entry.note) card.appendChild(htmlEl("p", "provider-note", entry.note));
+
+  const msg = htmlEl("p", "inline-status provider-msg");
+  const current = state.providerMessages[id];
+  if (current) setStatus(msg, current.text, current.kind);
+  else msg.hidden = true;
+  card.appendChild(msg);
+
+  const collect = () => {
+    const fields = {
+      enabled: enabled.checked,
+      auth: authSelect ? authSelect.value : auth,
+      model: modelInput.value.trim(),
+    };
+    if (cliInput) fields.cli_path = cliInput.value.trim() || "copilot";
+    const typedKey = keyInput ? keyInput.value.trim() : "";
+    if (typedKey) fields.api_key = typedKey;
+    return fields;
+  };
+
+  const persist = async () => {
+    const mode = authSelect ? authSelect.value : auth;
+    const typedKey = keyInput ? keyInput.value.trim() : "";
+    if (mode === "api_key" && enabled.checked && !entry.has_key && !typedKey) {
+      const envHint = Array.isArray(entry.env_keys) && entry.env_keys.length ? ` or set ${entry.env_keys.join(" / ")} on the backend` : "";
+      setProviderMessage(id, `Add an API key for ${entry.label || id}${envHint} before you enable it.`, "error");
+      return false;
+    }
+    const data = await putProvider(id, collect());
+    state.providers = data.config;
+    if (keyInput) keyInput.value = "";
+    return true;
+  };
+
+  saveButton.addEventListener("click", async () => {
+    saveButton.disabled = true;
+    setProviderMessage(id, "Saving…", "loading");
+    try {
+      if (await persist()) setProviderMessage(id, "Saved on the backend.", "ok");
+    } catch (error) {
+      setProviderMessage(id, errorText(error), "error");
+    }
+    renderProviders();
+  });
+
+  testButton.addEventListener("click", async () => {
+    testButton.disabled = true;
+    setProviderMessage(id, "Saving and testing the connection…", "loading");
+    try {
+      if (!(await persist())) {
+        renderProviders();
+        return;
+      }
+      const response = await apiFetch(`/api/providers/${encodeURIComponent(id)}/test`, { method: "POST" }, 90000);
+      const data = await response.json();
+      if (data && data.config) state.providers = data.config;
+      const message = data && data.message ? data.message : data && data.ok ? "Connected." : "Connection failed.";
+      setProviderMessage(id, message, data && data.ok ? "ok" : "error");
+    } catch (error) {
+      setProviderMessage(id, errorText(error), "error");
+    }
+    renderProviders();
+  });
+
+  return card;
+}
+
+function renderProviders() {
+  renderRouting();
+  const list = dom.providersList;
+  if (!list) return;
+  list.replaceChildren();
+  const entries = state.providers && Array.isArray(state.providers.providers) ? state.providers.providers : [];
+  if (!entries.length) {
+    list.appendChild(htmlEl("p", "provider-empty", "No provider data yet. Check the backend URL on the Connection tab."));
+    return;
+  }
+  entries.forEach((entry) => list.appendChild(buildProviderCard(entry)));
+}
+
+async function loadProviders(force = false) {
+  if (state.providersLoaded && !force) return;
+  setStatus(dom.providersStatus, "Loading provider setup from the backend…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch("/api/providers", { cache: "no-store" }, 30000);
+    const data = await response.json();
+    state.providers = data;
+    state.providersLoaded = true;
+    renderProviders();
+    setStatus(
+      dom.providersStatus,
+      "Changes save on the backend machine. Keys are never returned to this app. Use Test connection to update each status dot.",
+      "info",
+    );
+  } catch (error) {
+    state.providers = null;
+    state.providersLoaded = false;
+    if (dom.providersList) dom.providersList.replaceChildren();
+    setStatus(dom.providersStatus, `Provider setup needs a reachable desktop-mode backend. ${errorText(error)}`, "error");
+  }
+}
+
+function activateSettingsTab(name) {
+  const target = name === "providers" ? "providers" : "connection";
+  document.querySelectorAll(".settings-tab").forEach((button) => {
+    const selected = button.dataset.settingsTab === target;
+    button.setAttribute("aria-selected", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
+  });
+  if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
+  if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
+  if (target === "providers") loadProviders(false);
+}
+
 function initSettings() {
+  const tabButtons = [...document.querySelectorAll(".settings-tab")];
+  tabButtons.forEach((button, index) => {
+    button.addEventListener("click", () => activateSettingsTab(button.dataset.settingsTab));
+    button.addEventListener("keydown", (event) => {
+      let next = null;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") next = tabButtons[(index + 1) % tabButtons.length];
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = tabButtons[(index - 1 + tabButtons.length) % tabButtons.length];
+      else if (event.key === "Home") next = tabButtons[0];
+      else if (event.key === "End") next = tabButtons[tabButtons.length - 1];
+      if (!next) return;
+      event.preventDefault();
+      activateSettingsTab(next.dataset.settingsTab);
+      next.focus();
+    });
+  });
   dom.settingsToggle.addEventListener("click", () => {
     const willOpen = dom.settingsPanel.hidden;
     dom.settingsPanel.hidden = !willOpen;
     dom.settingsToggle.setAttribute("aria-expanded", String(willOpen));
     if (willOpen) {
+      activateSettingsTab("connection");
       dom.backendUrl.value = state.backendUrl;
       dom.backendUrl.focus();
       dom.backendUrl.select();
@@ -982,6 +1343,7 @@ async function handlePptxSubmit(event) {
     let defaultName = filenameFromHeaders(response.headers, fallback);
     if (!/\.pptx$/i.test(defaultName)) defaultName = `${defaultName}.pptx`;
     const provider = response.headers.get("x-proxima-provider") || "";
+    const badge = response.headers.get("x-proxima-badge") || "";
     const slideCount = response.headers.get("x-proxima-slides") || String(slides);
 
     setStatus(dom.pptxStatus, `Deck ready (${formatBytes(buffer.byteLength)}). Choose where to save it.`, "loading", { spinner: true });
@@ -1000,7 +1362,7 @@ async function handlePptxSubmit(event) {
       icon: "doc",
       kicker: "Saved to disk · via writeFile",
       path: target,
-      meta: [`${slideCount} slides`, formatBytes(buffer.byteLength), providerLabel(provider) || "Proxima backend"],
+      meta: [`${slideCount} slides`, formatBytes(buffer.byteLength), badge || providerLabel(provider) || "Proxima backend"],
       note: "The deck was written straight to the file you chose. Nothing stays in a browser download folder.",
     });
   } catch (error) {
@@ -1016,7 +1378,7 @@ function initPptx() {
 
 /* ---- Study kit download -------------------------------------------------- */
 
-function renderStudyResult(container, { kit, markdown, target, topic, provider }) {
+function renderStudyResult(container, { kit, markdown, target, topic, provider, badge }) {
   container.replaceChildren();
   container.hidden = false;
   const bytes = new TextEncoder().encode(markdown).byteLength;
@@ -1033,7 +1395,7 @@ function renderStudyResult(container, { kit, markdown, target, topic, provider }
         icon: "doc",
         kicker: "Saved to disk · via writeTextFile",
         path: target,
-        meta: [formatBytes(bytes), "Markdown", providerLabel(provider) || "Proxima backend"],
+        meta: [formatBytes(bytes), "Markdown", badge || providerLabel(provider) || "Proxima backend"],
         note: "Open the saved .md file in any text editor or notes app.",
       }),
     );
@@ -1058,7 +1420,7 @@ function renderStudyResult(container, { kit, markdown, target, topic, provider }
     `${kit.flashcards.length} flashcards`,
     `${kit.quiz.length} quiz questions`,
     formatBytes(bytes),
-    providerLabel(provider) || "Proxima backend",
+    badge || providerLabel(provider) || "Proxima backend",
   ].forEach((text) => meta.appendChild(htmlEl("span", "", text)));
   head.append(headCopy, meta);
   container.appendChild(head);
@@ -1166,6 +1528,7 @@ async function handleStudySubmit(event) {
     }
     let markdown = "";
     let provider = response.headers.get("x-proxima-provider") || "";
+    let badge = response.headers.get("x-proxima-badge") || "";
     let defaultName = `${slugify(topic, "study")}-study.md`;
     if (kit) {
       if (typeof kit.markdown !== "string" || !kit.markdown.trim()) {
@@ -1173,6 +1536,7 @@ async function handleStudySubmit(event) {
       }
       markdown = kit.markdown;
       if (typeof kit.provider === "string" && kit.provider) provider = kit.provider;
+      if (typeof kit.badge === "string" && kit.badge) badge = kit.badge;
       if (typeof kit.filename === "string" && sanitizeFilename(kit.filename)) {
         defaultName = sanitizeFilename(kit.filename);
       } else if (typeof kit.topic === "string" && kit.topic.trim()) {
@@ -1199,7 +1563,7 @@ async function handleStudySubmit(event) {
     }
     await writeTextFile(target, markdown);
     setStatus(dom.studyStatus, `Saved ${baseName(target)}.`, "ok");
-    renderStudyResult(dom.studyResult, { kit, markdown, target, topic, provider });
+    renderStudyResult(dom.studyResult, { kit, markdown, target, topic, provider, badge });
   } catch (error) {
     setStatus(dom.studyStatus, errorText(error), "error");
   } finally {
@@ -1312,6 +1676,7 @@ async function handleModelSubmit(event) {
     if (!/\.stl$/i.test(defaultName)) defaultName = `${defaultName}.stl`;
     const triangles = response.headers.get("x-proxima-triangles") || "";
     const provider = response.headers.get("x-proxima-provider") || "";
+    const badge = response.headers.get("x-proxima-badge") || "";
 
     setStatus(dom.modelStatus, `STL ready (${formatBytes(buffer.byteLength)}). Choose where to save it.`, "loading", { spinner: true });
     const target = await save({
@@ -1332,7 +1697,7 @@ async function handleModelSubmit(event) {
       meta: [
         triangles ? `${triangles} triangles` : "",
         formatBytes(buffer.byteLength),
-        mode === "prompt" ? providerLabel(provider) || "Proxima backend" : "OpenSCAD template",
+        mode === "prompt" ? badge || providerLabel(provider) || "Proxima backend" : "OpenSCAD template",
         "in millimetres",
       ],
       note: "OpenSCAD compiled the part and deleted the temporary .scad and .stl files on the backend.",
@@ -1356,8 +1721,8 @@ function cacheDom() {
   Object.entries(DOM_IDS).forEach(([key, id]) => {
     dom[key] = document.getElementById(id);
   });
-  dom.tabs = [...document.querySelectorAll('[role="tab"]')];
-  dom.panels = [...document.querySelectorAll('[role="tabpanel"]')];
+  dom.tabs = [...document.querySelectorAll(".nav [role='tab']")];
+  dom.panels = [...document.querySelectorAll(".workspace > .panel[role='tabpanel']")];
   dom.modelModes = [...document.querySelectorAll('input[name="model-mode"]')];
 }
 

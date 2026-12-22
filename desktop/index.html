@@ -43,32 +43,52 @@
     </div>
   </header>
 
-  <section class="settings-drawer" id="settings-panel" hidden aria-label="Backend settings">
-    <div class="settings-inner">
-      <div class="settings-copy">
-        <p class="eyebrow">Connection</p>
-        <h2>Backend settings</h2>
-        <p>Prompts and downloads go to this address. Local files stay on this computer; the address is saved in this app's local storage.</p>
-      </div>
-      <form id="settings-form" class="settings-form" novalidate>
-        <label class="field" for="backend-url">
-          <span>Backend URL</span>
-          <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://100.123.97.38:8000" />
-        </label>
-        <div class="settings-actions">
-          <button type="submit" class="btn btn-primary btn-small">Save URL</button>
-          <button type="button" class="btn btn-secondary btn-small" id="settings-reset">Reset to Dell G15</button>
-          <button type="button" class="btn btn-secondary btn-small" id="settings-test">Test connection</button>
+  <section class="settings-drawer" id="settings-panel" hidden aria-label="Settings">
+    <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
+    </div>
+    <div class="settings-pane" id="settings-pane-connection" role="tabpanel" aria-labelledby="settings-tab-connection">
+      <div class="settings-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Connection</p>
+          <h2>Backend settings</h2>
+          <p>Prompts and downloads go to this address. Local files stay on this computer; the address is saved in this app's local storage.</p>
         </div>
-        <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://100.123.97.38:8000 over Tailscale.</p>
-      </form>
-      <div class="settings-help">
-        <p class="eyebrow">If it will not connect</p>
-        <ol class="help-list">
-          <li>On this device, open Tailscale and check that it is connected.</li>
-          <li>On the Dell G15, start the backend: <code>sudo systemctl start proxima</code>.</li>
-          <li>Confirm the address with <code>tailscale ip -4</code>, then use port 8000. Default: <code>http://100.123.97.38:8000</code>.</li>
-        </ol>
+        <form id="settings-form" class="settings-form" novalidate>
+          <label class="field" for="backend-url">
+            <span>Backend URL</span>
+            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://100.123.97.38:8000" />
+          </label>
+          <div class="settings-actions">
+            <button type="submit" class="btn btn-primary btn-small">Save URL</button>
+            <button type="button" class="btn btn-secondary btn-small" id="settings-reset">Reset to Dell G15</button>
+            <button type="button" class="btn btn-secondary btn-small" id="settings-test">Test connection</button>
+          </div>
+          <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://100.123.97.38:8000 over Tailscale.</p>
+        </form>
+        <div class="settings-help">
+          <p class="eyebrow">If it will not connect</p>
+          <ol class="help-list">
+            <li>On this device, open Tailscale and check that it is connected.</li>
+            <li>On the Dell G15, start the backend: <code>sudo systemctl start proxima</code>.</li>
+            <li>Confirm the address with <code>tailscale ip -4</code>, then use port 8000. Default: <code>http://100.123.97.38:8000</code>.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-providers" role="tabpanel" aria-labelledby="settings-tab-providers" hidden>
+      <div class="settings-inner providers-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Desktop mode · multi-AI router</p>
+          <h2>Providers / Setup</h2>
+          <p>Enable the cloud providers this desktop app may use. Requests go to the best enabled provider for the task type, then a mandatory local Ollama QA pass reviews and rewrites the draft. Keys stay on the backend machine in <code>~/.proxima/providers.json</code> (owner-only file, never in Git) and are never sent back to this app.</p>
+          <div class="routing-card" id="provider-routing" aria-live="polite"></div>
+        </div>
+        <div class="providers-pane">
+          <p class="inline-status" id="providers-status" role="status" aria-live="polite">Open this tab to load provider settings from the backend.</p>
+          <div class="provider-list" id="providers-list"></div>
+        </div>
       </div>
     </div>
   </section>

@@ -8,7 +8,7 @@ import time
 import pytest
 from pptx import Presentation
 
-import browser_ai
+import local_ai
 import server
 from conftest import install_ai, wait_for_job
 
@@ -33,9 +33,11 @@ def test_chat_job_lifecycle_and_memory_injection(client, monkeypatch, tmp_path):
     assert done["result"]["markdown"] == "## Answer\n\nRainbows bend light."
     assert done["result"]["reply"] == "## Answer\n\nRainbows bend light."
     assert done["provider"] == "ollama"
+    assert done["badge"] == "OLLAMA"
+    assert done["mode"] == "web"
     assert done["error"] is None
     assert isinstance(done["elapsed_ms"], int) and done["elapsed_ms"] >= 0
-    assert calls and "Always use metric units." in calls[0]["prompt"]
+    assert calls and "Always use metric units." in (calls[0]["system"] or "")
 
 
 def test_chat_research_job_and_artifact(client, monkeypatch):
@@ -186,7 +188,7 @@ def test_route_override_on_api(client):
 
 
 def test_chat_job_error_state(client, monkeypatch):
-    install_ai(monkeypatch, browser_ai.AIUnavailable("AI is unavailable. Gemini: no profile. Ollama: not reachable."))
+    install_ai(monkeypatch, local_ai.AIUnavailable("AI is unavailable. Ollama: not reachable."))
     response = client.post("/api/chat", json={"message": "Explain rainbows briefly."})
     assert response.status_code == 202
     job = response.json()
@@ -197,9 +199,9 @@ def test_chat_job_error_state(client, monkeypatch):
 
 
 def test_chat_job_cancel_running_job(client, monkeypatch):
-    async def slow(prompt, skill, expect_json):
+    async def slow(prompt, skill=None, *, expect_json=False, system=None):
         await asyncio.sleep(5)
-        return browser_ai.AIResult(text="too late", provider="gemini")
+        return local_ai.AIResult(text="too late", provider="ollama")
 
     install_ai(monkeypatch, slow)
     response = client.post("/api/chat", json={"message": "Explain how rainbows form."})
@@ -239,9 +241,9 @@ def test_task_handles_are_cleared_after_done_and_cancel(client, monkeypatch):
     with server._CHAT_LOCK:
         assert done_job["job_id"] not in server._CHAT_TASKS
 
-    async def slow(prompt, skill, expect_json):
+    async def slow(prompt, skill=None, *, expect_json=False, system=None):
         await asyncio.sleep(20)
-        return browser_ai.AIResult(text="too late", provider="gemini")
+        return local_ai.AIResult(text="too late", provider="ollama")
 
     install_ai(monkeypatch, slow)
     job = client.post("/api/chat", json={"message": "Explain gravity."}).json()

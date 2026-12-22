@@ -103,6 +103,10 @@ class ResearchRequest(BaseModel):
     query: QueryText
 
 
+class ChatRequest(BaseModel):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
 # ---- PowerPoint: AI JSON -> styled 16:9 deck in memory ----------------------
 
 PAPER = RGBColor(0xF5, 0xF2, 0xEA)
@@ -917,3 +921,24 @@ async def api_research_status(job_id: str) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Research job not found.")
     return job
+
+
+# ---- Standard chat reply (used by the unified chat when no tool matches) ----
+
+
+def _chat_prompt(message: str) -> str:
+    return (
+        "You are Proxima, a calm, practical local AI assistant. Answer the user's message directly. "
+        "Use clean Markdown with short paragraphs, lists, and fenced code blocks with a language tag when code helps. "
+        "Do not invent sources, links, prices, quotes, or statistics. If you are unsure, say so plainly.\n\n"
+        f"User message:\n{message}"
+    )
+
+
+@app.post("/api/chat")
+async def api_chat(req: ChatRequest) -> dict[str, Any]:
+    try:
+        result = await ask_detailed(_chat_prompt(req.message))
+    except AIError as exc:
+        raise _ai_http_error(exc) from exc
+    return {"reply": result.text, "provider": result.provider}

@@ -1,5 +1,5 @@
 /* Proxima service worker: fresh network first, cached shell when offline. */
-var CACHE = 'proxima-v2';
+var CACHE = 'proxima-v3';
 var SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 var RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 

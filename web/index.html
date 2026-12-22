@@ -129,22 +129,16 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .new-chat:hover{background:var(--surface);border-color:var(--line-strong)}
 .new-chat svg{width:16px;height:16px;flex:none;color:var(--muted)}
 .sidebar-nav{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 0;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
-.sidebar-label{margin:12px 8px 6px;font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
-.sidebar-label:first-child{margin-top:4px}
-.tabs{display:flex;flex-direction:column;gap:2px}
-.tab{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:8px 10px;border-radius:9px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:500;line-height:1.4;text-align:left;transition:background-color .15s ease,color .15s ease}
-.tab svg{width:17px;height:17px;flex:none;opacity:.78}
-.tab:hover{background:var(--surface-2);color:var(--ink)}
-.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600}
-.tab[aria-selected="true"] svg{color:var(--accent-text);opacity:1}
-.sidebar-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 8px 6px}
-.sidebar-history-head .sidebar-label{margin:0}
+.sidebar-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 8px 4px}
+.sidebar-label{margin:0;font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
 .link-btn{display:inline-flex;align-items:center;min-height:28px;padding:2px 6px;border-radius:6px;color:var(--muted);font-size:12px;font-weight:550;line-height:1.3;transition:background-color .15s ease,color .15s ease}
 .link-btn:hover{background:var(--surface-2);color:var(--ink)}
 .recent-list{display:flex;flex-direction:column;gap:1px;margin:0;padding:0}
-.recent-empty{padding:7px 10px;font-size:12.5px;color:var(--faint);line-height:1.5}
-.recent-item{display:flex;align-items:flex-start;gap:9px;width:100%;min-height:40px;padding:7px 10px;border-radius:9px;background:transparent;color:var(--muted);text-align:left;transition:background-color .15s ease,color .15s ease}
+.recent-empty{padding:8px 10px;font-size:12.5px;color:var(--faint);line-height:1.5}
+.recent-item{display:flex;align-items:flex-start;gap:9px;width:100%;min-height:44px;padding:8px 10px;border-radius:9px;background:transparent;color:var(--muted);text-align:left;transition:background-color .15s ease,color .15s ease}
 .recent-item:hover{background:var(--surface-2);color:var(--ink)}
+.recent-item[aria-current="true"]{background:var(--surface);color:var(--ink)}
+.recent-item[aria-current="true"] .recent-icon{color:var(--accent-text)}
 .recent-icon{display:inline-flex;flex:none;margin-top:3px;color:var(--faint)}
 .recent-icon svg{width:15px;height:15px}
 .recent-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
@@ -175,40 +169,55 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .topbar{position:relative;z-index:1;flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:0 22px}
 .topbar-title{font-size:15px;font-weight:650;line-height:1.4;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
 .topbar-dot{color:var(--faint);font-size:14px;line-height:1}
-.topbar-context{font-size:12.5px;line-height:1.4;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.workspace{position:relative;z-index:1;flex:1;min-height:0;display:flex;overflow:hidden}
-.panel{flex:1;min-width:0;height:100%;min-height:0;display:flex;flex-direction:column}
-.panel-scroll{flex:1;min-height:0;overflow-y:auto;padding:28px 24px 12px;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
-.reading{width:100%;max-width:768px;margin:0 auto;min-width:0}
-.panel-head{display:flex;flex-direction:column;gap:4px}
-.eyebrow{font-size:11.5px;font-weight:650;line-height:1.5;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text)}
-.panel-head h2{margin-top:2px;font-size:clamp(1.5rem,2.4vw,1.9rem);font-weight:650;line-height:1.25;letter-spacing:-.025em;color:var(--ink)}
-.panel-desc{margin-top:4px;max-width:62ch;font-size:15px;line-height:1.6;color:var(--muted)}
-.panel-stage{margin-top:28px;min-width:0}
-.stage-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:62ch;padding:8px 0 20px}
-.stage-art{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin-bottom:2px;flex:none;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--accent-text)}
-.stage-art svg{width:22px;height:22px}
-.stage-empty h3{font-size:20px;font-weight:600;line-height:1.35;letter-spacing:-.015em;color:var(--ink)}
-.stage-empty p{max-width:56ch;font-size:14.5px;line-height:1.6;color:var(--muted)}
-.stage-rule{width:100%;height:1px;margin:6px 0 2px;background:var(--line)}
-.stage-hint{display:flex;flex-wrap:wrap;gap:6px}
-.stage-hint span{padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);font-family:var(--mono);font-size:11px;line-height:1.4;color:var(--faint)}
-.stage-suggest{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.suggest{display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;line-height:1.4;text-align:left;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
-.suggest:hover{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
-/* Status + results */
-.status{display:flex;align-items:flex-start;gap:10px;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--muted);font-size:14px;line-height:1.6}
-.status[data-state="loading"]{color:var(--ink)}
-.status[data-state="loading"] .spinner{margin-top:4px}
-.status[data-state="notice"]{background:var(--surface-2);color:var(--muted)}
-.status[data-state="error"]{color:var(--danger);border-color:var(--danger-border);background:var(--danger-soft)}
-.status .status-text{min-width:0}
-.status .status-sub{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
-.spinner{display:inline-block;width:14px;height:14px;flex:none;border:2px solid var(--line-strong);border-top-color:var(--accent-text);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.result{width:100%;min-width:0;margin-top:4px}
+.topbar-context{font-size:12.5px;line-height:1.4;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 
-.file-card{display:grid;gap:14px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+/* Chat thread */
+.chat-scroll{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;padding:28px 24px 12px;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.reading{width:100%;max-width:768px;margin:0 auto;min-width:0}
+.chat-reading{min-height:100%;display:flex;flex-direction:column}
+.welcome{margin:auto 0;padding:8px 0 40px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:640px}
+.welcome-mark{display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-bottom:2px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--accent-text);flex:none}
+.welcome-mark svg{width:26px;height:26px}
+.welcome h2{font-size:clamp(1.7rem,3vw,2.25rem);font-weight:650;line-height:1.2;letter-spacing:-.03em;color:var(--ink)}
+.welcome-desc{max-width:56ch;font-size:15.5px;line-height:1.65;color:var(--muted)}
+.welcome-suggest{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.suggest{display:inline-flex;align-items:center;min-height:36px;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;line-height:1.4;text-align:left;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.suggest:hover{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+.thread{display:flex;flex-direction:column;gap:24px;padding-bottom:16px}
+.msg{display:flex;gap:12px;min-width:0}
+.msg-user{justify-content:flex-end}
+.msg-user-bubble{max-width:min(86%,620px);padding:11px 16px;border-radius:18px 18px 6px 18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg-assistant{align-items:flex-start}
+.msg-avatar{width:26px;height:26px;flex:none;margin-top:2px}
+.msg-avatar svg{width:26px;height:26px}
+.msg-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.msg-body .md{font-size:15px;line-height:1.7}
+.msg-eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.msg-eyebrow .sep{color:var(--faint);font-size:11px}
+.msg-provider{font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--faint)}
+.msg-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--faint)}
+.msg-meta::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ok);flex:none}
+.msg-meta.is-warn::before{background:var(--danger)}
+
+/* Inline job status */
+.status{display:flex;align-items:flex-start;gap:10px;width:100%;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--muted);font-size:13.5px;line-height:1.6}
+.status-pending{align-items:center;flex-wrap:wrap;gap:10px}
+.status-pending .status-body{flex:1;min-width:160px;display:flex;flex-direction:column;gap:1px}
+.status-title{font-size:13.5px;font-weight:550;color:var(--ink)}
+.status-sub{font-size:12.5px;color:var(--muted)}
+.status[data-state="error"]{color:var(--danger);border-color:var(--danger-border);background:var(--danger-soft)}
+.status[data-state="notice"]{background:var(--surface-2);color:var(--muted)}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.32;transform:scale(.82)}50%{opacity:1;transform:scale(1)}}
+.elapsed{flex:none;font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--faint);font-variant-numeric:tabular-nums}
+.stop-btn{border-radius:999px;min-height:32px;padding:5px 12px;font-size:12.5px}
+.stop-glyph{width:9px;height:9px;border-radius:2px;background:currentColor;flex:none}
+.retry-btn{border-radius:999px;min-height:32px;padding:5px 12px;font-size:12.5px}
+.status-actions{display:flex;flex-wrap:wrap;gap:8px}
+.problem-box{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;max-width:100%}
+
+/* File cards + study kit */
+.file-card{display:grid;gap:14px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-width:0}
 .file-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .file-icon{display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex:none;border:1px solid var(--accent-border);border-radius:11px;background:var(--accent-soft);color:var(--accent-text)}
 .file-icon svg{width:20px;height:20px}
@@ -223,7 +232,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .study-result{display:grid;gap:18px;min-width:0}
 .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .result-titles{min-width:0}
-.result-head h3{margin-top:4px;font-size:clamp(1.3rem,2vw,1.55rem);font-weight:650;line-height:1.3;letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
+.result-head h3{margin-top:4px;font-size:clamp(1.25rem,2vw,1.5rem);font-weight:650;line-height:1.3;letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
 .study-summary{padding-left:14px;border-left:2px solid var(--accent);font-size:15px;line-height:1.65;color:var(--ink);min-width:0}
 .study-section-title{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11.5px;font-weight:650;line-height:1.5;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
 .study-section-title .count{font-family:var(--mono);font-weight:500;color:var(--accent-text)}
@@ -260,11 +269,59 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .quiz-feedback{margin-top:9px;padding:9px 11px;border-left:2px solid var(--accent);border-radius:0 8px 8px 0;background:var(--surface-2);font-size:13px;line-height:1.6;color:var(--muted)}
 .quiz-feedback strong{color:var(--ink);font-weight:600}
 
-.research-result{display:grid;gap:14px;min-width:0}
-.research-query{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
-.research-text{font-size:15px;line-height:1.7;color:var(--ink);min-width:0}
-.research-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--faint);overflow-wrap:anywhere}
-.research-foot::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ok);flex:none}
+/* Composer */
+.composer-dock{flex:none;padding:8px 24px calc(18px + env(safe-area-inset-bottom));background:var(--bg);position:relative;z-index:2}
+.composer-wrap{position:relative;width:100%;max-width:768px;margin:0 auto}
+.form{margin:0}
+.composer-box{display:flex;flex-direction:column;gap:8px;padding:12px 12px 10px 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);transition:border-color .15s ease}
+.composer-box:focus-within{border-color:var(--accent)}
+.prompt-input{display:block;width:100%;min-height:28px;max-height:220px;margin:0;padding:3px 0 0;border:0;background:transparent;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;resize:none;overflow-y:hidden;outline:none;appearance:none;-webkit-appearance:none}
+.prompt-input::placeholder{color:var(--faint);opacity:1}
+.composer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.composer-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.mode-pill{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);font-size:12.5px;font-weight:550;line-height:1.2;max-width:100%;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.mode-pill:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+.mode-pill.is-set{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.mode-pill svg{width:14px;height:14px;flex:none}
+.mode-pill .chevron{width:12px;height:12px;opacity:.7}
+.mode-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mode-menu{position:absolute;left:0;bottom:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 24px));max-height:min(380px,58vh);overflow-y:auto;padding:6px;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);scrollbar-width:thin}
+.mode-option{display:flex;flex-direction:column;gap:1px;width:100%;min-height:44px;padding:8px 10px;border-radius:9px;text-align:left;transition:background-color .15s ease}
+.mode-option:hover{background:var(--surface-2)}
+.mode-option[aria-selected="true"]{background:var(--accent-soft)}
+.mode-option[aria-selected="true"] .mode-option-name{color:var(--accent-text)}
+.mode-option-name{font-size:13.5px;font-weight:600;line-height:1.4;color:var(--ink)}
+.mode-option-desc{font-size:12px;line-height:1.45;color:var(--muted)}
+.mode-menu-note{margin:4px 6px 4px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.5;color:var(--faint)}
+.composer-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:8px 4px 0}
+.form-note{margin:0;font-size:12px;line-height:1.5;color:var(--faint)}
+.composer-error{margin:6px 4px 0;color:var(--danger);font-size:12.5px;line-height:1.5}
+.key-hint{margin:0;flex:none;font-size:12px;line-height:1.5;color:var(--faint);white-space:nowrap}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 14px;border:1px solid transparent;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.btn-primary{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.btn-primary:hover{background:var(--accent-solid-hover);border-color:var(--accent-solid-hover)}
+.btn-secondary{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+.btn-secondary:hover{background:var(--surface-2)}
+.btn-small{min-height:34px;padding:7px 12px;font-size:13px}
+.btn:disabled,.btn[disabled]{opacity:.58;cursor:not-allowed}
+.btn .btn-label{display:inline-block}
+.btn:active{transform:translateY(1px)}
+.send-btn{padding:8px 14px;border-radius:999px}
+.send-btn svg{width:15px;height:15px;flex:none}
+
+/* Dialog */
+.dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink)}
+.dialog::backdrop{background:var(--scrim)}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dialog-head h2{font-size:15px;font-weight:650;line-height:1.4}
+.dialog-body{display:flex;flex-direction:column;gap:2px;padding:10px 16px 16px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--muted)}
+.setting-row:last-of-type{border-bottom:0}
+.setting-row strong{font-weight:550;color:var(--ink);text-align:right}
+.dialog-note{margin-top:8px;font-size:12.5px;line-height:1.6;color:var(--faint)}
+.noscript{margin:12px 24px;padding:12px 14px;border:1px solid var(--danger-border);border-radius:10px;background:var(--danger-soft);color:var(--ink);font-size:13.5px;line-height:1.6}
 
 /* Markdown */
 .md{font-size:15px;line-height:1.7;color:var(--ink);min-width:0;overflow-wrap:anywhere}
@@ -307,83 +364,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .code-block pre{margin:0;padding:14px 16px;min-height:46px;border:0;border-radius:0;background:transparent;color:var(--code-ink);font-family:var(--mono);font-size:13px;line-height:1.65;white-space:pre;overflow-x:auto;tab-size:2;-webkit-overflow-scrolling:touch}
 .code-block code{font-family:inherit;font-size:inherit;background:none;border:0;padding:0;white-space:pre}
 
-/* Composer */
-.composer-dock{flex:none;padding:8px 24px calc(18px + env(safe-area-inset-bottom));background:var(--bg)}
-.composer-wrap{width:100%;max-width:768px;margin:0 auto}
-.form{margin:0}
-.composer-box{display:flex;flex-direction:column;gap:8px;padding:12px 12px 10px 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);transition:border-color .15s ease}
-.composer-box:focus-within{border-color:var(--accent)}
-.prompt-input{display:block;width:100%;min-height:28px;max-height:220px;margin:0;padding:3px 0 0;border:0;background:transparent;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;resize:none;overflow-y:hidden;outline:none;appearance:none;-webkit-appearance:none}
-.prompt-input::placeholder{color:var(--faint);opacity:1}
-.composer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.composer-row-end{justify-content:flex-end}
-.composer-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
-.composer-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-.inline-field{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--muted);white-space:nowrap}
-.inline-field input{width:56px;height:34px;padding:4px 6px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
-.inline-field input:focus{border-color:var(--accent)}
-.composer-details{margin-top:1px;padding-top:8px;border-top:1px solid var(--line)}
-.composer-details summary{display:inline-flex;align-items:center;gap:6px;min-height:24px;cursor:pointer;list-style:none;font-size:12.5px;font-weight:500;line-height:1.5;color:var(--muted)}
-.composer-details summary::-webkit-details-marker{display:none}
-.composer-details summary::before{content:"+";width:10px;font-family:var(--mono);font-size:13px;line-height:1;color:var(--faint)}
-.composer-details[open] summary::before{content:"−"}
-.composer-details summary:hover{color:var(--ink)}
-.composer-details summary span{color:var(--faint)}
-.composer-details textarea{display:block;width:100%;min-height:78px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;resize:vertical}
-.composer-details textarea::placeholder{color:var(--faint)}
-.composer-details textarea:focus{border-color:var(--accent);outline:none}
-.composer-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:8px 4px 0}
-.form-note{margin:0;font-size:12px;line-height:1.5;color:var(--faint)}
-.key-hint{margin:0;flex:none;font-size:12px;line-height:1.5;color:var(--faint);white-space:nowrap}
-
-/* Buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 14px;border:1px solid transparent;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
-.btn-primary{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
-.btn-primary:hover{background:var(--accent-solid-hover);border-color:var(--accent-solid-hover)}
-.btn-secondary{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
-.btn-secondary:hover{background:var(--surface-2)}
-.btn-small{min-height:34px;padding:7px 12px;font-size:13px}
-.btn:disabled,.btn[disabled]{opacity:.58;cursor:not-allowed}
-.btn .btn-label{display:inline-block}
-.btn:active{transform:translateY(1px)}
-.send-btn{padding:8px 14px;border-radius:999px}
-.send-btn svg{width:15px;height:15px;flex:none}
-.stop-btn{border-radius:999px;padding:8px 13px}
-.stop-glyph{width:10px;height:10px;border-radius:2px;background:currentColor;flex:none}
-
-/* Form options (3D CAD) */
-.segmented{display:inline-flex;gap:2px;width:fit-content;max-width:100%;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
-.segmented label{position:relative;display:inline-flex;cursor:pointer}
-.segmented label span{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:4px 12px;border:1px solid transparent;border-radius:7px;font-size:12.5px;font-weight:550;line-height:1.4;color:var(--muted);white-space:nowrap}
-.segmented input{position:absolute;width:1px;height:1px;margin:0;opacity:0}
-.segmented input:checked+span{border-color:var(--line);background:var(--surface);color:var(--ink)}
-.segmented input:focus-visible+span{outline:2px solid var(--accent-text);outline-offset:2px}
-.segmented-mode{margin:0}
-#model-dims{width:100%}
-.field-row{display:grid;gap:10px}
-.field-row.model-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.field>span{font-size:11.5px;font-weight:500;line-height:1.3;color:var(--muted)}
-.field input{width:100%;min-width:0;height:36px;padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
-.field input:focus{border-color:var(--accent)}
-.field input:disabled{opacity:.55;cursor:not-allowed}
-.field-hint{margin-top:8px;font-size:12px;line-height:1.5;color:var(--faint)}
-#model-prompt-wrap textarea{border:0;padding:3px 0 0}
-
-/* Dialog */
-.dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink)}
-.dialog::backdrop{background:var(--scrim)}
-.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.dialog-head h2{font-size:15px;font-weight:650;line-height:1.4}
-.dialog-body{display:flex;flex-direction:column;gap:2px;padding:10px 16px 16px}
-.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--muted)}
-.setting-row:last-of-type{border-bottom:0}
-.setting-row strong{font-weight:550;color:var(--ink);text-align:right}
-.dialog-note{margin-top:8px;font-size:12.5px;line-height:1.6;color:var(--faint)}
-
-.noscript{margin:12px 24px;padding:12px 14px;border:1px solid var(--danger-border);border-radius:10px;background:var(--danger-soft);color:var(--ink);font-size:13.5px;line-height:1.6}
-
-/* Mobile sidebar + responsive */
+/* Responsive + motion */
 @media (min-width:861px){
   .app.is-collapsed .sidebar{display:none}
 }
@@ -397,40 +378,42 @@ input:focus-visible,textarea:focus-visible{outline:none}
   .sidebar-scrim{display:block;position:fixed;inset:0;z-index:35;border:0;background:var(--scrim);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease;cursor:default}
   .app.is-mobile-open .sidebar-scrim{opacity:1;visibility:visible}
   .topbar{height:54px;padding:0 12px}
-  .panel-scroll{padding:20px 16px 8px}
+  .chat-scroll{padding:20px 16px 8px}
   .composer-dock{padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
   .icon-btn{width:44px;height:44px}
-  .new-chat,.tab,.sidebar-item,.recent-item,.sidebar-settings{min-height:44px}
+  .new-chat,.sidebar-item,.recent-item,.sidebar-settings{min-height:44px}
   .link-btn{min-height:44px;min-width:44px;justify-content:center}
   .btn{min-height:44px}
+  .stop-btn,.retry-btn{min-height:44px;padding:8px 14px}
   .code-copy{min-height:44px;padding:4px 12px}
   .choice{min-height:44px}
   .suggest{min-height:44px}
-  .composer-details summary{min-height:44px}
-  .inline-field input{height:44px;width:60px}
-  .field input{height:44px}
-  .segmented label span{min-height:44px}
+  .mode-pill{min-height:44px;padding:8px 13px}
+  .mode-option{min-height:48px}
 }
 @media (max-width:560px){
-  .panel-scroll{padding:16px 14px 6px}
+  .chat-scroll{padding:16px 14px 6px}
   .composer-dock{padding:6px 10px calc(10px + env(safe-area-inset-bottom))}
   .composer-box{padding:10px 10px 9px 13px;border-radius:18px}
-  .panel-head h2{font-size:1.45rem}
-  .panel-desc{font-size:14px}
-  .stage-empty h3{font-size:18px}
-  .field-row.model-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .welcome{padding-bottom:28px}
+  .welcome h2{font-size:1.65rem}
+  .welcome-desc{font-size:14.5px}
+  .thread{gap:20px}
+  .msg{gap:9px}
+  .msg-avatar,.msg-avatar svg{width:22px;height:22px}
+  .msg-user-bubble{max-width:90%;font-size:14.5px;padding:10px 14px}
+  .msg-body .md{font-size:14px}
+  .study-points li{font-size:14px}
+  .flash summary,.quiz-q,.flash-back{font-size:13.5px}
+  .file-card{padding:14px;gap:12px}
   .btn{font-size:13px}
   .send-btn{padding:8px 13px}
-  .file-card{padding:14px;gap:12px}
-  .study-points li,.research-text,.md{font-size:14px}
-  .flash summary,.quiz-q,.flash-back{font-size:13.5px}
   .noscript{margin:12px 14px}
-  .topbar-context{display:none}
-  .topbar-dot{display:none}
+  .topbar-context,.topbar-dot{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
-  .spinner{animation:none;border-top-color:var(--accent-text);opacity:.8}
+  .pulse-dot{animation:none;opacity:.9}
   .btn:active{transform:none}
 }
 </style>
@@ -457,29 +440,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
       <span>New chat</span>
     </button>
 
-    <nav class="sidebar-nav" aria-label="Workspace">
-      <p class="sidebar-label">Tools</p>
-      <div class="tabs" role="tablist" aria-label="Choose a tool" aria-orientation="vertical">
-        <button class="tab" type="button" role="tab" id="tab-pptx" aria-selected="true" aria-controls="panel-pptx" data-tab="pptx">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M7.5 9h9M7.5 12.5h5"/></svg><span>PowerPoint</span>
-        </button>
-        <button class="tab" type="button" role="tab" id="tab-study" aria-selected="false" aria-controls="panel-study" tabindex="-1" data-tab="study">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10.5 8.5h6M10.5 12h4"/></svg><span>Study Prep</span>
-        </button>
-        <button class="tab" type="button" role="tab" id="tab-model" aria-selected="false" aria-controls="panel-model" tabindex="-1" data-tab="model">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>3D CAD</span>
-        </button>
-        <button class="tab" type="button" role="tab" id="tab-research" aria-selected="false" aria-controls="panel-research" tabindex="-1" data-tab="research">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg><span>Research</span>
-        </button>
-      </div>
-
+    <nav class="sidebar-nav" aria-label="Chat history">
       <div class="sidebar-history-head">
         <p class="sidebar-label">History</p>
         <button class="link-btn" id="clear-history" type="button" hidden>Clear</button>
       </div>
-      <ul class="recent-list" id="recent-list" aria-label="Recent work">
-        <li class="recent-empty">No recent work yet.</li>
+      <ul class="recent-list" id="recent-list" aria-label="Past chats">
+        <li class="recent-empty">No chats yet.</li>
       </ul>
     </nav>
 
@@ -507,232 +474,64 @@ input:focus-visible,textarea:focus-visible{outline:none}
       </button>
       <h1 class="topbar-title" id="hero-title">Proxima</h1>
       <span class="topbar-dot" aria-hidden="true">·</span>
-      <p class="topbar-context" id="topbar-context">PowerPoint deck</p>
+      <p class="topbar-context" id="topbar-context">New chat</p>
     </header>
 
-    <div class="workspace" id="workspace">
-      <!-- PowerPoint -->
-      <section class="panel" id="panel-pptx" role="tabpanel" aria-labelledby="tab-pptx" data-panel="pptx">
-        <div class="panel-scroll">
-          <div class="reading">
-            <header class="panel-head">
-              <p class="eyebrow">Deck studio</p>
-              <h2>PowerPoint deck</h2>
-              <p class="panel-desc">A clean 16:9 deck with a cover, clear headlines, and short bullets. Built in memory and streamed as a .pptx file.</p>
-            </header>
-            <div class="panel-stage">
-              <div class="stage-empty" id="pptx-empty">
-                <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7.5 8.5h6M7.5 12h9.5"/><path d="M8 21h8M12 17v4"/></svg></span>
-                <h3>Your deck will land here</h3>
-                <p>Pick a topic and a slide count. Proxima writes the outline with the powerpoint-designer playbook, then builds each slide.</p>
-                <div class="stage-rule"></div>
-                <div class="stage-hint" aria-hidden="true"><span>.pptx</span><span>16:9</span><span>1–12 slides</span></div>
-                <div class="stage-suggest" role="group" aria-label="Example deck topics">
-                  <button class="suggest" type="button" data-fill="pptx-topic" data-text="The water cycle for grade 7">The water cycle for grade 7</button>
-                  <button class="suggest" type="button" data-fill="pptx-topic" data-text="How solar panels work">How solar panels work</button>
-                </div>
-              </div>
-              <div class="status" id="pptx-status" role="status" aria-live="polite" hidden></div>
-              <div class="result" id="pptx-result" hidden></div>
-            </div>
+    <div class="chat-scroll" id="workspace">
+      <div class="reading chat-reading">
+        <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+          <span class="welcome-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="#D97757"/><path d="M8.5 16.5v-9h3.8a2.8 2.8 0 0 1 0 5.6H10" stroke="#FAF9F5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <h2 id="welcome-title">What should we make?</h2>
+          <p class="welcome-desc">Ask anything, or ask for slide decks, study kits, printable 3D parts, or research briefs. Proxima picks the right tool from your message.</p>
+          <div class="welcome-suggest" role="group" aria-label="Example prompts">
+            <button class="suggest" type="button" data-send="Explain how solar panels turn light into electricity.">Explain solar panels</button>
+            <button class="suggest" type="button" data-send="Make a 6-slide deck on the water cycle for grade 7.">Slide deck on the water cycle</button>
+            <button class="suggest" type="button" data-send="Make 5 flashcards and a quiz on photosynthesis.">Flashcards on photosynthesis</button>
+            <button class="suggest" type="button" data-send="Design a printable wall hook for a 25 mm broom handle with two 4 mm screw holes.">3D wall hook</button>
+            <button class="suggest" type="button" data-send="Compare sodium-ion and LFP batteries for home storage.">Compare home batteries</button>
           </div>
-        </div>
-        <div class="composer-dock">
-          <div class="composer-wrap">
-            <form class="form composer" id="pptx-form">
-              <div class="composer-box">
-                <label class="sr-only" for="pptx-topic">Deck topic</label>
-                <textarea class="prompt-input" id="pptx-topic" name="topic" rows="1" maxlength="120" required placeholder="Describe the deck topic…" autocomplete="off" enterkeyhint="send"></textarea>
-                <div class="composer-row">
-                  <div class="composer-options">
-                    <label class="inline-field" for="pptx-count"><span>Slides</span><input id="pptx-count" name="slide_count" type="number" min="1" max="12" step="1" value="6" required inputmode="numeric"></label>
-                  </div>
-                  <div class="composer-actions">
-                    <button class="btn btn-secondary stop-btn" type="button" data-stop="pptx" hidden aria-label="Stop generating deck"><span class="stop-glyph" aria-hidden="true"></span><span>Stop</span></button>
-                    <button class="btn btn-primary send-btn" type="submit"><span class="btn-label">Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-                  </div>
-                </div>
-              </div>
-            </form>
-            <div class="composer-meta">
-              <p class="form-note">Runs in your signed-in Gemini browser session. Falls back to local Ollama when needed.</p>
-              <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Study -->
-      <section class="panel" id="panel-study" role="tabpanel" aria-labelledby="tab-study" data-panel="study" hidden>
-        <div class="panel-scroll">
-          <div class="reading">
-            <header class="panel-head">
-              <p class="eyebrow">Recall studio</p>
-              <h2>Study kit</h2>
-              <p class="panel-desc">Short notes, active-recall flashcards, and a mini quiz. Tap a card to flip it, answer the quiz, or save the whole kit as Markdown.</p>
-            </header>
-            <div class="panel-stage">
-              <div class="stage-empty" id="study-empty">
-                <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10.5 8.5h6M10.5 12h4"/></svg></span>
-                <h3>Your study kit will land here</h3>
-                <p>Get a summary, key points, flip cards, and a mini quiz. One tap saves a print-ready Markdown file.</p>
-                <div class="stage-rule"></div>
-                <div class="stage-hint" aria-hidden="true"><span>flashcards</span><span>quiz</span><span>.md</span></div>
-                <div class="stage-suggest" role="group" aria-label="Example study topics">
-                  <button class="suggest" type="button" data-fill="study-topic" data-text="Photosynthesis">Photosynthesis</button>
-                  <button class="suggest" type="button" data-fill="study-topic" data-text="Causes of World War I">Causes of World War I</button>
-                </div>
-              </div>
-              <div class="status" id="study-status" role="status" aria-live="polite" hidden></div>
-              <div class="result" id="study-result" hidden></div>
-            </div>
-          </div>
-        </div>
-        <div class="composer-dock">
-          <div class="composer-wrap">
-            <form class="form composer" id="study-form">
-              <div class="composer-box">
-                <label class="sr-only" for="study-topic">Topic</label>
-                <textarea class="prompt-input" id="study-topic" name="topic" rows="1" maxlength="120" required placeholder="What do you want to study?" autocomplete="off" enterkeyhint="send"></textarea>
-                <details class="composer-details">
-                  <summary>Add notes <span>(optional)</span></summary>
-                  <label class="sr-only" for="study-notes">Your notes</label>
-                  <textarea id="study-notes" name="notes" maxlength="6000" rows="3" placeholder="Paste notes to quiz yourself on them. Leave blank for a revision framework."></textarea>
-                </details>
-                <div class="composer-row">
-                  <div class="composer-options">
-                    <label class="inline-field" for="study-count"><span>Cards &amp; quiz</span><input id="study-count" name="count" type="number" min="3" max="8" step="1" value="5" required inputmode="numeric"></label>
-                  </div>
-                  <div class="composer-actions">
-                    <button class="btn btn-secondary stop-btn" type="button" data-stop="study" hidden aria-label="Stop generating study kit"><span class="stop-glyph" aria-hidden="true"></span><span>Stop</span></button>
-                    <button class="btn btn-primary send-btn" type="submit"><span class="btn-label">Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-                  </div>
-                </div>
-              </div>
-            </form>
-            <div class="composer-meta">
-              <p class="form-note">Notes stay the source of truth. With no notes, Proxima labels the kit as a study framework.</p>
-              <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
-            </div>
-          </div>
-        </div>
-      </section>
-      <!-- 3D CAD -->
-      <section class="panel" id="panel-model" role="tabpanel" aria-labelledby="tab-model" data-panel="model" hidden>
-        <div class="panel-scroll">
-          <div class="reading">
-            <header class="panel-head">
-              <p class="eyebrow">Part studio</p>
-              <h2>3D CAD → STL</h2>
-              <p class="panel-desc">Set the sizes for a printable phone stand, or describe a part in words. OpenSCAD compiles a real STL and deletes the temp files.</p>
-            </header>
-            <div class="panel-stage">
-              <div class="stage-empty" id="model-empty">
-                <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span>
-                <h3>Your STL will land here</h3>
-                <p>Start from the phone stand template or describe any printable part. Proxima writes the OpenSCAD script and compiles a real STL.</p>
-                <div class="stage-rule"></div>
-                <div class="stage-hint" aria-hidden="true"><span>.scad</span><span>OpenSCAD</span><span>.stl</span></div>
-                <div class="stage-suggest" role="group" aria-label="Example part prompts">
-                  <button class="suggest" type="button" data-fill="model-prompt" data-text="A wall hook for a 25 mm broom handle, with two 4 mm screw holes.">Wall hook for a 25 mm broom handle</button>
-                  <button class="suggest" type="button" data-fill="model-prompt" data-text="A cable clip for a 6 mm USB-C cable with one 3 mm screw hole.">Cable clip for a 6 mm cable</button>
-                </div>
-              </div>
-              <div class="status" id="model-status" role="status" aria-live="polite" hidden></div>
-              <div class="result" id="model-result" hidden></div>
-            </div>
-          </div>
-        </div>
-        <div class="composer-dock">
-          <div class="composer-wrap">
-            <form class="form composer" id="model-form">
-              <div class="composer-box">
-                <fieldset class="segmented segmented-mode" aria-label="Model input mode">
-                  <legend class="sr-only">Model input mode</legend>
-                  <label><input type="radio" name="model-mode" value="dims" checked><span>Dimensions</span></label>
-                  <label><input type="radio" name="model-mode" value="prompt"><span>Prompt</span></label>
-                </fieldset>
-                <div id="model-dims">
-                  <div class="field-row model-grid">
-                    <label class="field" for="model-width"><span>Width (mm)</span><input id="model-width" type="number" min="30" max="400" step="1" value="100" inputmode="decimal"></label>
-                    <label class="field" for="model-depth"><span>Depth (mm)</span><input id="model-depth" type="number" min="50" max="400" step="1" value="120" inputmode="decimal"></label>
-                    <label class="field" for="model-height"><span>Back height (mm)</span><input id="model-height" type="number" min="30" max="400" step="1" value="150" inputmode="decimal"></label>
-                    <label class="field" for="model-thickness"><span>Wall (mm)</span><input id="model-thickness" type="number" min="2" max="30" step="0.5" value="6" inputmode="decimal"></label>
-                    <label class="field" for="model-lip"><span>Lip (mm)</span><input id="model-lip" type="number" min="3" max="80" step="1" value="18" inputmode="decimal"></label>
-                    <label class="field" for="model-lean"><span>Lean (°)</span><input id="model-lean" type="number" min="0" max="45" step="1" value="15" inputmode="decimal"></label>
-                  </div>
-                  <p class="field-hint">Phone stand template. Width 30–400, depth 50–400, back height 30–400.</p>
-                </div>
-                <div id="model-prompt-wrap" hidden>
-                  <label class="sr-only" for="model-prompt">Describe the part</label>
-                  <textarea class="prompt-input" id="model-prompt" maxlength="500" rows="1" placeholder="e.g. A wall hook for a 25 mm broom handle, with two 4 mm screw holes." enterkeyhint="send"></textarea>
-                  <p class="field-hint">The openscad-cad playbook writes a self-contained script. OpenSCAD then checks and compiles it.</p>
-                </div>
-                <div class="composer-row composer-row-end">
-                  <div class="composer-actions">
-                    <button class="btn btn-secondary stop-btn" type="button" data-stop="model" hidden aria-label="Stop building part"><span class="stop-glyph" aria-hidden="true"></span><span>Stop</span></button>
-                    <button class="btn btn-primary send-btn" type="submit"><span class="btn-label">Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-                  </div>
-                </div>
-              </div>
-            </form>
-            <div class="composer-meta">
-              <p class="form-note">Uses OpenSCAD on the server. Dimensions must leave room for the device; the compiled file is checked before it is sent.</p>
-              <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Research -->
-      <section class="panel" id="panel-research" role="tabpanel" aria-labelledby="tab-research" data-panel="research" hidden>
-        <div class="panel-scroll">
-          <div class="reading">
-            <header class="panel-head">
-              <p class="eyebrow">Research desk</p>
-              <h2>Research brief</h2>
-              <p class="panel-desc">Send a question to the background worker. It returns a short Markdown brief with no invented sources, links, or numbers. You can switch tools while it runs.</p>
-            </header>
-            <div class="panel-stage">
-              <div class="stage-empty" id="research-empty">
-                <span class="stage-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg></span>
-                <h3>Your brief will land here</h3>
-                <p>Ask a focused question. The background runner sends it through the browser worker and reports back when the answer is ready.</p>
-                <div class="stage-rule"></div>
-                <div class="stage-hint" aria-hidden="true"><span>background job</span><span>Markdown</span><span>code blocks</span></div>
-                <div class="stage-suggest" role="group" aria-label="Example research questions">
-                  <button class="suggest" type="button" data-fill="research-query" data-text="Compare sodium-ion and LFP batteries for home storage.">Sodium-ion vs LFP for home storage</button>
-                  <button class="suggest" type="button" data-fill="research-query" data-text="What affects the practical range of a Wi-Fi 6 router indoors?">Wi-Fi 6 indoor range</button>
-                </div>
-              </div>
-              <div class="status" id="research-status" role="status" aria-live="polite" hidden></div>
-              <div class="result" id="research-result" hidden></div>
-            </div>
-          </div>
-        </div>
-        <div class="composer-dock">
-          <div class="composer-wrap">
-            <form class="form composer" id="research-form">
-              <div class="composer-box">
-                <label class="sr-only" for="research-query">Research question</label>
-                <textarea class="prompt-input" id="research-query" name="query" minlength="2" maxlength="300" rows="1" required placeholder="e.g. Compare sodium-ion and LFP batteries for home storage." autocomplete="off" enterkeyhint="send"></textarea>
-                <div class="composer-row composer-row-end">
-                  <div class="composer-actions">
-                    <button class="btn btn-secondary stop-btn" type="button" data-stop="research" hidden aria-label="Stop waiting for research"><span class="stop-glyph" aria-hidden="true"></span><span>Stop</span></button>
-                    <button class="btn btn-primary send-btn" type="submit"><span class="btn-label">Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-                  </div>
-                </div>
-              </div>
-            </form>
-            <div class="composer-meta">
-              <p class="form-note">The job runs in the background on the server and uses the same browser worker with Ollama fallback.</p>
-              <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+        <div class="thread" id="thread" role="log" aria-label="Chat messages" aria-live="polite"></div>
+      </div>
     </div>
-    <noscript><p class="noscript">Proxima needs JavaScript for its forms and downloads. Turn it on, then reload this page.</p></noscript>
+
+    <div class="composer-dock">
+      <div class="composer-wrap">
+        <div class="mode-menu" id="mode-menu" role="listbox" aria-label="Choose a tool for the next message" hidden>
+          <button class="mode-option" type="button" role="option" data-mode="auto" aria-selected="true"><span class="mode-option-name">Auto</span><span class="mode-option-desc">Pick the best tool from my message</span></button>
+          <button class="mode-option" type="button" role="option" data-mode="chat" aria-selected="false"><span class="mode-option-name">Chat</span><span class="mode-option-desc">Plain Markdown reply, no tool</span></button>
+          <button class="mode-option" type="button" role="option" data-mode="pptx" aria-selected="false"><span class="mode-option-name">PowerPoint</span><span class="mode-option-desc">Build a .pptx slide deck</span></button>
+          <button class="mode-option" type="button" role="option" data-mode="study" aria-selected="false"><span class="mode-option-name">Study kit</span><span class="mode-option-desc">Notes, flashcards, and a quiz</span></button>
+          <button class="mode-option" type="button" role="option" data-mode="model" aria-selected="false"><span class="mode-option-name">3D CAD</span><span class="mode-option-desc">Design and compile a printable STL</span></button>
+          <button class="mode-option" type="button" role="option" data-mode="research" aria-selected="false"><span class="mode-option-name">Research</span><span class="mode-option-desc">Run a background research brief</span></button>
+          <p class="mode-menu-note">Tip: type /pptx, /study, /cad, /research, or /chat at the start of a message.</p>
+        </div>
+        <form class="form composer" id="chat-form">
+          <div class="composer-box">
+            <label class="sr-only" for="chat-input">Message Proxima</label>
+            <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="4000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send"></textarea>
+            <div class="composer-row">
+              <button class="mode-pill" id="mode-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu" aria-label="Tool: Auto. Change the tool for the next message.">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+                <span id="mode-label">Auto</span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="composer-actions">
+                <button class="btn btn-primary send-btn" id="send-button" type="submit"><span class="btn-label">Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <p class="composer-error" id="composer-error" role="alert" hidden></p>
+        </form>
+        <div class="composer-meta">
+          <p class="form-note">Proxima routes each message to chat, slides, study, CAD, or research. You can switch chats while a job runs.</p>
+          <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
+        </div>
+      </div>
+    </div>
+    <noscript><p class="noscript">Proxima needs JavaScript for chat, tools, and downloads. Turn it on, then reload this page.</p></noscript>
   </main>
 </div>
 
@@ -746,10 +545,10 @@ input:focus-visible,textarea:focus-visible{outline:none}
   <div class="dialog-body">
     <div class="setting-row"><span>Connection</span><strong id="settings-connection">Local · Checking…</strong></div>
     <div class="setting-row"><span>Appearance</span><strong id="settings-theme">Light</strong></div>
+    <div class="setting-row"><span>Tool routing</span><strong>Automatic</strong></div>
     <div class="setting-row"><span>API keys</span><strong>None needed</strong></div>
-    <div class="setting-row"><span>Storage</span><strong>Local browser session</strong></div>
-    <div class="setting-row"><span>History</span><strong>This browser only</strong></div>
-    <p class="dialog-note">Proxima runs on your hardware. No API keys, no cloud bill, and no data leaves your setup. Theme and history stay in local storage and clear with your browser data.</p>
+    <div class="setting-row"><span>Storage</span><strong>This browser only</strong></div>
+    <p class="dialog-note">Proxima runs on your hardware. Chats, theme, and history stay in local storage and clear with your browser data. Every backend call is relative to this page, so localhost and Tailscale addresses both work.</p>
   </div>
 </dialog>
 
@@ -1107,20 +906,441 @@ input:focus-visible,textarea:focus-visible{outline:none}
     clear(container);
     appendMarkdownBlocks(container, source);
   }
+  /* ---- Tool routing ---- */
+  var TOOL_INFO = {
+    chat: { label: 'Chat', pending: 'Thinking…', sub: 'Proxima is writing a reply.', stopped: 'Stopped. Send again when you are ready.' },
+    pptx: { label: 'PowerPoint', pending: 'Building your slide deck in the background…', sub: 'The browser session writes each slide. This can take a minute.', stopped: 'Stopped. Edit the topic and send again.' },
+    study: { label: 'Study kit', pending: 'Building your study kit in the background…', sub: 'The browser session writes the notes, cards, and quiz.', stopped: 'Stopped. Edit the topic and send again.' },
+    model: { label: '3D CAD', pending: 'Designing your 3D part in the background…', sub: 'OpenSCAD compiles the part, then checks the STL.', stopped: 'Stopped. Adjust the part and send again.' },
+    research: { label: 'Research brief', pending: 'Running your research brief in the background…', sub: 'The job keeps running on the server. You can switch chats or keep typing.', stopped: 'Stopped waiting. The background job may still finish on the server.' }
+  };
+  var MODE_LABELS = { auto: 'Auto', chat: 'Chat', pptx: 'PowerPoint', study: 'Study kit', model: '3D CAD', research: 'Research' };
+  var SLASH_MAP = {
+    pptx: 'pptx', slides: 'pptx', deck: 'pptx', powerpoint: 'pptx',
+    study: 'study', flashcards: 'study', flashcard: 'study', quiz: 'study',
+    cad: 'model', model: 'model', '3d': 'model', stl: 'model', openscad: 'model',
+    research: 'research', brief: 'research',
+    chat: 'chat'
+  };
+  var TOOL_ICONS = {
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/></svg>',
+    pptx: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M7.5 9h9M7.5 12.5h5"/></svg>',
+    study: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10.5 8.5h6M10.5 12h4"/></svg>',
+    model: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
+    research: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg>'
+  };
+  var BRAND_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="#D97757"/><path d="M8.5 16.5v-9h3.8a2.8 2.8 0 0 1 0 5.6H10" stroke="#FAF9F5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-  /* ---- Request + status helpers ---- */
-  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
-  function formatBytes(bytes) {
-    if (!isFinite(bytes) || bytes < 1) return '0 B';
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  function cleanText(value) { return String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); }
+  function clip(value, max) {
+    var text = String(value == null ? '' : value).trim();
+    if (text.length <= max) return text;
+    return text.slice(0, Math.max(1, max - 1)).trim() + '…';
   }
+  function parseSlash(text) {
+    var match = /^\s*\/([A-Za-z0-9]+)(?:\s+([\s\S]*))?$/.exec(String(text || ''));
+    if (!match) return null;
+    var command = match[1].toLowerCase();
+    var tool = SLASH_MAP[command];
+    if (!tool) return null;
+    return { tool: tool, command: command, body: (match[2] || '').trim() };
+  }
+  function detectTool(text) {
+    var t = ' ' + String(text || '').toLowerCase() + ' ';
+    var scores = { pptx: 0, study: 0, model: 0, research: 0 };
+    if (/\b(ppt|pptx|powerpoint|slide deck|slides?|presentation|keynote|deck)\b/.test(t)) scores.pptx += 3;
+    if (/\b(powerpoint|ppt|pptx)\b/.test(t)) scores.pptx += 2;
+    if (/\b(study kit|study guide|study set|flash ?cards?|quiz|quizzed|exam|revision|revise|revising|memori[sz]e|test me|practice questions?|study)\b/.test(t)) scores.study += 3;
+    if (/\b(3d[- ]?print(?:able|ed|ing)?|3d|cad|stl|openscad|printable|phone stand|wall mount|wall hook|bracket|cable clip|enclosure|screw hole|screw holes)\b/.test(t)) scores.model += 3;
+    if (/\b(design|model|build|make)\s+(me\s+)?(a|an|my)\b/.test(t) && /\b(part|hook|stand|mount|bracket|clip|holder|box|case|adapter|connector|organi[sz]er)\b/.test(t)) scores.model += 3;
+    if (/\b(research|brief|fact[- ]?check|fact[- ]?checking|compare|comparison|versus|vs\.?|pros and cons|investigate|evidence|sources?|look up|overview|analysis|analy[sz]e|difference between|trade-?offs?)\b/.test(t)) scores.research += 3;
+    if (/\b(compare|comparison|versus|vs\.?|difference between|pros and cons)\b/.test(t)) scores.research += 2;
+    var best = 'chat';
+    var bestScore = 0;
+    ['pptx', 'study', 'model', 'research'].forEach(function (tool) {
+      if (scores[tool] > bestScore) { best = tool; bestScore = scores[tool]; }
+    });
+    return best;
+  }
+  function trimLeadingTopicWords(value) {
+    var text = cleanText(value);
+    var edge = /^(a|an|the|about|on|for|covering|of|from|and|quick|short|simple|clean)\b[\s:,\-]*/i;
+    for (var i = 0; i < 5; i += 1) {
+      var next = text.replace(edge, '').trim();
+      if (next === text) break;
+      text = next;
+    }
+    return text;
+  }
+  function buildPptxRequest(body) {
+    var source = cleanText(body);
+    var countMatch = /(\d{1,2})\s*[- ]?(?:slide|slides|pages?)\b/i.exec(source);
+    var count = countMatch ? Math.max(1, Math.min(12, parseInt(countMatch[1], 10))) : 6;
+    var topic = source
+      .replace(/\b\d{1,2}\s*[- ]?(?:slide|slides)\b/ig, ' ')
+      .replace(/^\s*(please\s+)?(can you\s+)?(make|create|build|generate|design|write|prepare|give me|draft)\b/i, ' ')
+      .replace(/^\s*(me\s+|us\s+)?(a|an|the)?\s*(short\s+|clean\s+|simple\s+)?(powerpoint|ppt|pptx|slide deck|deck|presentation|slides?)\b/i, ' ')
+      .replace(/^\s*(about|on|covering|for|of|regarding|explaining)\b/i, ' ');
+    topic = trimLeadingTopicWords(topic).replace(/[\s.!?:;,]+$/g, '');
+    if (!topic) topic = cleanText(source);
+    return { topic: clip(topic || 'Untitled deck', 120), slide_count: count };
+  }
+  function buildStudyRequest(body) {
+    var raw = String(body == null ? '' : body).replace(/\r\n?/g, '\n').trim();
+    var source = cleanText(body);
+    var topicText = raw;
+    var notes = '';
+    var cue = /(?:from|using|based on|with|for)\s+(?:these|my|the following|the)?\s*notes?\s*[:\-]\s*/i.exec(raw) || /^notes?\s*[:\-]\s*/i.exec(raw);
+    if (cue) {
+      notes = raw.slice(cue.index + cue[0].length).trim();
+      topicText = raw.slice(0, cue.index).trim();
+    } else if (raw.length > 280) {
+      notes = raw;
+    }
+    var countMatch = /(\d{1,2})\s*(?:flash ?cards?|cards?|quiz questions?|questions?)\b/i.exec(source);
+    var count = countMatch ? Math.max(3, Math.min(8, parseInt(countMatch[1], 10))) : 5;
+    var topic = cleanText(topicText)
+      .replace(/\b\d{1,2}\s*(?:flash ?cards?|cards?|quiz questions?|questions?)\b/ig, ' ')
+      .replace(/\b(?:and|&|with)\s+(?:a\s+|an\s+)?(?:mini\s+quiz|quiz)\b/ig, ' ')
+      .replace(/^\s*(please\s+)?(can you\s+)?(make|create|build|generate|write|prepare|give me|quiz me on|test me on|help me(?: study)?|teach me)\b/i, ' ')
+      .replace(/\b(?:flash ?cards?|study kit|study guide|study set|revision notes?|quiz)\b/ig, ' ')
+      .replace(/^\s*(about|on|for|covering|of|from)\b/i, ' ');
+    topic = trimLeadingTopicWords(topic).replace(/[\s.!?:;,]+$/g, '');
+    if (!topic) topic = notes ? 'Study notes' : cleanText(source);
+    return { topic: clip(topic || 'Study notes', 120), notes: clip(notes, 6000), count: count };
+  }
+  function buildModelRequest(body) {
+    var prompt = String(body == null ? '' : body).replace(/\s+/g, ' ').trim();
+    if (prompt.length > 500) prompt = prompt.slice(0, 500).trim();
+    return { prompt: prompt };
+  }
+  function buildResearchRequest(body) {
+    var source = cleanText(body);
+    var query = source
+      .replace(/^(please\s+)?(can you\s+)?(do\s+(some\s+)?research\s+(on|about|into)?|research|write\s+(me\s+)?(a\s+)?(short\s+)?(research\s+)?brief\s+(on|about|for)?|fact[- ]?check|investigate|look up|analy[sz]e|give me\s+(a\s+)?(short\s+)?(research\s+)?(brief|overview)\s+(on|about|of)?)\b[\s:,\-]*/i, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (!query) query = source;
+    return { query: clip(query || 'Overview', 300) };
+  }
+  function routeMessage(rawText, overrideMode) {
+    var text = String(rawText == null ? '' : rawText).trim();
+    if (!text) return { error: 'Type a message first.' };
+    var slash = parseSlash(text);
+    var tool;
+    var body;
+    if (slash) {
+      tool = slash.tool;
+      body = slash.body;
+      if (!body) return { error: 'Add a message or topic after /' + slash.command + '.' };
+    } else if (overrideMode && overrideMode !== 'auto') {
+      tool = overrideMode;
+      body = text;
+    } else {
+      tool = detectTool(text);
+      body = text;
+    }
+    if (tool === 'pptx') {
+      var deck = buildPptxRequest(body);
+      if (!deck.topic || deck.topic === 'Untitled deck' && !cleanText(body)) return { error: 'Add a deck topic.' };
+      return { tool: tool, payload: deck };
+    }
+    if (tool === 'study') {
+      if (!cleanText(body)) return { error: 'Add a study topic.' };
+      return { tool: tool, payload: buildStudyRequest(body) };
+    }
+    if (tool === 'model') {
+      var part = buildModelRequest(body);
+      if (cleanText(part.prompt).length < 3) return { error: 'Describe the part in a few words.' };
+      return { tool: tool, payload: part };
+    }
+    if (tool === 'research') {
+      var research = buildResearchRequest(body);
+      if (cleanText(research.query).length < 2) return { error: 'Add a question for the research brief.' };
+      return { tool: tool, payload: research };
+    }
+    return { tool: 'chat', payload: { message: String(body || text).trim().slice(0, 4000) } };
+  }
+
+  /* ---- Sidebar collapse + mobile drawer ---- */
+  var app = $('app');
+  var sidebar = $('sidebar');
+  var toggle = $('sidebar-toggle');
+  var scrim = $('sidebar-scrim');
+  var sidebarClose = $('sidebar-close');
+  var mobileQuery = window.matchMedia('(max-width: 860px)');
+  var SIDEBAR_KEY = 'proxima-sidebar-collapsed';
+  var desktopCollapsed = false;
+  var mobileOpen = false;
+  try { desktopCollapsed = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch (error) { desktopCollapsed = false; }
+  function isMobile() { return mobileQuery.matches; }
+  function syncSidebar() {
+    var expanded = isMobile() ? mobileOpen : !desktopCollapsed;
+    app.classList.toggle('is-mobile-open', isMobile() && mobileOpen);
+    if (!isMobile()) app.classList.remove('is-mobile-open');
+    app.classList.toggle('is-collapsed', !isMobile() && desktopCollapsed);
+    toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    toggle.setAttribute('aria-label', isMobile() ? (mobileOpen ? 'Close sidebar' : 'Open sidebar') : (expanded ? 'Collapse sidebar' : 'Expand sidebar'));
+    toggle.setAttribute('aria-controls', 'sidebar');
+    sidebar.setAttribute('aria-hidden', expanded ? 'false' : 'true');
+    if ('inert' in sidebar) sidebar.inert = !expanded;
+    scrim.tabIndex = isMobile() && mobileOpen ? 0 : -1;
+    scrim.setAttribute('aria-hidden', isMobile() && mobileOpen ? 'false' : 'true');
+  }
+  function openMobileSidebar() {
+    mobileOpen = true;
+    syncSidebar();
+    window.setTimeout(function () { if (mobileOpen && sidebarClose) sidebarClose.focus(); }, 40);
+  }
+  function closeMobileSidebar(restoreFocus) {
+    if (!isMobile() || !mobileOpen) return;
+    mobileOpen = false;
+    syncSidebar();
+    if (restoreFocus) toggle.focus();
+  }
+  toggle.addEventListener('click', function () {
+    if (isMobile()) {
+      if (mobileOpen) closeMobileSidebar(true);
+      else openMobileSidebar();
+    } else {
+      desktopCollapsed = !desktopCollapsed;
+      try { localStorage.setItem(SIDEBAR_KEY, desktopCollapsed ? '1' : '0'); } catch (error) { /* storage optional */ }
+      syncSidebar();
+    }
+  });
+  if (sidebarClose) sidebarClose.addEventListener('click', function () { closeMobileSidebar(true); });
+  scrim.addEventListener('click', function () { closeMobileSidebar(true); });
+  if (mobileQuery.addEventListener) mobileQuery.addEventListener('change', function () { mobileOpen = false; syncSidebar(); });
+  else if (mobileQuery.addListener) mobileQuery.addListener(function () { mobileOpen = false; syncSidebar(); });
+  window.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && isMobile() && mobileOpen) {
+      event.preventDefault();
+      closeMobileSidebar(true);
+    }
+  });
+  var brandLink = document.querySelector('.brand');
+  if (brandLink) brandLink.addEventListener('click', function () { closeMobileSidebar(false); });
+  syncSidebar();
+
+  /* ---- Backend health ---- */
+  var netChip = $('net-chip');
+  var netLabel = $('net-label');
+  var healthProbe = { busy: false };
+  function healthLabel(state) {
+    if (state === 'online') return 'Online';
+    if (state === 'checking') return 'Checking…';
+    return navigator.onLine === false ? 'Offline' : 'Server unreachable';
+  }
+  function setHealth(state) {
+    if (!netChip || !netLabel) return;
+    var text = healthLabel(state);
+    netChip.dataset.state = state;
+    netChip.dataset.online = state === 'online' ? 'true' : 'false';
+    netLabel.textContent = text;
+    var connection = $('settings-connection');
+    if (connection) connection.textContent = 'Local · ' + text;
+  }
+  function probeHealth() {
+    if (healthProbe.busy) return;
+    if (navigator.onLine === false) { setHealth('offline'); return; }
+    if (typeof fetch !== 'function') { setHealth('online'); return; }
+    healthProbe.busy = true;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) { try { controller.abort(); } catch (error) { /* noop */ } } }, 6000);
+    var options = { method: 'HEAD', cache: 'no-store' };
+    if (controller) options.signal = controller.signal;
+    var request;
+    try { request = fetch('/', options); } catch (error) { request = Promise.reject(error); }
+    Promise.resolve(request).then(function (response) {
+      setHealth(response && response.ok ? 'online' : 'offline');
+    }).catch(function () {
+      setHealth('offline');
+    }).then(function () {
+      clearTimeout(timer);
+      healthProbe.busy = false;
+    });
+  }
+  window.addEventListener('online', function () { setHealth('checking'); probeHealth(); });
+  window.addEventListener('offline', function () { setHealth('offline'); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { probeHealth(); tickElapsed(); }
+  });
+  setHealth('checking');
+  probeHealth();
+  window.setInterval(function () { if (!document.hidden) probeHealth(); }, 30000);
+
+  /* ---- Settings dialog ---- */
+  var dialog = $('settings-dialog');
+  var settingsOpen = $('settings-toggle');
+  var settingsClose = $('settings-close');
+  function openSettings() {
+    if (!dialog) return;
+    syncThemeUI();
+    if (typeof dialog.showModal === 'function') { if (!dialog.open) dialog.showModal(); }
+    else dialog.setAttribute('open', '');
+  }
+  function closeSettings() {
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') { if (dialog.open) dialog.close(); }
+    else dialog.removeAttribute('open');
+  }
+  if (settingsOpen) settingsOpen.addEventListener('click', function () { closeMobileSidebar(false); openSettings(); });
+  if (settingsClose) settingsClose.addEventListener('click', closeSettings);
+  if (dialog) dialog.addEventListener('click', function (event) { if (event.target === dialog) closeSettings(); });
+
+  /* ---- Composer: auto-grow, mode menu, slash preview ---- */
+  var chatInput = $('chat-input');
+  var chatForm = $('chat-form');
+  var composerError = $('composer-error');
+  var modeButton = $('mode-button');
+  var modeLabel = $('mode-label');
+  var modeMenu = $('mode-menu');
+  var composerMode = 'auto';
+  var menuOpen = false;
+  function autoGrow() {
+    if (!chatInput) return;
+    chatInput.style.height = 'auto';
+    var max = 220;
+    chatInput.style.height = Math.max(28, Math.min(chatInput.scrollHeight, max)) + 'px';
+    chatInput.style.overflowY = chatInput.scrollHeight > max ? 'auto' : 'hidden';
+  }
+  function showComposerError(message) {
+    if (!composerError) return;
+    composerError.textContent = message || '';
+    composerError.hidden = !message;
+  }
+  function syncModePill() {
+    if (!modeLabel || !modeButton) return;
+    var slash = chatInput ? parseSlash(chatInput.value) : null;
+    var label = MODE_LABELS[composerMode] || 'Auto';
+    var active = composerMode !== 'auto';
+    if (slash && composerMode === 'auto') {
+      label = MODE_LABELS[slash.tool] || 'Auto';
+      active = true;
+    }
+    modeLabel.textContent = label;
+    modeButton.classList.toggle('is-set', active);
+    modeButton.setAttribute('aria-label', 'Tool: ' + label + '. Change the tool for the next message.');
+  }
+  function setComposerMode(mode) {
+    composerMode = MODE_LABELS[mode] ? mode : 'auto';
+    $$('.mode-option', modeMenu).forEach(function (option) {
+      option.setAttribute('aria-selected', option.dataset.mode === composerMode ? 'true' : 'false');
+    });
+    syncModePill();
+  }
+  function focusSelectedMode() {
+    var selected = modeMenu ? modeMenu.querySelector('.mode-option[aria-selected="true"]') : null;
+    if (selected) selected.focus();
+  }
+  function openModeMenu() {
+    if (!modeMenu || menuOpen) return;
+    menuOpen = true;
+    modeMenu.hidden = false;
+    modeButton.setAttribute('aria-expanded', 'true');
+    focusSelectedMode();
+  }
+  function closeModeMenu(restoreFocus) {
+    if (!modeMenu || !menuOpen) return;
+    menuOpen = false;
+    modeMenu.hidden = true;
+    modeButton.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) modeButton.focus();
+  }
+  if (modeButton && modeMenu) {
+    modeButton.addEventListener('click', function () {
+      if (menuOpen) closeModeMenu(false);
+      else openModeMenu();
+    });
+    $$('.mode-option', modeMenu).forEach(function (option) {
+      option.addEventListener('click', function () {
+        setComposerMode(option.dataset.mode);
+        closeModeMenu(true);
+        if (chatInput) chatInput.focus();
+      });
+      option.addEventListener('keydown', function (event) {
+        var options = $$('.mode-option', modeMenu);
+        var index = options.indexOf(option);
+        if (event.key === 'ArrowDown') { event.preventDefault(); options[(index + 1) % options.length].focus(); }
+        else if (event.key === 'ArrowUp') { event.preventDefault(); options[(index - 1 + options.length) % options.length].focus(); }
+        else if (event.key === 'Home') { event.preventDefault(); options[0].focus(); }
+        else if (event.key === 'End') { event.preventDefault(); options[options.length - 1].focus(); }
+      });
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (!menuOpen) return;
+      if (modeMenu.contains(event.target) || modeButton.contains(event.target)) return;
+      closeModeMenu(false);
+    });
+    modeButton.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openModeMenu();
+      }
+    });
+    window.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && menuOpen) {
+        event.preventDefault();
+        closeModeMenu(true);
+      }
+    });
+  }
+  if (chatInput) {
+    chatInput.addEventListener('input', function () {
+      autoGrow();
+      syncModePill();
+      if (composerError && !composerError.hidden) showComposerError('');
+    });
+    chatInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        if (chatForm && typeof chatForm.requestSubmit === 'function') chatForm.requestSubmit();
+        else if (chatForm) chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+    });
+  }
+  if (chatForm) {
+    chatForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      submitRaw(chatInput ? chatInput.value : '', composerMode);
+    });
+  }
+  $$('.welcome .suggest').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var text = button.dataset.send || button.textContent;
+      submitRaw(text, 'auto');
+    });
+  });
+  window.addEventListener('resize', function () { autoGrow(); });
+
+  /* ---- Elapsed timers for pending jobs ---- */
+  function formatElapsed(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    if (total < 60) return total + 's';
+    var minutes = Math.floor(total / 60);
+    return minutes + 'm ' + (total % 60) + 's';
+  }
+  function tickElapsed() {
+    var nodes = $$('[data-elapsed]');
+    if (!nodes.length) return;
+    var now = Date.now();
+    nodes.forEach(function (node) {
+      var started = Number(node.dataset.started || 0);
+      node.textContent = formatElapsed(now - started);
+    });
+  }
+  window.setInterval(function () { if (!document.hidden) tickElapsed(); }, 500);
+  /* ---- Formatting helpers ---- */
   function providerLabel(provider) {
     if (provider === 'gemini') return 'via Gemini browser';
     if (provider === 'ollama') return 'via Ollama fallback';
     if (provider === 'template') return 'dimensions template';
     return '';
+  }
+  function formatBytes(bytes) {
+    if (!isFinite(bytes) || bytes < 1) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
   }
   function filenameFrom(headers, fallback) {
     var cd = headers.get('Content-Disposition') || '';
@@ -1137,146 +1357,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-  }
-  async function errorMessage(response) {
-    var detail = '';
-    try {
-      var data = await response.json();
-      if (typeof data.detail === 'string') {
-        detail = data.detail;
-      } else if (Array.isArray(data.detail)) {
-        detail = data.detail.map(function (item) { return item && item.msg ? item.msg : ''; }).filter(Boolean).join(' ');
-      }
-    } catch (error) { /* not JSON */ }
-    var base = 'Request failed (HTTP ' + response.status + ').';
-    return detail ? base + ' ' + detail : base;
-  }
-  function stoppedError() {
-    var error = new Error('Stopped.');
-    error.name = 'StoppedError';
-    return error;
-  }
-  var runs = {};
-  function createRun(prefix) {
-    var run = { controller: new AbortController(), stopped: false, timedOut: false, discard: false };
-    runs[prefix] = run;
-    return run;
-  }
-  function stopRun(prefix, discard) {
-    var run = runs[prefix];
-    if (!run) return;
-    run.stopped = true;
-    if (discard) run.discard = true;
-    try { run.controller.abort(); } catch (error) { /* already aborted */ }
-  }
-  function stopAllRuns(discard) {
-    ['pptx', 'study', 'model', 'research'].forEach(function (prefix) { stopRun(prefix, discard); });
-  }
-  function finishRun(prefix, run) {
-    if (runs[prefix] === run) delete runs[prefix];
-    var stopButton = document.querySelector('.stop-btn[data-stop="' + prefix + '"]');
-    if (stopButton) stopButton.hidden = true;
-  }
-  function waitFor(ms, run) {
-    return new Promise(function (resolve) {
-      var started = Date.now();
-      (function tick() {
-        if (run.stopped || Date.now() - started >= ms) { resolve(); return; }
-        setTimeout(tick, 100);
-      })();
-    });
-  }
-  async function requestWithTimeout(url, options, timeoutMs, run) {
-    var timer = setTimeout(function () {
-      run.timedOut = true;
-      try { run.controller.abort(); } catch (error) { /* already aborted */ }
-    }, timeoutMs || 420000);
-    try {
-      return await fetch(url, Object.assign({}, options || {}, { signal: run.controller.signal }));
-    } catch (error) {
-      if (run.stopped) throw stoppedError();
-      if (run.timedOut) throw new Error('The request took too long. Check the server and try again.');
-      if (error && error.name === 'TypeError') throw new Error('Cannot reach the Proxima server. Check that it is running and try again.');
-      throw error instanceof Error ? error : new Error(String(error || 'Something went wrong.'));
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  async function requestJSON(url, options, timeoutMs, run) {
-    var response = await requestWithTimeout(url, options, timeoutMs, run);
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return response.json();
-  }
-  async function requestBlob(url, options, timeoutMs, run) {
-    var response = await requestWithTimeout(url, options, timeoutMs, run);
-    if (!response.ok) throw new Error(await errorMessage(response));
-    return { blob: await response.blob(), headers: response.headers };
-  }
-  function setBusy(button, busy, busyLabel) {
-    if (!button) return;
-    var label = button.querySelector('.btn-label');
-    if (busy) {
-      if (label && !button.dataset.idleLabel) button.dataset.idleLabel = label.textContent;
-      if (label && busyLabel) label.textContent = busyLabel;
-      button.disabled = true;
-      button.classList.add('is-busy');
-      button.setAttribute('aria-busy', 'true');
-    } else {
-      if (label) label.textContent = button.dataset.idleLabel || 'Send';
-      button.disabled = false;
-      button.classList.remove('is-busy');
-      button.removeAttribute('aria-busy');
-    }
-  }
-  function setRunControls(prefix, active) {
-    var stopButton = document.querySelector('.stop-btn[data-stop="' + prefix + '"]');
-    if (stopButton) stopButton.hidden = !active;
-  }
-  function prepareStage(prefix) {
-    var empty = $(prefix + '-empty');
-    if (empty) empty.hidden = true;
-    var status = $(prefix + '-status');
-    var result = $(prefix + '-result');
-    clear(status);
-    clear(result);
-    status.hidden = true;
-    status.removeAttribute('data-state');
-    result.hidden = true;
-    ambientApi.sync();
-    return { status: status, result: result };
-  }
-  function setStatus(status, message, state, sub) {
-    clear(status);
-    status.hidden = false;
-    status.dataset.state = state || '';
-    if (state === 'loading') {
-      var spin = el('span', 'spinner');
-      spin.setAttribute('aria-hidden', 'true');
-      status.appendChild(spin);
-    }
-    var body = el('span', 'status-text');
-    body.appendChild(el('span', '', message));
-    if (sub) body.appendChild(el('span', 'status-sub', sub));
-    status.appendChild(body);
-  }
-  function stageLoading(prefix, message, sub) {
-    var stage = prepareStage(prefix);
-    setStatus(stage.status, message, 'loading', sub);
-    return stage;
-  }
-  function stageError(prefix, message) {
-    var stage = prepareStage(prefix);
-    setStatus(stage.status, message, 'error');
-  }
-  function stageNotice(prefix, message) {
-    var stage = prepareStage(prefix);
-    setStatus(stage.status, message, 'notice');
-  }
-  function handleRunFailure(prefix, run, error, stoppedMessage) {
-    if (run.discard) return;
-    if (run.stopped) stageNotice(prefix, stoppedMessage);
-    else stageError(prefix, error && error.message ? error.message : 'Something went wrong.');
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
   }
   function fileIcon(kind) {
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1293,133 +1374,378 @@ input:focus-visible,textarea:focus-visible{outline:none}
     svg.appendChild(path);
     return svg;
   }
-  function showFileResult(prefix, options) {
-    var stage = prepareStage(prefix);
+
+  /* ---- Chat store ---- */
+  var CHATS_KEY = 'proxima-chats-v1';
+  var ACTIVE_KEY = 'proxima-active-chat-v1';
+  var MAX_CHATS = 30;
+  var chats = [];
+  var activeChatId = null;
+  var blobs = {};
+  var jobs = {};
+  function makeId(prefix) {
+    return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+  function findChat(id) {
+    if (!id) return null;
+    for (var i = 0; i < chats.length; i += 1) if (chats[i].id === id) return chats[i];
+    return null;
+  }
+  function findMessage(chat, id) {
+    if (!chat) return null;
+    for (var i = 0; i < chat.messages.length; i += 1) if (chat.messages[i].id === id) return chat.messages[i];
+    return null;
+  }
+  function getActiveChat() { return findChat(activeChatId); }
+  function loadChats() {
+    var data = [];
+    try {
+      var raw = localStorage.getItem(CHATS_KEY);
+      data = raw ? JSON.parse(raw) : [];
+    } catch (error) { data = []; }
+    if (!Array.isArray(data)) data = [];
+    chats = data.filter(function (chat) {
+      return chat && typeof chat.id === 'string' && Array.isArray(chat.messages);
+    }).map(function (chat) {
+      chat.messages = chat.messages.filter(function (msg) { return msg && typeof msg.id === 'string' && (msg.role === 'user' || msg.role === 'assistant'); });
+      chat.messages.forEach(function (msg) {
+        if (msg.role !== 'assistant') return;
+        if (msg.status === 'pending' && !(msg.tool === 'research' && msg.jobId)) {
+          msg.status = 'error';
+          msg.error = 'Interrupted when the page closed. Try again.';
+        }
+      });
+      if (!chat.createdAt) chat.createdAt = Date.now();
+      if (!chat.updatedAt) chat.updatedAt = chat.createdAt;
+      return chat;
+    });
+    chats.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    if (chats.length > MAX_CHATS) chats = chats.slice(0, MAX_CHATS);
+    try { activeChatId = localStorage.getItem(ACTIVE_KEY); } catch (error) { activeChatId = null; }
+    if (!findChat(activeChatId)) activeChatId = null;
+  }
+  function persistChats() {
+    for (var attempt = 0; attempt < 8; attempt += 1) {
+      try {
+        localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+        return;
+      } catch (error) {
+        var removed = false;
+        if (chats.length > 1) {
+          for (var i = chats.length - 1; i >= 0; i -= 1) {
+            if (chats[i].id !== activeChatId) {
+              discardJobsForChat(chats[i].id);
+              chats.splice(i, 1);
+              removed = true;
+              break;
+            }
+          }
+        }
+        if (removed) continue;
+        var trimmed = false;
+        for (var j = chats.length - 1; j >= 0; j -= 1) {
+          if (chats[j].messages.length > 4) {
+            chats[j].messages.splice(0, Math.ceil(chats[j].messages.length / 2));
+            trimmed = true;
+            break;
+          }
+        }
+        if (!trimmed) return;
+      }
+    }
+  }
+  function persistActive() {
+    try {
+      if (activeChatId) localStorage.setItem(ACTIVE_KEY, activeChatId);
+      else localStorage.removeItem(ACTIVE_KEY);
+    } catch (error) { /* storage optional */ }
+  }
+  function ensureActiveChat() {
+    var chat = getActiveChat();
+    if (chat) return chat;
+    chat = { id: makeId('chat'), createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+    chats.unshift(chat);
+    activeChatId = chat.id;
+    while (chats.length > MAX_CHATS) {
+      var oldest = chats.pop();
+      if (oldest && oldest !== chat) discardJobsForChat(oldest.id);
+    }
+    return chat;
+  }
+  function chatTitle(chat) {
+    if (!chat) return 'New chat';
+    for (var i = 0; i < chat.messages.length; i += 1) {
+      var msg = chat.messages[i];
+      if (msg.role !== 'user') continue;
+      var text = String(msg.text || '');
+      var slash = parseSlash(text);
+      if (slash && slash.body) text = slash.body;
+      var title = clip(cleanText(text).replace(/^\/[A-Za-z0-9]+\s*/, ''), 64);
+      if (title) return title;
+    }
+    return 'New chat';
+  }
+  function lastTool(chat) {
+    if (!chat) return 'chat';
+    for (var i = chat.messages.length - 1; i >= 0; i -= 1) {
+      var msg = chat.messages[i];
+      if (msg.role === 'assistant' && msg.tool) return msg.tool;
+    }
+    return 'chat';
+  }
+  function timeAgo(ts) {
+    var diff = Math.max(0, Date.now() - Number(ts || 0));
+    var minutes = Math.floor(diff / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return minutes + 'm ago';
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + 'h ago';
+    return Math.floor(hours / 24) + 'd ago';
+  }
+
+  /* ---- History list ---- */
+  var recentList = $('recent-list');
+  var clearHistoryButton = $('clear-history');
+  function renderHistory() {
+    if (!recentList) return;
+    clear(recentList);
+    var visible = chats.filter(function (chat) { return chat.messages.length > 0; });
+    if (clearHistoryButton) clearHistoryButton.hidden = !visible.length;
+    if (!visible.length) {
+      recentList.appendChild(el('li', 'recent-empty', 'No chats yet.'));
+      return;
+    }
+    visible.forEach(function (chat) {
+      var li = el('li');
+      var button = el('button', 'recent-item');
+      button.type = 'button';
+      if (chat.id === activeChatId) button.setAttribute('aria-current', 'true');
+      button.title = chatTitle(chat);
+      var tool = lastTool(chat);
+      var icon = el('span', 'recent-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = TOOL_ICONS[tool] || TOOL_ICONS.chat;
+      var body = el('span', 'recent-body');
+      body.appendChild(el('span', 'recent-name', chatTitle(chat)));
+      var pending = chat.messages.some(function (msg) { return msg.role === 'assistant' && msg.status === 'pending'; });
+      var label = TOOL_INFO[tool] ? TOOL_INFO[tool].label : 'Chat';
+      body.appendChild(el('span', 'recent-meta', (pending ? 'Working' : label) + ' · ' + timeAgo(chat.updatedAt)));
+      button.appendChild(icon);
+      button.appendChild(body);
+      button.addEventListener('click', function () {
+        openChat(chat.id);
+        closeMobileSidebar(true);
+      });
+      li.appendChild(button);
+      recentList.appendChild(li);
+    });
+  }
+
+  /* ---- Thread rendering ---- */
+  var threadEl = $('thread');
+  var welcomeEl = $('welcome');
+  var chatScrollEl = $('workspace');
+  function updateTopbar() {
+    var chat = getActiveChat();
+    var title = chat ? chatTitle(chat) : 'New chat';
+    var context = $('topbar-context');
+    if (context) context.textContent = title;
+    document.title = chat ? title + ' — Proxima' : 'Proxima — Local AI studio';
+  }
+  function scrollToBottom(force) {
+    if (!chatScrollEl) return;
+    var nearBottom = chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight < 140;
+    if (!force && !nearBottom) return;
+    window.requestAnimationFrame(function () { chatScrollEl.scrollTop = chatScrollEl.scrollHeight; });
+  }
+  function renderAll(forceScroll) {
+    var chat = getActiveChat();
+    var hasMessages = !!(chat && chat.messages.length);
+    if (welcomeEl) welcomeEl.hidden = hasMessages;
+    if (threadEl) {
+      clear(threadEl);
+      if (chat) chat.messages.forEach(function (msg) { threadEl.appendChild(buildMessageNode(msg)); });
+    }
+    updateTopbar();
+    renderHistory();
+    ambientApi.sync();
+    if (hasMessages) scrollToBottom(!!forceScroll);
+  }
+  function refreshMessage(chat, msg, scroll) {
+    updateTopbar();
+    renderHistory();
+    if (!chat || chat.id !== activeChatId || !threadEl) return;
+    var old = threadEl.querySelector('[data-msg-id="' + msg.id + '"]');
+    if (!old) { renderAll(false); return; }
+    var nearBottom = chatScrollEl ? chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight < 160 : false;
+    old.parentNode.replaceChild(buildMessageNode(msg), old);
+    if (scroll && nearBottom) scrollToBottom(true);
+  }
+  function openChat(id) {
+    if (!findChat(id)) return;
+    activeChatId = id;
+    persistActive();
+    closeModeMenu(false);
+    showComposerError('');
+    renderAll(false);
+  }
+  function startNewChat() {
+    activeChatId = null;
+    persistActive();
+    closeModeMenu(false);
+    showComposerError('');
+    renderAll(false);
+    if (chatInput) chatInput.focus();
+    ambientApi.sync();
+  }
+  function buildMessageNode(msg) {
+    var article = el('article', 'msg ' + (msg.role === 'user' ? 'msg-user' : 'msg-assistant'));
+    article.dataset.msgId = msg.id;
+    if (msg.role === 'user') {
+      article.appendChild(el('div', 'msg-user-bubble', msg.text || ''));
+      return article;
+    }
+    var avatar = el('span', 'msg-avatar');
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.innerHTML = BRAND_SVG;
+    article.appendChild(avatar);
+    var body = el('div', 'msg-body');
+    if (msg.status === 'pending') body.appendChild(buildPendingNode(msg));
+    else if (msg.status === 'error') body.appendChild(buildProblemNode(msg, 'error'));
+    else if (msg.status === 'stopped') body.appendChild(buildProblemNode(msg, 'notice'));
+    else fillDoneMessage(body, msg);
+    article.appendChild(body);
+    return article;
+  }
+  function buildPendingNode(msg) {
+    var info = TOOL_INFO[msg.tool] || TOOL_INFO.chat;
+    var status = el('div', 'status status-pending');
+    status.setAttribute('role', 'status');
+    var dot = el('span', 'pulse-dot');
+    dot.setAttribute('aria-hidden', 'true');
+    status.appendChild(dot);
+    var body = el('span', 'status-body');
+    body.appendChild(el('span', 'status-title', info.pending));
+    body.appendChild(el('span', 'status-sub', info.sub));
+    status.appendChild(body);
+    var started = msg.startedAt || Date.now();
+    var elapsed = el('span', 'elapsed', formatElapsed(Date.now() - started));
+    elapsed.dataset.elapsed = msg.id;
+    elapsed.dataset.started = String(started);
+    status.appendChild(elapsed);
+    var stop = el('button', 'btn btn-secondary stop-btn');
+    stop.type = 'button';
+    stop.dataset.stopMsg = msg.id;
+    stop.setAttribute('aria-label', 'Stop ' + info.label.toLowerCase());
+    stop.innerHTML = '<span class="stop-glyph" aria-hidden="true"></span><span>Stop</span>';
+    stop.addEventListener('click', function () { stopMessage(msg.id); });
+    status.appendChild(stop);
+    return status;
+  }
+  function buildProblemNode(msg, kind) {
+    var info = TOOL_INFO[msg.tool] || TOOL_INFO.chat;
+    var box = el('div', 'problem-box');
+    var status = el('div', 'status');
+    status.dataset.state = kind;
+    status.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    var text = el('span', 'status-text');
+    if (kind === 'error') {
+      text.appendChild(el('span', '', 'Could not finish the ' + info.label.toLowerCase() + '. ' + (msg.error || 'Something went wrong.')));
+    } else {
+      text.appendChild(el('span', '', msg.notice || info.stopped));
+    }
+    status.appendChild(text);
+    box.appendChild(status);
+    if (msg.request && msg.request.tool && msg.request.payload) {
+      var retry = el('button', 'btn btn-secondary retry-btn', 'Try again');
+      retry.type = 'button';
+      retry.addEventListener('click', function () { retryMessage(msg.id); });
+      box.appendChild(retry);
+    }
+    return box;
+  }
+  function buildEyebrow(label, provider) {
+    var row = el('div', 'msg-eyebrow');
+    row.appendChild(el('p', 'eyebrow', label));
+    var prov = providerLabel(provider);
+    if (prov) row.appendChild(el('span', 'msg-provider', prov));
+    return row;
+  }
+  function fillDoneMessage(body, msg) {
+    if (msg.tool === 'research') {
+      body.appendChild(buildEyebrow('Research brief', msg.provider));
+      var researchBody = el('div', 'msg-content md');
+      renderMarkdownInto(researchBody, msg.text || '');
+      if (!msg.text) researchBody.appendChild(el('p', '', 'The job finished with an empty brief. Try a shorter question.'));
+      body.appendChild(researchBody);
+      if (msg.jobId) body.appendChild(el('p', 'msg-meta', 'Background job ' + msg.jobId + ' finished'));
+      return;
+    }
+    if (msg.tool === 'study') {
+      if (msg.study) body.appendChild(buildStudyNode(msg.study));
+      else {
+        var missing = el('div', 'status');
+        missing.dataset.state = 'notice';
+        missing.appendChild(el('span', 'status-text', 'The study kit data is not available in this browser. Run the prompt again.'));
+        body.appendChild(missing);
+      }
+      return;
+    }
+    if (msg.tool === 'pptx' || msg.tool === 'model') {
+      if (msg.file) body.appendChild(buildFileCard(msg));
+      else body.appendChild(el('p', 'msg-meta is-warn', 'The file is no longer available in this browser. Run the prompt again.'));
+      return;
+    }
+    body.appendChild(buildEyebrow('Chat', msg.provider));
+    var chatBody = el('div', 'msg-content md');
+    renderMarkdownInto(chatBody, msg.text || '');
+    if (!msg.text) chatBody.appendChild(el('p', '', 'The reply was empty. Try again.'));
+    body.appendChild(chatBody);
+  }
+  function buildFileCard(msg) {
+    var file = msg.file;
     var card = el('div', 'file-card');
     var head = el('div', 'file-head');
     var icon = el('span', 'file-icon');
-    icon.appendChild(fileIcon(options.icon || 'file'));
+    icon.appendChild(fileIcon(file.icon || 'file'));
     head.appendChild(icon);
     var text = el('div', 'file-text');
-    text.appendChild(el('p', 'file-kicker', options.kicker || 'File ready'));
-    text.appendChild(el('p', 'file-name', options.filename));
-    if (options.meta && options.meta.length) {
+    text.appendChild(el('p', 'file-kicker', file.kicker || 'File ready'));
+    text.appendChild(el('p', 'file-name', file.name || 'file'));
+    if (file.meta && file.meta.length) {
       var meta = el('div', 'file-meta');
-      options.meta.forEach(function (item) { if (item) meta.appendChild(el('span', '', item)); });
+      file.meta.forEach(function (item) { if (item) meta.appendChild(el('span', '', item)); });
       text.appendChild(meta);
     }
     head.appendChild(text);
     card.appendChild(head);
+    var stored = blobs[msg.id];
     var actions = el('div', 'result-actions');
-    var again = el('button', 'btn btn-primary btn-small', 'Download again');
-    again.type = 'button';
-    again.addEventListener('click', function () { saveBlob(options.blob, options.filename); });
-    actions.appendChild(again);
-    card.appendChild(actions);
-    card.appendChild(el('p', 'file-note', options.note || ''));
-    stage.result.appendChild(card);
-    stage.result.hidden = false;
-  }
-
-  /* ---- Tabs ---- */
-  var tabs = $$('.tab');
-  var panels = $$('.panel');
-  var toolNames = { pptx: 'PowerPoint deck', study: 'Study kit', model: '3D CAD part', research: 'Research brief' };
-  var tabIcons = {};
-  tabs.forEach(function (tab) {
-    var svg = tab.querySelector('svg');
-    if (svg) tabIcons[tab.dataset.tab] = svg.outerHTML;
-  });
-  function activateTab(name, focus) {
-    tabs.forEach(function (tab) {
-      var active = tab.dataset.tab === name;
-      tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
-      tab.tabIndex = active ? 0 : -1;
-      if (active && focus) tab.focus();
-    });
-    panels.forEach(function (panel) {
-      panel.hidden = panel.dataset.panel !== name;
-    });
-    var context = $('topbar-context');
-    if (context && toolNames[name]) context.textContent = toolNames[name];
-    window.setTimeout(syncPromptHeights, 0);
-    ambientApi.sync();
-  }
-  tabs.forEach(function (tab, index) {
-    tab.addEventListener('click', function () { activateTab(tab.dataset.tab, false); });
-    tab.addEventListener('keydown', function (event) {
-      var next = null;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = tabs[(index + 1) % tabs.length];
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = tabs[(index - 1 + tabs.length) % tabs.length];
-      else if (event.key === 'Home') next = tabs[0];
-      else if (event.key === 'End') next = tabs[tabs.length - 1];
-      if (next) {
-        event.preventDefault();
-        activateTab(next.dataset.tab, true);
-      }
-    });
-  });
-  /* ---- PowerPoint ---- */
-  $('pptx-form').addEventListener('submit', async function (event) {
-    event.preventDefault();
-    if (runs.pptx) return;
-    var form = event.currentTarget;
-    var button = form.querySelector('button[type="submit"]');
-    var payload = {
-      topic: $('pptx-topic').value.trim(),
-      slide_count: Number($('pptx-count').value)
-    };
-    var run = createRun('pptx');
-    setRunControls('pptx', true);
-    setBusy(button, true, 'Building deck…');
-    stageLoading('pptx', 'Building your deck…', 'The browser session writes each slide. This can take a minute.');
-    recordHistory('pptx', payload.topic);
-    try {
-      var result = await requestBlob('/api/pptx', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }, 420000, run);
-      if (run.discard) return;
-      var filename = filenameFrom(result.headers, 'proxima-deck.pptx');
-      var slides = result.headers.get('X-Proxima-Slides') || '';
-      var provider = result.headers.get('X-Proxima-Provider') || '';
-      showFileResult('pptx', {
-        icon: 'file',
-        kicker: 'Deck ready · saved to your device',
-        filename: filename,
-        blob: result.blob,
-        meta: [slides ? slides + ' slides' : '', formatBytes(result.blob.size), providerLabel(provider)],
-        note: 'The deck was built in memory. Nothing is stored on the server.'
-      });
-      saveBlob(result.blob, filename);
-    } catch (error) {
-      handleRunFailure('pptx', run, error, 'Stopped. Edit the topic and send again.');
-    } finally {
-      finishRun('pptx', run);
-      setBusy(button, false);
+    if (stored) {
+      var again = el('button', 'btn btn-primary btn-small', 'Download again');
+      again.type = 'button';
+      again.addEventListener('click', function () { saveBlob(stored.blob, stored.filename); });
+      actions.appendChild(again);
     }
-  });
-
-  /* ---- Study kit ---- */
-  var studyData = null;
-  function renderStudy(data) {
-    var stage = prepareStage('study');
-    studyData = data;
+    if (actions.childNodes.length) card.appendChild(actions);
+    var note = file.note || '';
+    if (!stored) note += (note ? ' ' : '') + 'The file was saved when it finished. Run the prompt again to rebuild it.';
+    card.appendChild(el('p', 'file-note', note));
+    return card;
+  }
+  function buildStudyNode(data) {
     var wrap = el('div', 'study-result');
     var head = el('div', 'result-head');
     var titles = el('div', 'result-titles');
     var eyebrow = 'Study kit · ' + (data.mode_label || 'Study framework');
     if (data.provider) eyebrow += ' · ' + providerLabel(data.provider);
     titles.appendChild(el('p', 'eyebrow', eyebrow));
-    titles.appendChild(el('h3', '', data.topic));
+    titles.appendChild(el('h3', '', data.topic || 'Study kit'));
     head.appendChild(titles);
     var download = el('button', 'btn btn-primary btn-small', 'Download .md');
     download.type = 'button';
     download.addEventListener('click', function () {
-      if (!studyData) return;
-      saveBlob(new Blob([studyData.markdown || ''], { type: 'text/markdown;charset=utf-8' }), studyData.filename || 'study.md');
+      saveBlob(new Blob([data.markdown || ''], { type: 'text/markdown;charset=utf-8' }), data.filename || 'study.md');
     });
     head.appendChild(download);
     wrap.appendChild(head);
@@ -1428,8 +1754,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     renderMarkdownInto(summary, data.summary || '');
     wrap.appendChild(summary);
 
-    var pointsTitle = el('div', 'study-section-title', 'Key points');
-    wrap.appendChild(pointsTitle);
+    wrap.appendChild(el('div', 'study-section-title', 'Key points'));
     var points = el('ul', 'study-points');
     (data.key_points || []).forEach(function (point) {
       var li = el('li');
@@ -1507,469 +1832,316 @@ input:focus-visible,textarea:focus-visible{outline:none}
       quizList.appendChild(card);
     });
     wrap.appendChild(quizList);
-    stage.result.appendChild(wrap);
-    stage.result.hidden = false;
-    ambientApi.sync();
+    return wrap;
   }
-
-  $('study-form').addEventListener('submit', async function (event) {
-    event.preventDefault();
-    if (runs.study) return;
-    var form = event.currentTarget;
-    var button = form.querySelector('button[type="submit"]');
-    var payload = {
-      topic: $('study-topic').value.trim(),
-      notes: $('study-notes').value.trim(),
-      count: Number($('study-count').value)
-    };
-    var run = createRun('study');
-    setRunControls('study', true);
-    setBusy(button, true, 'Making study kit…');
-    stageLoading('study', 'Building your study kit…', 'The browser session writes the notes, cards, and quiz.');
-    recordHistory('study', payload.topic);
+  /* ---- Requests + background jobs ---- */
+  async function errorMessage(response) {
+    var detail = '';
     try {
-      var data = await requestJSON('/api/study', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }, 420000, run);
-      if (run.discard) return;
-      renderStudy(data);
-    } catch (error) {
-      handleRunFailure('study', run, error, 'Stopped. Edit the topic and send again.');
-    } finally {
-      finishRun('study', run);
-      setBusy(button, false);
-    }
-  });
-
-  /* ---- 3D CAD ---- */
-  var modelModes = $$('input[name="model-mode"]');
-  var modelDims = $('model-dims');
-  var modelPromptWrap = $('model-prompt-wrap');
-  var modelPrompt = $('model-prompt');
-  var modelDimInputs = ['model-width', 'model-depth', 'model-height', 'model-thickness', 'model-lip', 'model-lean'].map($);
-  function syncModelMode() {
-    var active = (modelModes.filter(function (input) { return input.checked; })[0] || modelModes[0]).value;
-    var dimsMode = active === 'dims';
-    modelDims.hidden = !dimsMode;
-    modelPromptWrap.hidden = dimsMode;
-    modelDimInputs.forEach(function (input) {
-      input.disabled = !dimsMode;
-      input.required = dimsMode;
-    });
-    modelPrompt.disabled = dimsMode;
-    modelPrompt.required = !dimsMode;
-    window.setTimeout(syncPromptHeights, 0);
-  }
-  modelModes.forEach(function (input) { input.addEventListener('change', syncModelMode); });
-  syncModelMode();
-
-  $('model-form').addEventListener('submit', async function (event) {
-    event.preventDefault();
-    if (runs.model) return;
-    var form = event.currentTarget;
-    var button = form.querySelector('button[type="submit"]');
-    var mode = (modelModes.filter(function (input) { return input.checked; })[0] || modelModes[0]).value;
-    var payload;
-    if (mode === 'prompt') {
-      payload = { prompt: modelPrompt.value.trim() };
-    } else {
-      payload = {
-        width: Number($('model-width').value),
-        depth: Number($('model-depth').value),
-        height: Number($('model-height').value),
-        thickness: Number($('model-thickness').value),
-        lip_height: Number($('model-lip').value),
-        lean: Number($('model-lean').value)
-      };
-    }
-    var run = createRun('model');
-    setRunControls('model', true);
-    setBusy(button, true, mode === 'prompt' ? 'Designing part…' : 'Compiling STL…');
-    stageLoading('model', mode === 'prompt' ? 'Designing and compiling your part…' : 'Compiling your STL…', 'OpenSCAD builds the model, checks the STL, then removes the temp files.');
-    recordHistory('model', mode === 'prompt' ? payload.prompt : 'Phone stand ' + payload.width + '×' + payload.depth + '×' + payload.height + ' mm');
-    try {
-      var result = await requestBlob('/api/model', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }, 420000, run);
-      if (run.discard) return;
-      var fallback = mode === 'prompt' ? 'proxima-part.stl' : 'proxima-stand-' + payload.width + 'x' + payload.depth + 'x' + payload.height + '.stl';
-      var filename = filenameFrom(result.headers, fallback);
-      var triangles = result.headers.get('X-Proxima-Triangles') || '';
-      var provider = result.headers.get('X-Proxima-Provider') || '';
-      showFileResult('model', {
-        icon: 'cube',
-        kicker: 'STL ready · saved to your device',
-        filename: filename,
-        blob: result.blob,
-        meta: [triangles ? triangles + ' triangles' : '', formatBytes(result.blob.size), mode === 'prompt' ? providerLabel(provider) : 'OpenSCAD template', 'in millimetres'],
-        note: 'OpenSCAD compiled the part and deleted the temporary .scad and .stl files.'
-      });
-      saveBlob(result.blob, filename);
-    } catch (error) {
-      handleRunFailure('model', run, error, 'Stopped. Adjust the part and send again.');
-    } finally {
-      finishRun('model', run);
-      setBusy(button, false);
-    }
-  });
-
-  /* ---- Research ---- */
-  function renderResearch(job) {
-    var stage = prepareStage('research');
-    var wrap = el('div', 'research-result');
-    var eyebrow = 'Research brief · done';
-    if (job.provider) eyebrow += ' · ' + providerLabel(job.provider);
-    wrap.appendChild(el('p', 'eyebrow', eyebrow));
-    wrap.appendChild(el('p', 'research-query', job.query || ''));
-    var body = el('div', 'research-text md');
-    renderMarkdownInto(body, job.result || '');
-    if (!job.result) body.appendChild(el('p', '', 'The job finished with an empty brief. Try a shorter question.'));
-    wrap.appendChild(body);
-    wrap.appendChild(el('p', 'research-foot', 'Background job ' + job.id + ' finished'));
-    stage.result.appendChild(wrap);
-    stage.result.hidden = false;
-    ambientApi.sync();
-  }
-
-  $('research-form').addEventListener('submit', async function (event) {
-    event.preventDefault();
-    if (runs.research) return;
-    var form = event.currentTarget;
-    var button = form.querySelector('button[type="submit"]');
-    var query = $('research-query').value.trim();
-    var run = createRun('research');
-    setRunControls('research', true);
-    setBusy(button, true, 'Researching…');
-    var stage = stageLoading('research', 'Starting research job…', 'The background runner is picking up your question.');
-    recordHistory('research', query);
-    try {
-      var job = await requestJSON('/api/research', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: query })
-      }, 30000, run);
-      if (run.discard) return;
-      setStatus(stage.status, 'Researching in the browser session…', 'loading', 'You can switch tools while this runs. The job keeps going.');
-      var failures = 0;
-      var finished = false;
-      for (var attempt = 0; attempt < 220; attempt += 1) {
-        await waitFor(1800, run);
-        if (run.stopped) throw stoppedError();
-        var current;
-        try {
-          current = await requestJSON('/api/research/' + encodeURIComponent(job.id), {}, 20000, run);
-          failures = 0;
-        } catch (pollError) {
-          if (run.stopped) throw stoppedError();
-          failures += 1;
-          if (failures >= 3) throw pollError;
-          continue;
-        }
-        if (current.status === 'done') {
-          if (run.discard) return;
-          renderResearch(current);
-          finished = true;
-          break;
-        }
-        if (current.status === 'error') {
-          throw new Error(current.error || 'The research job failed.');
-        }
-        setStatus(stage.status, current.status === 'queued' ? 'Waiting for the worker…' : 'Researching in the browser session…', 'loading', 'You can switch tools while this runs. The job keeps going.');
+      var data = await response.json();
+      if (typeof data.detail === 'string') {
+        detail = data.detail;
+      } else if (Array.isArray(data.detail)) {
+        detail = data.detail.map(function (item) { return item && item.msg ? item.msg : ''; }).filter(Boolean).join(' ');
       }
-      if (!finished) throw new Error('Research took too long. Try a shorter question.');
+    } catch (error) { /* not JSON */ }
+    var base = 'Request failed (HTTP ' + response.status + ').';
+    return detail ? base + ' ' + detail : base;
+  }
+  function stoppedError() {
+    var error = new Error('Stopped.');
+    error.name = 'StoppedError';
+    return error;
+  }
+  function waitFor(ms, run) {
+    return new Promise(function (resolve) {
+      var started = Date.now();
+      (function tick() {
+        if (run.stopped || run.discard || Date.now() - started >= ms) { resolve(); return; }
+        window.setTimeout(tick, 100);
+      })();
+    });
+  }
+  async function requestWithTimeout(url, options, timeoutMs, run) {
+    var timer = window.setTimeout(function () {
+      run.timedOut = true;
+      try { run.controller.abort(); } catch (error) { /* already aborted */ }
+    }, timeoutMs || 420000);
+    try {
+      return await fetch(url, Object.assign({}, options || {}, { signal: run.controller.signal }));
     } catch (error) {
-      handleRunFailure('research', run, error, 'Stopped waiting. The background job may still finish on the server.');
+      if (run.stopped || run.discard) throw stoppedError();
+      if (run.timedOut) throw new Error('The request took too long. Check the server and try again.');
+      if (error && error.name === 'TypeError') throw new Error('Cannot reach the Proxima server. Check that it is running and try again.');
+      throw error instanceof Error ? error : new Error(String(error || 'Something went wrong.'));
     } finally {
-      finishRun('research', run);
-      setBusy(button, false);
+      window.clearTimeout(timer);
     }
-  });
-  /* ---- Sidebar collapse + mobile drawer ---- */
-  var app = $('app');
-  var sidebar = $('sidebar');
-  var toggle = $('sidebar-toggle');
-  var scrim = $('sidebar-scrim');
-  var sidebarClose = $('sidebar-close');
-  var mobileQuery = window.matchMedia('(max-width: 860px)');
-  var SIDEBAR_KEY = 'proxima-sidebar-collapsed';
-  var desktopCollapsed = false;
-  var mobileOpen = false;
-  try { desktopCollapsed = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch (error) { desktopCollapsed = false; }
-  function isMobile() { return mobileQuery.matches; }
-  function syncSidebar() {
-    var expanded = isMobile() ? mobileOpen : !desktopCollapsed;
-    app.classList.toggle('is-mobile-open', isMobile() && mobileOpen);
-    if (!isMobile()) app.classList.remove('is-mobile-open');
-    app.classList.toggle('is-collapsed', !isMobile() && desktopCollapsed);
-    toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    toggle.setAttribute('aria-label', isMobile() ? (mobileOpen ? 'Close sidebar' : 'Open sidebar') : (expanded ? 'Collapse sidebar' : 'Expand sidebar'));
-    toggle.setAttribute('aria-controls', 'sidebar');
-    sidebar.setAttribute('aria-hidden', expanded ? 'false' : 'true');
-    if ('inert' in sidebar) sidebar.inert = !expanded;
-    scrim.tabIndex = isMobile() && mobileOpen ? 0 : -1;
-    scrim.setAttribute('aria-hidden', isMobile() && mobileOpen ? 'false' : 'true');
   }
-  function openMobileSidebar() {
-    mobileOpen = true;
-    syncSidebar();
-    window.setTimeout(function () {
-      if (mobileOpen && sidebarClose) sidebarClose.focus();
-    }, 40);
+  async function requestJSON(url, options, timeoutMs, run) {
+    var response = await requestWithTimeout(url, options, timeoutMs, run);
+    if (!response.ok) throw new Error(await errorMessage(response));
+    return response.json();
   }
-  function closeMobileSidebar(restoreFocus) {
-    if (!isMobile() || !mobileOpen) return;
-    mobileOpen = false;
-    syncSidebar();
-    if (restoreFocus) toggle.focus();
+  async function requestBlob(url, options, timeoutMs, run) {
+    var response = await requestWithTimeout(url, options, timeoutMs, run);
+    if (!response.ok) throw new Error(await errorMessage(response));
+    return { blob: await response.blob(), headers: response.headers };
   }
-  toggle.addEventListener('click', function () {
-    if (isMobile()) {
-      if (mobileOpen) closeMobileSidebar(true);
-      else openMobileSidebar();
-    } else {
-      desktopCollapsed = !desktopCollapsed;
-      try { localStorage.setItem(SIDEBAR_KEY, desktopCollapsed ? '1' : '0'); } catch (error) { /* storage optional */ }
-      syncSidebar();
-    }
-  });
-  if (sidebarClose) sidebarClose.addEventListener('click', function () { closeMobileSidebar(true); });
-  scrim.addEventListener('click', function () { closeMobileSidebar(true); });
-  if (mobileQuery.addEventListener) mobileQuery.addEventListener('change', function () { mobileOpen = false; syncSidebar(); });
-  else if (mobileQuery.addListener) mobileQuery.addListener(function () { mobileOpen = false; syncSidebar(); });
-  window.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && isMobile() && mobileOpen) {
-      event.preventDefault();
-      closeMobileSidebar(true);
-    }
-  });
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function () { closeMobileSidebar(false); });
-  });
-  syncSidebar();
-
-  /* ---- Auto-growing prompt inputs + suggestions ---- */
-  var promptInputs = $$('.prompt-input');
-  function autoGrow(input) {
-    if (!input) return;
-    if (input.offsetParent === null) return;
-    input.style.height = 'auto';
-    var max = 220;
-    input.style.height = Math.max(28, Math.min(input.scrollHeight, max)) + 'px';
-    input.style.overflowY = input.scrollHeight > max ? 'auto' : 'hidden';
+  function stopMessage(msgId) {
+    var run = jobs[msgId];
+    if (!run) return;
+    run.stopped = true;
+    try { run.controller.abort(); } catch (error) { /* already aborted */ }
   }
-  function syncPromptHeights() { promptInputs.forEach(autoGrow); }
-  promptInputs.forEach(function (input) {
-    input.addEventListener('input', function () { autoGrow(input); });
-    input.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-        var form = input.form;
-        if (!form) return;
-        event.preventDefault();
-        var submit = form.querySelector('button[type="submit"]');
-        if (submit && submit.disabled) return;
-        if (typeof form.requestSubmit === 'function') form.requestSubmit();
-        else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  function discardJobsForChat(chatId) {
+    Object.keys(jobs).forEach(function (msgId) {
+      var run = jobs[msgId];
+      if (run && run.chatId === chatId) {
+        run.discard = true;
+        run.stopped = true;
+        try { run.controller.abort(); } catch (error) { /* already aborted */ }
       }
     });
-  });
-  syncPromptHeights();
-  $$('.suggest').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var target = $(button.dataset.fill);
-      if (!target) return;
-      if (target.id === 'model-prompt') {
-        var promptRadio = document.querySelector('input[name="model-mode"][value="prompt"]');
-        if (promptRadio && !promptRadio.checked) {
-          promptRadio.checked = true;
-          promptRadio.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-      target.value = button.dataset.text || button.textContent;
-      target.dispatchEvent(new Event('input', { bubbles: true }));
-      autoGrow(target);
-      target.focus();
-    });
-  });
-  var resizeTimer = 0;
-  window.addEventListener('resize', function () {
-    window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(syncPromptHeights, 120);
-  });
-  $$('.stop-btn').forEach(function (button) {
-    button.addEventListener('click', function () {
-      stopRun(button.dataset.stop, false);
-    });
-  });
+  }
+  function afterJobFinished(chat, msg, run) {
+    delete jobs[msg.id];
+    if (run.discard) return;
+    if (!chat || chats.indexOf(chat) === -1) return;
+    chat.updatedAt = Date.now();
+    persistChats();
+    refreshMessage(chat, msg, true);
+  }
 
-  /* ---- History ---- */
-  var RECENT_KEY = 'proxima-recent-v1';
-  var RECENT_LIMIT = 12;
-  var recentList = $('recent-list');
-  var clearHistoryButton = $('clear-history');
-  function readRecent() {
+  async function pollResearch(chat, msg, run) {
+    var failures = 0;
+    var finished = false;
+    for (var attempt = 0; attempt < 220; attempt += 1) {
+      await waitFor(1800, run);
+      if (run.stopped || run.discard) throw stoppedError();
+      var current;
+      try {
+        current = await requestJSON('/api/research/' + encodeURIComponent(msg.jobId), {}, 20000, run);
+        failures = 0;
+      } catch (pollError) {
+        if (run.stopped || run.discard) throw stoppedError();
+        failures += 1;
+        if (failures >= 3) throw pollError;
+        continue;
+      }
+      if (current.status === 'done') {
+        if (run.discard) return;
+        msg.status = 'done';
+        msg.text = current.result || '';
+        msg.provider = current.provider || '';
+        if (current.query) msg.query = current.query;
+        finished = true;
+        break;
+      }
+      if (current.status === 'error') {
+        throw new Error(current.error || 'The research job failed.');
+      }
+    }
+    if (!finished) throw new Error('Research took too long. Try a shorter question.');
+  }
+
+  async function runAssistant(chat, msg) {
+    var run = { chatId: chat.id, msgId: msg.id, controller: new AbortController(), stopped: false, timedOut: false, discard: false };
+    jobs[msg.id] = run;
+    var tool = msg.tool;
+    var payload = msg.request && msg.request.payload ? msg.request.payload : {};
     try {
-      var raw = localStorage.getItem(RECENT_KEY);
-      var data = raw ? JSON.parse(raw) : [];
-      return Array.isArray(data) ? data : [];
-    } catch (error) { return []; }
+      if (tool === 'chat') {
+        var data = await requestJSON('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: payload.message })
+        }, 420000, run);
+        if (run.discard) return;
+        msg.status = 'done';
+        msg.text = data.reply || '';
+        msg.provider = data.provider || '';
+      } else if (tool === 'study') {
+        var kit = await requestJSON('/api/study', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: payload.topic, notes: payload.notes || '', count: payload.count })
+        }, 420000, run);
+        if (run.discard) return;
+        msg.status = 'done';
+        msg.study = kit;
+        msg.provider = kit.provider || '';
+      } else if (tool === 'pptx') {
+        var deck = await requestBlob('/api/pptx', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: payload.topic, slide_count: payload.slide_count })
+        }, 420000, run);
+        if (run.discard) return;
+        var filename = filenameFrom(deck.headers, 'proxima-deck.pptx');
+        var slides = deck.headers.get('X-Proxima-Slides') || '';
+        var provider = deck.headers.get('X-Proxima-Provider') || '';
+        blobs[msg.id] = { blob: deck.blob, filename: filename };
+        msg.status = 'done';
+        msg.provider = provider;
+        msg.file = {
+          name: filename,
+          icon: 'file',
+          kicker: 'Deck ready · saved to your device',
+          meta: [slides ? slides + ' slides' : '', formatBytes(deck.blob.size), providerLabel(provider)],
+          note: 'The deck was built in memory. Nothing is stored on the server.'
+        };
+        saveBlob(deck.blob, filename);
+      } else if (tool === 'model') {
+        var part = await requestBlob('/api/model', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: payload.prompt })
+        }, 420000, run);
+        if (run.discard) return;
+        var partName = filenameFrom(part.headers, 'proxima-part.stl');
+        var triangles = part.headers.get('X-Proxima-Triangles') || '';
+        var partProvider = part.headers.get('X-Proxima-Provider') || '';
+        blobs[msg.id] = { blob: part.blob, filename: partName };
+        msg.status = 'done';
+        msg.provider = partProvider;
+        msg.file = {
+          name: partName,
+          icon: 'cube',
+          kicker: 'STL ready · saved to your device',
+          meta: [triangles ? triangles + ' triangles' : '', formatBytes(part.blob.size), providerLabel(partProvider), 'in millimetres'],
+          note: 'OpenSCAD compiled the part and deleted the temporary .scad and .stl files.'
+        };
+        saveBlob(part.blob, partName);
+      } else if (tool === 'research') {
+        var job = await requestJSON('/api/research', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: payload.query })
+        }, 30000, run);
+        if (run.discard) return;
+        msg.jobId = job.id;
+        persistChats();
+        await pollResearch(chat, msg, run);
+      }
+    } catch (error) {
+      if (run.discard) return;
+      if (run.stopped) {
+        msg.status = 'stopped';
+        msg.notice = (TOOL_INFO[tool] || TOOL_INFO.chat).stopped;
+      } else {
+        msg.status = 'error';
+        msg.error = error && error.message ? error.message : 'Something went wrong.';
+      }
+    } finally {
+      afterJobFinished(chat, msg, run);
+    }
   }
-  function timeAgo(ts) {
-    var diff = Math.max(0, Date.now() - Number(ts || 0));
-    var minutes = Math.floor(diff / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return minutes + 'm ago';
-    var hours = Math.floor(minutes / 60);
-    if (hours < 24) return hours + 'h ago';
-    return Math.floor(hours / 24) + 'd ago';
-  }
-  function renderRecent() {
-    if (!recentList) return;
-    clear(recentList);
-    var items = readRecent().filter(function (item) { return item && toolNames[item.tool]; }).slice(0, RECENT_LIMIT);
-    if (clearHistoryButton) clearHistoryButton.hidden = !items.length;
-    if (!items.length) {
-      recentList.appendChild(el('li', 'recent-empty', 'No recent work yet.'));
+
+  /* ---- Send, retry, clear, init ---- */
+  function submitRaw(rawText, overrideMode) {
+    var text = String(rawText == null ? '' : rawText).trim();
+    if (!text) {
+      showComposerError('Type a message first.');
+      if (chatInput) chatInput.focus();
       return;
     }
-    items.forEach(function (item) {
-      var li = el('li');
-      var button = el('button', 'recent-item');
-      button.type = 'button';
-      button.title = toolNames[item.tool] + (item.title ? ': ' + item.title : '');
-      var icon = el('span', 'recent-icon');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = tabIcons[item.tool] || '';
-      var body = el('span', 'recent-body');
-      body.appendChild(el('span', 'recent-name', item.title || toolNames[item.tool]));
-      body.appendChild(el('span', 'recent-meta', toolNames[item.tool] + ' · ' + timeAgo(item.ts)));
-      button.appendChild(icon);
-      button.appendChild(body);
-      button.addEventListener('click', function () {
-        activateTab(item.tool, false);
-        closeMobileSidebar(true);
+    var route = routeMessage(text, overrideMode || 'auto');
+    if (route.error) {
+      showComposerError(route.error);
+      if (chatInput) chatInput.focus();
+      return;
+    }
+    showComposerError('');
+    closeModeMenu(false);
+    var chat = ensureActiveChat();
+    var now = Date.now();
+    var userMsg = { id: makeId('m'), role: 'user', text: text, createdAt: now };
+    var assistantMsg = {
+      id: makeId('m'),
+      role: 'assistant',
+      tool: route.tool,
+      status: 'pending',
+      startedAt: now,
+      createdAt: now,
+      promptText: text,
+      request: { tool: route.tool, payload: route.payload }
+    };
+    chat.messages.push(userMsg, assistantMsg);
+    chat.updatedAt = now;
+    chats = chats.filter(function (item) { return item !== chat; });
+    chats.unshift(chat);
+    persistChats();
+    persistActive();
+    if (chatInput) {
+      chatInput.value = '';
+      autoGrow();
+    }
+    setComposerMode('auto');
+    syncModePill();
+    renderAll(true);
+    runAssistant(chat, assistantMsg);
+  }
+  function retryMessage(msgId) {
+    var chat = getActiveChat();
+    var msg = findMessage(chat, msgId);
+    if (!chat || !msg || msg.role !== 'assistant' || msg.status === 'pending') return;
+    if (!msg.request || !msg.request.tool || !msg.request.payload) return;
+    msg.status = 'pending';
+    msg.startedAt = Date.now();
+    msg.error = null;
+    msg.notice = null;
+    msg.text = '';
+    msg.study = null;
+    msg.file = null;
+    chat.updatedAt = Date.now();
+    persistChats();
+    refreshMessage(chat, msg, true);
+    runAssistant(chat, msg);
+  }
+  function clearHistory() {
+    chats.forEach(function (chat) { discardJobsForChat(chat.id); });
+    chats = [];
+    activeChatId = null;
+    blobs = {};
+    persistChats();
+    persistActive();
+    renderAll(false);
+    announce('History cleared.');
+    var active = document.querySelector('.brand');
+    if (active) active.focus();
+  }
+  function initApp() {
+    loadChats();
+    renderAll(false);
+    chats.forEach(function (chat) {
+      chat.messages.forEach(function (msg) {
+        if (msg.role !== 'assistant' || msg.status !== 'pending' || msg.tool !== 'research' || !msg.jobId) return;
+        var run = { chatId: chat.id, msgId: msg.id, controller: new AbortController(), stopped: false, timedOut: false, discard: false };
+        jobs[msg.id] = run;
+        pollResearch(chat, msg, run).then(function () {
+          afterJobFinished(chat, msg, run);
+        }).catch(function (error) {
+          if (!run.discard) {
+            if (run.stopped) {
+              msg.status = 'stopped';
+              msg.notice = TOOL_INFO.research.stopped;
+            } else {
+              msg.status = 'error';
+              msg.error = error && error.message ? error.message : 'Something went wrong.';
+            }
+          }
+          afterJobFinished(chat, msg, run);
+        });
       });
-      li.appendChild(button);
-      recentList.appendChild(li);
     });
+    autoGrow();
+    syncModePill();
   }
-  function recordHistory(tool, title) {
-    var text = String(title == null ? '' : title).replace(/\s+/g, ' ').trim().slice(0, 80);
-    var items = readRecent().filter(function (item) { return item && toolNames[item.tool]; });
-    items = items.filter(function (item) { return !(item.tool === tool && (item.title || '') === text); });
-    items.unshift({ tool: tool, title: text, ts: Date.now() });
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(items.slice(0, RECENT_LIMIT))); } catch (error) { /* storage optional */ }
-    renderRecent();
-  }
-  if (clearHistoryButton) {
-    clearHistoryButton.addEventListener('click', function () {
-      try { localStorage.removeItem(RECENT_KEY); } catch (error) { /* storage optional */ }
-      renderRecent();
-      announce('History cleared.');
-      var activeTab = tabs.filter(function (tab) { return tab.getAttribute('aria-selected') === 'true'; })[0];
-      if (activeTab) activeTab.focus();
-    });
-  }
-  renderRecent();
-
-  /* ---- Backend health ---- */
-  var netChip = $('net-chip');
-  var netLabel = $('net-label');
-  var healthProbe = { busy: false };
-  function healthLabel(state) {
-    if (state === 'online') return 'Online';
-    if (state === 'checking') return 'Checking…';
-    return navigator.onLine === false ? 'Offline' : 'Server unreachable';
-  }
-  function setHealth(state) {
-    if (!netChip || !netLabel) return;
-    var text = healthLabel(state);
-    netChip.dataset.state = state;
-    netChip.dataset.online = state === 'online' ? 'true' : 'false';
-    netLabel.textContent = text;
-    var connection = $('settings-connection');
-    if (connection) connection.textContent = 'Local · ' + text;
-  }
-  function probeHealth() {
-    if (healthProbe.busy) return;
-    if (navigator.onLine === false) { setHealth('offline'); return; }
-    if (typeof fetch !== 'function') { setHealth('online'); return; }
-    healthProbe.busy = true;
-    var controller = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) { try { controller.abort(); } catch (error) { /* noop */ } } }, 6000);
-    var options = { method: 'HEAD', cache: 'no-store' };
-    if (controller) options.signal = controller.signal;
-    var request;
-    try { request = fetch('/', options); } catch (error) { request = Promise.reject(error); }
-    Promise.resolve(request).then(function (response) {
-      setHealth(response && response.ok ? 'online' : 'offline');
-    }).catch(function () {
-      setHealth('offline');
-    }).then(function () {
-      clearTimeout(timer);
-      healthProbe.busy = false;
-    });
-  }
-  window.addEventListener('online', function () { setHealth('checking'); probeHealth(); });
-  window.addEventListener('offline', function () { setHealth('offline'); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) probeHealth(); });
-  setHealth('checking');
-  probeHealth();
-  window.setInterval(function () { if (!document.hidden) probeHealth(); }, 30000);
-
-  /* ---- Settings dialog ---- */
-  var dialog = $('settings-dialog');
-  var settingsOpen = $('settings-toggle');
-  var settingsClose = $('settings-close');
-  function openSettings() {
-    if (!dialog) return;
-    syncThemeUI();
-    if (typeof dialog.showModal === 'function') { if (!dialog.open) dialog.showModal(); }
-    else dialog.setAttribute('open', '');
-  }
-  function closeSettings() {
-    if (!dialog) return;
-    if (typeof dialog.close === 'function') { if (dialog.open) dialog.close(); }
-    else dialog.removeAttribute('open');
-  }
-  if (settingsOpen) settingsOpen.addEventListener('click', function () { closeMobileSidebar(false); openSettings(); });
-  if (settingsClose) settingsClose.addEventListener('click', closeSettings);
-  if (dialog) dialog.addEventListener('click', function (event) { if (event.target === dialog) closeSettings(); });
-
-  /* ---- New chat ---- */
-  function resetWorkspace() {
-    stopAllRuns(true);
-    ['pptx', 'study', 'model', 'research'].forEach(function (prefix) {
-      var stopButton = document.querySelector('.stop-btn[data-stop="' + prefix + '"]');
-      if (stopButton) stopButton.hidden = true;
-      var empty = $(prefix + '-empty');
-      var status = $(prefix + '-status');
-      var result = $(prefix + '-result');
-      if (empty) empty.hidden = false;
-      if (status) { status.hidden = true; status.removeAttribute('data-state'); clear(status); }
-      if (result) { result.hidden = true; clear(result); }
-    });
-    ['pptx-form', 'study-form', 'model-form', 'research-form'].forEach(function (id) {
-      var form = $(id);
-      if (!form) return;
-      form.reset();
-      var submit = form.querySelector('button[type="submit"]');
-      setBusy(submit, false);
-    });
-    studyData = null;
-    var mode = document.querySelector('input[name="model-mode"]:checked');
-    if (mode) mode.dispatchEvent(new Event('change', { bubbles: true }));
-    promptInputs.forEach(function (input) { input.style.height = ''; input.style.overflowY = 'hidden'; });
-    activateTab('pptx', false);
-    syncPromptHeights();
-    var firstInput = $('pptx-topic');
-    if (firstInput) window.setTimeout(function () { firstInput.focus(); }, 0);
-  }
-  var newChat = $('new-chat');
-  if (newChat) newChat.addEventListener('click', function () { closeMobileSidebar(false); resetWorkspace(); });
+  var newChatButton = $('new-chat');
+  if (newChatButton) newChatButton.addEventListener('click', function () { closeMobileSidebar(false); startNewChat(); });
+  if (clearHistoryButton) clearHistoryButton.addEventListener('click', clearHistory);
+  initApp();
   /* ---- Ambient Three.js welcome layer ---- */
   (function initAmbient() {
     var canvas = $('ambient-canvas');
@@ -1988,13 +2160,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var dustTotal = 0;
 
     function isWelcome() {
-      for (var i = 0; i < panels.length; i += 1) {
-        if (!panels[i].hidden) {
-          var empty = panels[i].querySelector('.stage-empty');
-          return !!(empty && !empty.hidden);
-        }
-      }
-      return false;
+      var welcome = document.getElementById('welcome');
+      return !!(welcome && !welcome.hidden);
     }
 
     function webglSupported() {
@@ -2185,7 +2352,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     function onScroll(event) {
       if (!visible) return;
       var target = event.target;
-      if (target && typeof target.scrollTop === 'number' && target.classList && target.classList.contains('panel-scroll')) {
+      if (target && typeof target.scrollTop === 'number' && target.classList && target.classList.contains('chat-scroll')) {
         scrollTarget = Math.max(-1.5, Math.min(1.5, target.scrollTop / 320));
       }
     }

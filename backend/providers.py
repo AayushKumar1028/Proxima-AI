@@ -53,20 +53,35 @@ MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,119}$")
 CLI_PATH_RE = re.compile(r"^[A-Za-z0-9._~/\\:-]{1,260}$")
 
 ROUTING_POOLS: dict[str, dict[str, Any]] = {
+    "cad": {
+        "label": "CAD and 3D printing",
+        "preferred": ["open"],
+        "secondary": ["ollama"],
+    },
+    "code": {
+        "label": "Code and debugging",
+        "preferred": ["copilot"],
+        "secondary": ["claude", "ollama"],
+    },
     "research": {
         "label": "Research briefs",
         "preferred": ["perplexity"],
-        "secondary": ["gemini", "openai", "grok", "claude", "copilot"],
+        "secondary": ["openai", "gemini", "ollama"],
     },
-    "code": {
-        "label": "Code and CAD",
-        "preferred": ["claude", "copilot"],
-        "secondary": ["openai", "gemini", "grok", "perplexity"],
+    "study": {
+        "label": "Study kits",
+        "preferred": ["study"],
+        "secondary": ["ollama"],
+    },
+    "pptx": {
+        "label": "PowerPoint decks",
+        "preferred": ["pptx"],
+        "secondary": ["ollama"],
     },
     "general": {
-        "label": "General reasoning and drafting",
-        "preferred": ["gemini", "openai", "grok"],
-        "secondary": ["claude", "copilot", "perplexity"],
+        "label": "General writing and chat",
+        "preferred": ["claude", "gemini", "openai"],
+        "secondary": ["grok", "copilot", "perplexity", "ollama"],
     },
 }
 

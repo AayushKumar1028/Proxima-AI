@@ -237,6 +237,7 @@ async def _ask_ollama(
     system: str | None = None,
     model: str | None = None,
     temperature: float = 0.3,
+    timeout: float | None = None,
 ) -> str:
     """Send one prompt to the local Ollama server and return the answer text."""
     chosen_model = model or config.ollama_model
@@ -255,8 +256,12 @@ async def _ask_ollama(
         payload["format"] = "json"
     url = f"{config.ollama_url}/api/generate"
     try:
-        timeout = httpx.Timeout(config.ollama_timeout, connect=5.0)
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        request_timeout = (
+            httpx.Timeout(timeout, connect=min(5.0, max(1.0, timeout)))
+            if timeout is not None
+            else httpx.Timeout(config.ollama_timeout, connect=5.0)
+        )
+        async with httpx.AsyncClient(timeout=request_timeout) as client:
             response = await client.post(url, json=payload)
             response.raise_for_status()
             data = response.json()
@@ -270,6 +275,59 @@ async def _ask_ollama(
     if not text:
         raise OllamaUnavailable("Ollama returned an empty answer.")
     return text
+
+
+CLASSIFIER_PROMPT = (
+    "You are the strict intent classifier for Proxima. Pick exactly one category for the user request.\n"
+    "Categories:\n"
+    "- cad: 3D models, OpenSCAD, STL, printable parts\n"
+    "- code: coding, debugging, scripts, refactoring, terminal errors\n"
+    "- research: web lookup, comparisons, fact-checking, latest news\n"
+    "- study: study guides, flashcards, quizzes, exam prep\n"
+    "- pptx: slides, presentations, PowerPoint decks\n"
+    "- general: writing, brainstorming, everyday chat\n"
+    "Return only one lowercase category word. No punctuation and no explanation.\n\n"
+    "<request>\n{request}\n</request>"
+)
+CLASSIFIER_CATEGORIES = ("cad", "code", "research", "study", "pptx", "general")
+
+
+async def classify_category(text: str) -> str | None:
+    """Lightweight local Ollama classifier for ambiguous desktop prompts.
+
+    Returns one strict category id, or None when Ollama is unavailable or gives
+    an answer outside the category list. Never raises and never calls the cloud.
+    """
+    request = " ".join(str(text or "").split())[:2000]
+    if not request:
+        return None
+    config = get_config()
+    prompt = CLASSIFIER_PROMPT.format(request=request)
+    system = "Classify the request into exactly one category. Answer with one lowercase word only."
+    try:
+        try:
+            raw = await _ask_ollama(
+                prompt,
+                config,
+                expect_json=False,
+                system=system,
+                temperature=0.0,
+                timeout=4.0,
+            )
+        except TypeError:
+            # Tolerate older/mock _ask_ollama callables that do not accept timeout.
+            raw = await _ask_ollama(
+                prompt,
+                config,
+                expect_json=False,
+                system=system,
+                temperature=0.0,
+            )
+    except Exception as exc:  # noqa: BLE001 - classifier failure falls back to general
+        log.info("Ollama intent classifier unavailable: %s", exc)
+        return None
+    match = re.search(r"\b(cad|code|research|study|pptx|general)\b", str(raw or "").lower())
+    return match.group(1) if match else None
 
 
 async def list_ollama_models(config: AIConfig | None = None) -> dict[str, Any]:

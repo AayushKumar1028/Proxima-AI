@@ -5,7 +5,7 @@
 Proxima is a self-hosted productivity engine with two clear modes:
 
 - **Web mode (LAN-hosted PWA)** — a free-tier-first **Playwright browser worker pool**. Web requests try **ChatGPT**, **Microsoft Copilot**, and **Perplexity** as guest workers first, then **Gemini**, **Claude**, and **GitHub Copilot** when a saved browser session exists on the backend. Login walls, CAPTCHAs, and free-tier rate limits fail over to the next worker automatically; **local Ollama** answers as the final fallback. `AGENTS.md`, the matching `.agents/skills/<skill>/SKILL.md` playbook, the MCP server list from `.agents/mcp.json`, and `MEMORY.md` are injected into every prompt.
-- **Desktop mode** — **multi-AI router + mandatory Ollama QA pass**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, and cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**. Requests route by task type, then local Ollama reviews and rewrites the draft before you see it.
+- **Desktop mode** — **strict category router + local workers + mandatory Ollama QA**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**, and an editable category routing table in **Settings → Routing**. Each assistant message shows its chosen route as a monospace badge (for example `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`).
 
 The web app keeps the v1.1 single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Version stays `1.1.0`.
 
@@ -25,13 +25,17 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
   2. **Connect your AI accounts** — cards for Gemini, Claude, ChatGPT, GitHub Copilot, Perplexity, and Grok with Connect / Sign In (API key or saved browser session), live status dot (`Connected` / `Not connected`), **Test**, and **Skip for now**.
   3. **Skills & MCP plugins** — toggle detected `.agents/skills/` skills, **Add Skill** (paste or pick `SKILL.md` / folder), **Add MCP Plugin** (name, command or URL, args, enabled toggle) saved to `.agents/mcp.json`, then **Finish Setup** opens the single chat.
 - **Desktop Providers / Setup tab** — six providers (Gemini, OpenAI, Claude, Perplexity, Grok, GitHub / Copilot) with an enable toggle, model field, API key field or local CLI/session mode for Copilot, a **Test connection** button, and a status dot per provider.
-- **Multi-provider orchestrator + mandatory Ollama QA** — desktop requests balance across enabled providers by task type:
-  - **Research** → Perplexity first, then Gemini, OpenAI, Grok, Claude, Copilot.
-  - **Code & CAD** → Claude or Copilot first, then OpenAI, Gemini, Grok, Perplexity.
-  - **General reasoning & drafting** → Gemini, OpenAI, or Grok first, then Claude, Copilot, Perplexity.
-  The least-used provider in the pool wins; failures fall back to the next. Local Ollama then reviews and rewrites the draft. Structured routes validate the QA rewrite and keep the cloud draft (`kept_draft`) if the rewrite breaks the required shape.
-- **Safe local storage** — provider keys stay in `~/.proxima/providers.json` (`0600`, never returned to the app), onboarding answers and skill toggles in `~/.proxima/settings.json` (`0600`), browser sessions in `browser_profile/<worker>/` (git-ignored), and MCP plugins in `.agents/mcp.json` (`0600`). Setup endpoints require desktop mode.
-- **Test suite** — 140 passing `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent), covering LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, orchestrator routing, and the Ollama QA pass.
+- **Strict desktop category routing + editable table** — slash commands and keyword rules classify first; ambiguous prompts ask the lightweight local Ollama classifier, then fall back to `general` if Ollama is unavailable. Categories dispatch directly to a worker:
+  - **`cad`** (3D models, OpenSCAD, STL, printable parts) → local OpenSCAD worker using `.agents/skills/openscad-cad/SKILL.md`, then local Ollama. Never Gemini or another cloud provider.
+  - **`code`** (coding, debugging, scripts, refactoring, terminal errors) → GitHub Copilot, fallback Claude → Ollama.
+  - **`research`** (web lookup, comparisons, fact-checking, latest news) → Perplexity, fallback ChatGPT → Gemini → Ollama.
+  - **`study`** (study guides, flashcards, quizzes, exam prep) → local `/api/study` builder using `.agents/skills/school-study-prep/SKILL.md` and local Ollama.
+  - **`pptx`** (slides, presentations, PowerPoint decks) → local `/api/pptx` builder using `.agents/skills/powerpoint-designer/SKILL.md` and local Ollama.
+  - **`general`** (writing, brainstorming, everyday chat) → balanced across enabled Claude / Gemini / ChatGPT (least used first), then Ollama.
+  Cloud drafts still get the mandatory local Ollama QA pass. The routing table is exposed in **Settings → Routing** (`GET /api/routing`, `PUT /api/routing/{category}`, `PUT /api/routing`, `POST /api/routing/reset`) and saved in `~/.proxima/settings.json`; swap the primary worker or fallback chain for any category at any time. CAD/study/PPTX accept only local targets and reject cloud providers with `422`.
+- **Route badges on assistant messages** — Desktop chat shows a clean monospace route badge such as `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`, `STUDY · LOCAL`, `PPTX · LOCAL`, `GENERAL · CLAUDE`, `GENERAL · GEMINI`, or `GENERAL · CHATGPT`. Fallbacks update the badge to the worker that answered (for example `CODE · CLAUDE`, `CODE · OLLAMA`, `RESEARCH · GEMINI`). API payloads include `category`, `target`, and `route_badge`; `badge` keeps the provider + Ollama QA summary for backwards compatibility.
+- **Safe local storage** — provider keys stay in `~/.proxima/providers.json` (`0600`, never returned to the app), onboarding answers, routing table, and skill toggles in `~/.proxima/settings.json` (`0600`), browser sessions in `browser_profile/<worker>/` (git-ignored), and MCP plugins in `.agents/mcp.json` (`0600`). Setup and routing endpoints require desktop mode.
+- **Test suite** — 157 passing `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent), covering LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, provider fallback chains, and the Ollama QA pass.
 
 ---
 
@@ -62,13 +66,18 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 
 Web mode shows the answering worker badge: `CHATGPT`, `COPILOT`, `PERPLEXITY`, `GEMINI`, `CLAUDE`, `GITHUB COPILOT`, or `OLLAMA` when the local fallback answered.
 
-| Desktop badge | Meaning |
+Desktop assistant messages show the chosen strict route as a monospace badge (`message.route_badge`):
+
+| Route badge | Meaning |
 | --- | --- |
-| `CLAUDE + OLLAMA QA` (or another provider) | Cloud draft, then Ollama QA reviewed or rewrote it. `qa.status` is `ok` or `kept_draft`. |
-| `<PROVIDER> + OLLAMA QA UNAVAILABLE` | Cloud draft answered, Ollama QA failed. The original draft is the final answer. |
-| `OLLAMA` | No cloud provider answered. Local Ollama answered directly. |
-| `OLLAMA FALLBACK` | Every enabled cloud provider failed. Local Ollama answered instead. |
-| `SANDBOX` / `TEMPLATE` | Local Python run or the OpenSCAD dimensions template. |
+| `CAD · OPENSCAD` | Local OpenSCAD worker + `openscad-cad` skill + local Ollama. No cloud provider is called. |
+| `CODE · COPILOT` (or `CODE · CLAUDE`, `CODE · OLLAMA`) | GitHub Copilot with Claude/Ollama fallback; cloud drafts get Ollama QA. |
+| `RESEARCH · PERPLEXITY` (or `RESEARCH · CHATGPT`, `RESEARCH · GEMINI`) | Perplexity with ChatGPT → Gemini → Ollama fallback; cloud drafts get Ollama QA. |
+| `STUDY · LOCAL` / `PPTX · LOCAL` | Local `/api/study` or `/api/pptx` builder with the matching skill and local Ollama. |
+| `GENERAL · CLAUDE` / `GENERAL · GEMINI` / `GENERAL · CHATGPT` | Balanced across enabled Claude, Gemini, and ChatGPT providers, then Ollama QA. |
+| `PYTHON · SANDBOX` | Local Python sandbox run. |
+
+API `badge` still reports the legacy provider summary for cloud routes (`CLAUDE + OLLAMA QA`, `<PROVIDER> + OLLAMA QA UNAVAILABLE`, `OLLAMA`, `OLLAMA FALLBACK`, `SANDBOX`, `TEMPLATE`); `qa.status` is `ok`, `kept_draft`, `skipped` (local routes), or `unavailable`.
 
 ---
 
@@ -95,15 +104,19 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | `GET` | `/api/providers` | Desktop mode only (403 in web mode). Public provider config with masked keys and routing pools. |
 | `PUT` | `/api/providers/{id}` | Desktop mode only. Body `{enabled?, auth?, api_key?, model?, cli_path?, clear_key?}`; unknown fields are rejected (422). Enabling an API-key provider without a key returns 422. |
 | `POST` | `/api/providers/{id}/test` | Desktop mode only. Saves the test result (`last_test`) and returns `{id, ok, status, message, latency_ms, checked_at, provider, config}` with secrets redacted. |
-| `POST` | `/api/orchestrate` | Body `{message, route?, task_type?, skill?, mode?}`. In web mode: worker pool + Ollama fallback, `qa.status = "skipped"`. In desktop mode: cloud draft + mandatory Ollama QA. |
-| `GET` | `/api/chat/{job_id}` | Poll job status: `queued`, `running`, `done`, `error`, or `cancelled`. |
-| `POST` | `/api/chat` | Body `{message, route?, mode?}`. Web mode uses the browser worker pool with Ollama fallback; desktop mode uses the orchestrator and marks `mode: "desktop"`. |
+| `GET` | `/api/routing` | Desktop mode only (403 in web mode). Returns the strict categories (`cad`, `code`, `research`, `study`, `pptx`, `general`), current `routing` table, allowed targets with availability, skill paths, endpoints, and defaults. |
+| `PUT` | `/api/routing/{category}` | Desktop mode only. Body `{primary?, fallbacks?, reset?}`. Swaps the worker/provider or fallback chain for one category. Invalid targets return `422`; unknown categories return `404`; CAD/study/PPTX reject cloud targets. |
+| `PUT` | `/api/routing` | Desktop mode only. Bulk body `{routing?: {<category>: {primary?, fallbacks?, reset?}}, reset?}` or `{reset: true}` to restore all defaults. |
+| `POST` | `/api/routing/reset` | Desktop mode only. Restores every category to its default route. |
+| `POST` | `/api/orchestrate` | Body `{message, route?, category?, task_type?, skill?, mode?}`. In web mode: worker pool + Ollama fallback, `qa.status = "skipped"`. In desktop mode: strict category routing (rules first, local Ollama classifier for ambiguous prompts), local workers for `cad`/`study`/`pptx`, cloud routing + Ollama QA for `code`/`research`/`general`. |
+| `GET` | `/api/chat/{job_id}` | Poll job status: `queued`, `running`, `done`, `error`, or `cancelled`. Includes `route_badge` and result `category`/`route_badge`. |
+| `POST` | `/api/chat` | Body `{message, route?, category?, mode?}`. Web mode uses the browser worker pool with Ollama fallback; desktop mode uses strict category routing and marks `mode: "desktop"`. Ambiguous prompts classified as CAD/study/PPTX dispatch to the matching local builder. |
 | `POST` | `/api/chat/{job_id}/cancel` | Request cancellation; marks the job `cancelled`. |
 | `GET` | `/api/chat/{job_id}/artifacts/{index}` | Download an artifact (`.pptx`, `.stl`, `.scad`, `.md`, `.py`). |
 | `POST` | `/api/run-python` | Body `{code, timeout?}` (`timeout` 1–10 s, default 10). Returns `{stdout, stderr, exit_code, timed_out, duration_ms, images, truncated}`. |
 | `GET` | `/api/memory` | Read `backend/MEMORY.md`; returns `{content, exists, path, updated_at, max_length}`. |
 | `PUT` | `/api/memory` | Body `{content}` (max 20,000 chars). Atomic write to `backend/MEMORY.md`. |
-| `POST` | `/api/pptx`, `/api/study`, `/api/model`, `/api/research` | Mode-aware workers: web mode uses the worker pool; desktop mode uses the orchestrator plus Ollama QA. Attachment responses add `X-Proxima-Badge`. |
+| `POST` | `/api/pptx`, `/api/study`, `/api/model`, `/api/research` | Mode-aware workers. Web mode uses the worker pool with Ollama fallback. Desktop mode: `/api/pptx`, `/api/study`, and `/api/model` run locally with Ollama and their skill playbooks (no cloud calls, `qa.status = "skipped"`); `/api/research` uses the research route + Ollama QA. Attachment responses add `X-Proxima-Badge`. |
 | `GET` | `/api/research/{id}` | Existing research retrieval endpoint (includes `provider`, `badge`, `mode`). |
 | `GET` | `/vendor/three.module.min.js` | Local Three.js 0.170.0 module for the welcome scene. |
 
@@ -118,8 +131,12 @@ curl -s -X POST http://127.0.0.1:8000/api/chat \
 curl -s http://127.0.0.1:8000/api/chat/<job_id>
 curl -s http://127.0.0.1:8000/api/workers
 
-# Desktop mode: provider list and an orchestrated request
+# Desktop mode: provider list, routing table, and an orchestrated request
 curl -s http://127.0.0.1:8000/api/providers -H 'X-Proxima-Mode: desktop'
+curl -s http://127.0.0.1:8000/api/routing -H 'X-Proxima-Mode: desktop'
+curl -s -X PUT http://127.0.0.1:8000/api/routing/code \
+  -H 'Content-Type: application/json' -H 'X-Proxima-Mode: desktop' \
+  -d '{"primary":"claude","fallbacks":["ollama"]}'
 curl -s -X POST http://127.0.0.1:8000/api/orchestrate \
   -H 'Content-Type: application/json' -H 'X-Proxima-Mode: desktop' \
   -d '{"message":"Write a Python function to reverse a list."}'
@@ -261,6 +278,7 @@ On first launch the app opens a 3-step modal. Answers save to the backend's `~/.
 
 - **Connection** — validates the URL (scheme, host, credentials, query/hash) and **Test connection** probes `/api/health`. When unreachable, it lists the LAN fixes: start the backend (`sudo systemctl start proxima`), find the IP with `hostname -I`, and use port 8000.
 - **Providers / Setup** — enable and configure Gemini, OpenAI, Claude, Perplexity, Grok, and GitHub / Copilot. Copilot supports API key mode (fine-grained token with Copilot Requests permission) or the local `copilot` CLI session. Each card has **Save**, **Test connection**, and a status dot; saved keys show only a hint and a **Remove key** button.
+- **Routing** — the strict category-to-worker table for `CAD`, `CODE`, `RESEARCH`, `STUDY`, `PPTX`, and `GENERAL`. Each row shows its route badge preview, description, skill path/endpoint for local workers, a primary select, an editable fallback chain (add/remove/change), and per-row **Reset**. **Reset all to defaults** restores the shipped routes. Changes save immediately to `~/.proxima/settings.json` and apply to new requests.
 - **Setup wizard** — reopens the onboarding modal at any time.
 
 ### Tagging a `v1.1.0` Windows installer release
@@ -289,7 +307,7 @@ If no tag is pushed, the desktop app can still be built locally on Windows with 
 - **Backend CORS** allows localhost, LAN addresses (`10.0.0.0/8`, `192.168.0.0/16`, `172.16.0.0/12`, `169.254.0.0/16`), `.local` mDNS hosts, and the optional Tailscale CGNAT range `100.64.0.0/10`. Public websites are rejected so they cannot call `/api/run-python` or change memory.
 - **Web mode uses browser workers, not API keys.** Guest workers run in a local Chromium profile under `browser_profile/` (git-ignored). Saved login sessions are optional local files; delete `browser_profile/<worker>/` to sign out.
 - **Provider keys stay on the backend machine.** They live in `~/.proxima/providers.json` with `0600` permissions (folder `0700`). API responses never include raw keys; errors redact echoed keys. The desktop app only receives `has_key`, `key_hint`, and `key_source`.
-- **Setup endpoints are desktop mode only.** Onboarding, skills, MCP, provider writes, and worker sign-in windows return `403` for web-mode requests.
+- **Setup and routing endpoints are desktop mode only.** Onboarding, skills, MCP, routing table reads/writes, provider writes, and worker sign-in windows return `403` for web-mode requests. CAD, study, and PPTX routes accept only local targets so these prompts cannot be sent to a cloud provider, including Gemini.
 - **Skills and MCP validation.** Skill names use lowercase letters, digits, and hyphens; `SKILL.md` is capped at 60,000 characters. MCP names are restricted, commands must be one line, URLs must be `http(s)://`, and args are strings only. MCP context includes server commands and arguments only; environment values are not injected into prompts.
 - Never commit `backend/.env`, `~/.proxima/`, `browser_profile/`, `backend/MEMORY.md`, `.venv/`, or build output; they are covered by `.gitignore`.
 - The Python sandbox is for short local snippets, with a 10 s timeout and a temporary working directory. It is not a security boundary for untrusted code.

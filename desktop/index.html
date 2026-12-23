@@ -47,6 +47,7 @@
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
     </div>
     <div class="settings-pane" id="settings-pane-connection" role="tabpanel" aria-labelledby="settings-tab-connection">
@@ -78,6 +79,28 @@
         </div>
       </div>
     </div>
+    <div class="settings-pane" id="settings-pane-routing" role="tabpanel" aria-labelledby="settings-tab-routing" hidden>
+      <div class="settings-inner routing-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Desktop mode · intent router</p>
+          <h2>Category routing</h2>
+          <p>Slash commands and keywords classify first. Ambiguous prompts ask local Ollama for one strict category. Swap the primary worker or reorder fallbacks for any row; Ollama is always added as the last resort. CAD, study, and slides stay local and never call a cloud provider.</p>
+          <div class="routing-legend" aria-hidden="true">
+            <span class="route-badge">CODE · COPILOT</span>
+            <span class="route-badge">CAD · OPENSCAD</span>
+            <span class="route-badge">RESEARCH · PERPLEXITY</span>
+          </div>
+        </div>
+        <div class="routing-pane">
+          <div class="routing-pane-head">
+            <p class="routing-pane-title">Routing table</p>
+            <button type="button" class="btn btn-secondary btn-small" id="routing-reset">Reset all to defaults</button>
+          </div>
+          <p class="inline-status" id="routing-status" role="status" aria-live="polite">Open this tab to load the routing table from the backend.</p>
+          <div class="routing-table" id="routing-table"></div>
+        </div>
+      </div>
+    </div>
     <div class="settings-pane" id="settings-pane-onboarding" role="tabpanel" aria-labelledby="settings-tab-onboarding" hidden>
       <div class="settings-inner">
         <div class="settings-copy">
@@ -95,7 +118,7 @@
         <div class="settings-copy">
           <p class="eyebrow">Desktop mode · multi-AI router</p>
           <h2>Providers / Setup</h2>
-          <p>Enable the cloud providers this desktop app may use. Requests go to the best enabled provider for the task type, then a mandatory local Ollama QA pass reviews and rewrites the draft. Keys stay on the backend machine in <code>~/.proxima/providers.json</code> (owner-only file, never in Git) and are never sent back to this app.</p>
+          <p>Enable the cloud providers this desktop app may use. Prompts classify into strict categories, then go to the worker or provider in the Routing table (edit it under Settings → Routing). Cloud drafts still get a local Ollama QA pass. Keys stay on the backend machine in <code>~/.proxima/providers.json</code> (owner-only file, never in Git) and are never sent back to this app.</p>
           <div class="routing-card" id="provider-routing" aria-live="polite"></div>
         </div>
         <div class="providers-pane">
@@ -181,7 +204,7 @@
                 <span class="spinner" aria-hidden="true" hidden></span>
                 <span class="btn-label">Send</span>
               </button>
-              <span class="form-hint" id="chat-status">Uses your enabled AI accounts, then local Ollama QA.</span>
+              <span class="form-hint" id="chat-status">Strict category routing · badges show the chosen route · local Ollama QA.</span>
             </div>
           </form>
         </section>

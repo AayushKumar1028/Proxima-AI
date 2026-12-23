@@ -38,6 +38,8 @@ const state = {
   providers: null,
   providersLoaded: false,
   providerMessages: {},
+  routing: null,
+  routingLoaded: false,
   workers: null,
   skills: null,
   mcp: null,
@@ -62,7 +64,11 @@ const DOM_IDS = {
   settingsStatus: "settings-status",
   settingsPaneConnection: "settings-pane-connection",
   settingsPaneProviders: "settings-pane-providers",
+  settingsPaneRouting: "settings-pane-routing",
   settingsPaneOnboarding: "settings-pane-onboarding",
+  routingTable: "routing-table",
+  routingStatus: "routing-status",
+  routingReset: "routing-reset",
   settingsOnboarding: "settings-onboarding",
   tabChat: "tab-chat",
   chatGreeting: "chat-greeting",
@@ -267,6 +273,10 @@ function providerLabel(provider) {
   if (value === "perplexity") return "Perplexity";
   if (value === "grok") return "Grok";
   if (value === "copilot") return "GitHub Copilot";
+  if (value === "open") return "Local OpenSCAD worker";
+  if (value === "study") return "Local study builder";
+  if (value === "pptx") return "Local deck builder";
+  if (value === "balanced") return "Balanced (Claude / Gemini / ChatGPT)";
   if (value === "template") return "dimensions template";
   if (value === "sandbox") return "local Python sandbox";
   return value ? `via ${value}` : "";
@@ -603,9 +613,9 @@ function renderRouting() {
   const wrap = dom.providerRouting;
   if (!wrap) return;
   wrap.replaceChildren();
-  wrap.appendChild(htmlEl("p", "routing-title", "Balanced routing"));
+  wrap.appendChild(htmlEl("p", "routing-title", "Strict category routing"));
   const routing = state.providers && state.providers.routing;
-  ["research", "code", "general"].forEach((key) => {
+  ["cad", "code", "research", "study", "pptx", "general"].forEach((key) => {
     const pool = routing && routing[key];
     if (!pool) return;
     const row = htmlEl("div", "routing-row");
@@ -619,9 +629,234 @@ function renderRouting() {
     htmlEl(
       "p",
       "routing-note",
-      "Least-used provider first. If one fails, the next one answers. Every cloud draft gets a local Ollama QA pass before you see it.",
+      "Edit the live table under Settings → Routing. CAD, study, and slides run locally. Cloud drafts get a local Ollama QA pass.",
     ),
   );
+}
+
+/* ---- Settings: strict category routing table ----------------------------- */
+
+function routingTargetMeta(category, targetId) {
+  const options = Array.isArray(category.options) ? category.options : [];
+  return options.find((item) => item.id === targetId) || null;
+}
+
+function routePreviewBadge(category) {
+  const meta = routingTargetMeta(category, category.primary);
+  const badge = meta && meta.badge ? meta.badge : String(category.primary || "ROUTE").toUpperCase();
+  return `${String(category.label || category.id || "").toUpperCase()} · ${badge}`;
+}
+
+function routingOptionText(option) {
+  const base = option.label || providerLabel(option.id) || option.id;
+  if (option.kind !== "local" && option.available === false) return `${base} (not enabled)`;
+  return base;
+}
+
+function fillRoutingSelect(select, category, selectedId) {
+  const options = Array.isArray(category.options) ? category.options : [];
+  options.forEach((option) => {
+    const node = document.createElement("option");
+    node.value = option.id;
+    node.textContent = routingOptionText(option);
+    if (option.id === selectedId) node.selected = true;
+    select.appendChild(node);
+  });
+  select.value = selectedId;
+}
+
+function setRoutingBusy(busy) {
+  if (!dom.routingTable) return;
+  dom.routingTable.querySelectorAll("select, button").forEach((node) => {
+    node.disabled = busy;
+  });
+}
+
+async function persistRoute(categoryId, update, okMessage) {
+  const current = (state.routing && state.routing.routing && state.routing.routing[categoryId]) || {};
+  const body = {};
+  if (update.reset) {
+    body.reset = true;
+  } else {
+    body.primary = update.primary !== undefined ? update.primary : current.primary;
+    body.fallbacks = update.fallbacks !== undefined ? update.fallbacks : current.fallbacks || [];
+  }
+  setRoutingBusy(true);
+  setStatus(dom.routingStatus, "Saving routing table…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch(
+      `/api/routing/${encodeURIComponent(categoryId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      },
+      20000,
+    );
+    state.routing = await response.json();
+    state.routingLoaded = true;
+    renderRoutingTable();
+    setStatus(dom.routingStatus, okMessage || "Routing saved. New requests use this route.", "ok");
+  } catch (error) {
+    setStatus(dom.routingStatus, `Could not save route: ${errorText(error)}`, "error");
+    await loadRouting(true);
+  }
+}
+
+function buildRoutingRow(category) {
+  const card = htmlEl("div", "route-row-card");
+  card.dataset.category = category.id;
+
+  const head = htmlEl("div", "route-row-head");
+  const titleWrap = htmlEl("div", "route-row-title");
+  titleWrap.appendChild(htmlEl("span", "route-badge", routePreviewBadge(category)));
+  titleWrap.appendChild(htmlEl("p", "route-row-desc", category.description || ""));
+  head.appendChild(titleWrap);
+  const reset = htmlEl("button", "route-row-reset", "Reset");
+  reset.type = "button";
+  reset.title = `Reset ${category.label} to its default route`;
+  reset.addEventListener("click", () => persistRoute(category.id, { reset: true }, `Reset ${category.label} to its default route.`));
+  head.appendChild(reset);
+  card.appendChild(head);
+
+  const metaBits = [];
+  if (category.skill_path) metaBits.push(`Skill: ${category.skill_path}`);
+  if (category.endpoint) metaBits.push(`Worker: ${category.endpoint}`);
+  if (category.local) metaBits.push("local only · no cloud provider");
+  if (metaBits.length) card.appendChild(htmlEl("p", "route-row-meta", metaBits.join("  ·  ")));
+
+  const controls = htmlEl("div", "route-row-controls");
+  const primaryLabel = htmlEl("label", "route-field");
+  primaryLabel.appendChild(htmlEl("span", "route-field-label", "Primary"));
+  const primarySelect = htmlEl("select", "route-select");
+  primarySelect.dataset.role = "primary";
+  primarySelect.setAttribute("aria-label", `${category.label} primary worker`);
+  fillRoutingSelect(primarySelect, category, category.primary);
+  primarySelect.addEventListener("change", () => {
+    const chosen = routingTargetMeta(category, primarySelect.value);
+    persistRoute(
+      category.id,
+      { primary: primarySelect.value },
+      `${category.label.toUpperCase()} will use ${chosen ? chosen.label : primarySelect.value}.`,
+    );
+  });
+  primaryLabel.appendChild(primarySelect);
+  controls.appendChild(primaryLabel);
+
+  const fallbacksWrap = htmlEl("div", "route-fallbacks");
+  const fallbackHead = htmlEl("div", "route-fallbacks-head");
+  fallbackHead.appendChild(htmlEl("span", "route-field-label", "Fallbacks"));
+  const addButton = htmlEl("button", "route-add", "+ Add fallback");
+  addButton.type = "button";
+  const fallbacks = Array.isArray(category.fallbacks) ? category.fallbacks : [];
+  const used = new Set([category.primary, ...fallbacks, "ollama"]);
+  const unused = (Array.isArray(category.options) ? category.options : []).find((option) => !used.has(option.id));
+  if (!unused || fallbacks.length >= 6) {
+    addButton.disabled = true;
+    addButton.title = "All allowed workers are already in the chain.";
+  }
+  addButton.addEventListener("click", () => {
+    if (!unused) return;
+    persistRoute(
+      category.id,
+      { fallbacks: [...fallbacks, unused.id] },
+      `Added ${unused.label} as a fallback for ${category.label.toUpperCase()}.`,
+    );
+  });
+  fallbackHead.appendChild(addButton);
+  fallbacksWrap.appendChild(fallbackHead);
+
+  const chain = htmlEl("div", "route-chain");
+  if (!fallbacks.length) {
+    chain.appendChild(htmlEl("span", "route-chain-empty", "Ollama only (last resort)"));
+  }
+  fallbacks.forEach((fallbackId, index) => {
+    const chip = htmlEl("span", "route-chip");
+    const select = htmlEl("select", "route-select route-select-small");
+    select.dataset.role = "fallback";
+    select.setAttribute("aria-label", `${category.label} fallback ${index + 1}`);
+    fillRoutingSelect(select, category, fallbackId);
+    select.addEventListener("change", () => {
+      const next = [...fallbacks];
+      next[index] = select.value;
+      const chosen = routingTargetMeta(category, select.value);
+      persistRoute(
+        category.id,
+        { fallbacks: next },
+        `${category.label.toUpperCase()} fallback ${index + 1} set to ${chosen ? chosen.label : select.value}.`,
+      );
+    });
+    chip.appendChild(select);
+    const remove = htmlEl("button", "route-chip-remove", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove ${providerLabel(fallbackId)} fallback from ${category.label}`);
+    remove.addEventListener("click", () => {
+      const next = fallbacks.filter((_, itemIndex) => itemIndex !== index);
+      persistRoute(category.id, { fallbacks: next }, `Removed a fallback from ${category.label.toUpperCase()}.`);
+    });
+    chip.appendChild(remove);
+    chain.appendChild(chip);
+  });
+  fallbacksWrap.appendChild(chain);
+  controls.appendChild(fallbacksWrap);
+  card.appendChild(controls);
+  return card;
+}
+
+function renderRoutingTable() {
+  const table = dom.routingTable;
+  if (!table) return;
+  table.replaceChildren();
+  const categories = state.routing && Array.isArray(state.routing.categories) ? state.routing.categories : [];
+  if (!categories.length) {
+    table.appendChild(htmlEl("p", "provider-empty", "No routing data yet. Check the backend URL on the Connection tab."));
+    return;
+  }
+  categories.forEach((category) => table.appendChild(buildRoutingRow(category)));
+}
+
+async function loadRouting(force = false) {
+  if (state.routingLoaded && !force) return;
+  setStatus(dom.routingStatus, "Loading routing table from the backend…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch("/api/routing", { cache: "no-store" }, 20000);
+    state.routing = await response.json();
+    state.routingLoaded = true;
+    renderRoutingTable();
+    setStatus(
+      dom.routingStatus,
+      "Changes save immediately on the backend machine. Ollama is always the final fallback.",
+      "info",
+    );
+  } catch (error) {
+    state.routing = null;
+    state.routingLoaded = false;
+    if (dom.routingTable) dom.routingTable.replaceChildren();
+    setStatus(
+      dom.routingStatus,
+      `Routing table needs a reachable desktop-mode backend. ${errorText(error)}`,
+      "error",
+    );
+  }
+}
+
+async function resetAllRoutes() {
+  setRoutingBusy(true);
+  setStatus(dom.routingStatus, "Resetting routing table…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch(
+      "/api/routing/reset",
+      { method: "POST", headers: { Accept: "application/json" } },
+      20000,
+    );
+    state.routing = await response.json();
+    state.routingLoaded = true;
+    renderRoutingTable();
+    setStatus(dom.routingStatus, "Every category is back on its default route.", "ok");
+  } catch (error) {
+    setStatus(dom.routingStatus, `Could not reset routing: ${errorText(error)}`, "error");
+    await loadRouting(true);
+  }
 }
 
 async function putProvider(id, body) {
@@ -898,7 +1133,7 @@ async function loadProviders(force = false) {
 }
 
 function activateSettingsTab(name) {
-  const target = name === "providers" || name === "onboarding" ? name : "connection";
+  const target = name === "providers" || name === "routing" || name === "onboarding" ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
     button.setAttribute("aria-selected", selected ? "true" : "false");
@@ -906,8 +1141,10 @@ function activateSettingsTab(name) {
   });
   if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
+  if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
   if (dom.settingsPaneOnboarding) dom.settingsPaneOnboarding.hidden = target !== "onboarding";
   if (target === "providers") loadProviders(false);
+  if (target === "routing") loadRouting(true);
 }
 
 function initSettings() {
@@ -955,6 +1192,7 @@ function initSettings() {
   });
 
   dom.settingsTest.addEventListener("click", testConnection);
+  if (dom.routingReset) dom.routingReset.addEventListener("click", resetAllRoutes);
   if (dom.settingsOnboarding) {
     dom.settingsOnboarding.addEventListener("click", () => {
       dom.settingsPanel.hidden = true;
@@ -1886,7 +2124,7 @@ function renderChat() {
       bubble.textContent = message.text;
     } else {
       const meta = htmlEl("div", "chat-meta");
-      meta.appendChild(htmlEl("span", "chat-badge", message.badge || "CHAT"));
+      meta.appendChild(htmlEl("span", "chat-badge", message.badge || "PROXIMA · ROUTE"));
       const provider = providerLabel(message.provider);
       if (provider) meta.appendChild(htmlEl("span", "", provider));
       const copy = htmlEl("button", "chat-copy", "Copy");
@@ -1994,7 +2232,7 @@ async function handleChatSubmit(event) {
     state.chat.messages.push({
       role: "assistant",
       text: reply,
-      badge: done.badge || "",
+      badge: done.route_badge || done.badge || (done.result && done.result.route_badge) || "",
       provider: done.provider || "",
       artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
     });

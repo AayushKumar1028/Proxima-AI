@@ -955,6 +955,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .palette-option-main{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .palette-option-title{font-size:13.5px;font-weight:550;line-height:1.45;letter-spacing:-.005em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .palette-option-subtitle{font-size:11.5px;line-height:1.5;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.palette-option-keyword{font-family:var(--mono);font-size:9px;line-height:1.55;letter-spacing:.03em;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .palette-mark{padding:0 1px;border-radius:3px;background:var(--accent-soft);color:var(--accent-text);font-weight:inherit}
 .palette-badge{display:inline-flex;align-items:center;flex:none;max-width:42%;padding:2px 7px;border:1px solid var(--accent-border);border-radius:4px;background:var(--accent-soft);color:var(--accent-text);font-family:var(--mono);font-size:9px;font-weight:600;line-height:1.5;letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .palette-badge .palette-mark{padding:0;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:2px}
@@ -6967,11 +6968,18 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     return items;
   }
   function paletteScoreActionlike(item, query, order) {
-    if (!query) return { item: item, order: order, score: 0, titleIndices: [], subtitleIndices: [], badgeIndices: [] };
+    if (!query) return { item: item, order: order, score: 0, titleIndices: [], subtitleIndices: [], badgeIndices: [], keywordIndices: [], keywordToken: '' };
     var titleM = fuzzyMatch(query, item.title);
     var subtitleM = fuzzyMatch(query, item.subtitle || '');
     var badgeM = item.badge ? fuzzyMatch(query, item.badge) : null;
-    var keywordM = fuzzyMatch(query, item.keywords || '');
+    var keywordParts = String(item.keywords || '').split(/\s+/);
+    var keywordM = null;
+    var keywordToken = '';
+    for (var k = 0; k < keywordParts.length; k += 1) {
+      if (!keywordParts[k]) continue;
+      var tokenM = fuzzyMatch(query, keywordParts[k]);
+      if (tokenM && (!keywordM || tokenM.score > keywordM.score)) { keywordM = tokenM; keywordToken = keywordParts[k]; }
+    }
     if (!titleM && !subtitleM && !badgeM && !keywordM) return null;
     var score = 0;
     if (titleM) score = Math.max(score, titleM.score * 1.15);
@@ -6984,7 +6992,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       score: score,
       titleIndices: titleM ? titleM.indices : [],
       subtitleIndices: subtitleM ? subtitleM.indices : [],
-      badgeIndices: badgeM ? badgeM.indices : []
+      badgeIndices: badgeM ? badgeM.indices : [],
+      keywordIndices: keywordM ? keywordM.indices : [],
+      keywordToken: keywordM ? keywordToken : ''
     };
   }
   function paletteScoreChat(item, query, order) {
@@ -7099,6 +7109,13 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       appendPaletteHighlight(subtitle, subtitleText, query ? subtitleIndices : null);
       main.appendChild(subtitle);
     }
+    if (query && item.type !== 'chat' && entry.keywordToken && entry.keywordIndices && entry.keywordIndices.length && !entry.titleIndices.length && !entry.subtitleIndices.length && !entry.badgeIndices.length) {
+      var keywordText = '↳ ' + entry.keywordToken;
+      var keywordMatch = fuzzyMatch(query, keywordText);
+      var keyword = el('span', 'palette-option-keyword');
+      appendPaletteHighlight(keyword, keywordText, keywordMatch ? keywordMatch.indices : null);
+      main.appendChild(keyword);
+    }
     option.appendChild(main);
     if (item.badge) {
       var badge = el('span', 'palette-badge');
@@ -7159,11 +7176,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       });
       paletteList.appendChild(groupEl);
     });
-    if (paletteInput) paletteInput.setAttribute('aria-expanded', 'true');
     if (!paletteFlat.length) {
       paletteList.hidden = true;
       if (paletteEmpty) paletteEmpty.hidden = false;
       setPaletteCount(0);
+      if (paletteInput) paletteInput.setAttribute('aria-expanded', 'false');
       return;
     }
     paletteList.hidden = false;
@@ -7171,26 +7188,36 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     setPaletteCount(paletteFlat.length);
     setPaletteActive(0, false);
     paletteList.scrollTop = 0;
+    if (paletteInput) paletteInput.setAttribute('aria-expanded', 'true');
   }
   function focusPaletteInput() {
     if (!paletteInput) return;
     try { paletteInput.focus({ preventScroll: true }); }
     catch (error) { paletteInput.focus(); }
   }
+  function paletteCanFocus(node) {
+    if (!node || !node.isConnected || typeof node.focus !== 'function') return false;
+    if (!node.getClientRects().length) return false;
+    var cs = window.getComputedStyle(node);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    var parent = node;
+    while (parent && parent.nodeType === 1) {
+      if (parent.inert) return false;
+      parent = parent.parentElement;
+    }
+    return true;
+  }
+  function focusPaletteNode(node) {
+    if (!paletteCanFocus(node)) return false;
+    try { node.focus({ preventScroll: true }); return true; }
+    catch (error) { return false; }
+  }
   function restorePaletteFocus() {
     var target = paletteReturnFocus;
     paletteReturnFocus = null;
-    if (target && target.isConnected && typeof target.focus === 'function') {
-      try {
-        if (target.getClientRects().length) { target.focus({ preventScroll: true }); return; }
-      } catch (error) { /* focus optional */ }
-    }
-    if (paletteTrigger && paletteTrigger.isConnected && paletteTrigger.getClientRects().length) {
-      try { paletteTrigger.focus({ preventScroll: true }); return; } catch (error) { /* focus optional */ }
-    }
-    if (chatInput && chatInput.getClientRects().length) {
-      try { chatInput.focus({ preventScroll: true }); } catch (error) { /* focus optional */ }
-    }
+    if (focusPaletteNode(target)) return;
+    if (focusPaletteNode(paletteTrigger)) return;
+    focusPaletteNode(chatInput);
   }
   function openPalette() {
     if (!paletteRoot || paletteOpen) return;
@@ -7317,14 +7344,17 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       return;
     }
     if (item.type === 'chat') {
-      if (isMobile()) {
-        closePalette({ restoreFocus: false });
-        closeMobileSidebar(false);
-        openChat(item.id);
-        if (toggle) toggle.focus();
-      } else {
-        closePalette();
-        openChat(item.id);
+      var previous = paletteReturnFocus;
+      var mobile = isMobile();
+      var sidebarWasOpen = mobile && !!(app && app.classList.contains('is-mobile-open'));
+      var previousInSidebar = !!(previous && sidebar && sidebar.contains(previous));
+      closePalette({ restoreFocus: false });
+      if (mobile && sidebarWasOpen) closeMobileSidebar(false);
+      openChat(item.id);
+      if (sidebarWasOpen && previousInSidebar) {
+        if (!focusPaletteNode(toggle)) focusPaletteNode(chatInput);
+      } else if (!focusPaletteNode(previous)) {
+        focusPaletteNode(chatInput);
       }
       announce('Opened chat: ' + item.title + '.');
     }

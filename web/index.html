@@ -196,7 +196,11 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .thread{display:flex;flex-direction:column;gap:24px;padding-bottom:16px}
 .msg{display:flex;gap:12px;min-width:0}
 .msg-user{justify-content:flex-end}
-.msg-user-bubble{max-width:min(86%,620px);padding:11px 16px;border-radius:18px 18px 6px 18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg-user-bubble{max-width:min(86%,620px);padding:11px 16px;border-radius:18px 18px 6px 18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.msg-user-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg-attachments{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;white-space:normal}
+.msg-user-bubble>.msg-attachments:first-child{margin-top:0}
+.msg-attachments .attachment-chip{padding:3px 7px;background:var(--surface-2)}
 .msg-assistant{align-items:flex-start}
 .msg-avatar{width:26px;height:26px;flex:none;margin-top:2px}
 .msg-avatar svg{width:26px;height:26px}
@@ -632,6 +636,30 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .code-block pre{margin:0;padding:14px 16px;min-height:46px;border:0;border-radius:0;background:transparent;color:var(--code-ink);font-family:var(--mono);font-size:13px;line-height:1.65;white-space:pre;overflow-x:auto;tab-size:2;-webkit-overflow-scrolling:touch}
 .code-block code{font-family:inherit;font-size:inherit;background:none;border:0;padding:0;white-space:pre}
 
+/* File attachment chips + drag-and-drop composer */
+.composer-box{position:relative}
+.composer-box.is-dragover{border-color:var(--accent);background:var(--accent-soft)}
+.composer-tools{display:flex;align-items:center;gap:6px;min-width:0}
+.attachment-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.attachment-chips[hidden]{display:none}
+.attachment-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:32px;min-width:0;padding:4px 5px 4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-family:var(--mono);font-size:10px;line-height:1.3;color:var(--ink)}
+.attachment-chip.is-loading{border-color:var(--line-strong);color:var(--muted)}
+.attachment-chip.is-static{padding:4px 8px;cursor:default}
+.attachment-chip-kind{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:26px;height:20px;padding:0 5px;border:1px solid var(--accent-border);border-radius:4px;background:var(--accent-soft);color:var(--accent-text);font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.attachment-chip-name{min-width:0;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--sans);font-size:12px;font-weight:550;color:var(--ink)}
+.attachment-chip-meta{flex:none;font-size:9px;letter-spacing:.04em;color:var(--faint);white-space:nowrap}
+.attachment-chip-remove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);cursor:pointer}
+.attachment-chip-remove:hover{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.attachment-chip-remove:focus-visible{outline:2px solid var(--accent-border);outline-offset:1px}
+.attachment-chip-remove svg{width:11px;height:11px;pointer-events:none}
+.attach-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.attach-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.attach-btn:focus-visible{outline:2px solid var(--accent-border);outline-offset:1px}
+.attach-btn svg{width:15px;height:15px;flex:none}
+.attachment-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.attachment-drop-hint{display:none;position:absolute;inset:6px;z-index:6;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px dashed var(--accent-border);border-radius:10px;background:var(--surface);color:var(--accent-text);font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.08em;line-height:1.5;text-align:center;text-transform:uppercase;pointer-events:none}
+.composer-box.is-dragover .attachment-drop-hint{display:flex}
+
 /* Responsive + motion */
 @media (min-width:861px){
   .app.is-collapsed .sidebar{display:none}
@@ -658,6 +686,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
   .suggest{min-height:44px}
   .mode-pill{min-height:44px;padding:8px 13px}
   .mode-option{min-height:48px}
+  .attach-btn{min-height:44px;padding:8px 12px}
+  .attachment-chip-remove{width:32px;height:32px}
 }
 @media (max-width:560px){
   .chat-scroll{padding:16px 14px 6px}
@@ -836,15 +866,24 @@ input:focus-visible,textarea:focus-visible{outline:none}
           <p class="mode-menu-note">Tip: type /pptx, /study, /cad, /research, /python, or /chat at the start of a message.</p>
         </div>
         <form class="form composer" id="chat-form">
-          <div class="composer-box">
+          <div class="composer-box" id="composer-box">
+            <div class="attachment-chips" id="attachment-chips" aria-label="Attached files" aria-live="polite" hidden></div>
+            <div class="attachment-drop-hint" id="attachment-drop-hint" aria-hidden="true">Drop files to attach · PDF, DOCX, TXT, MD, CSV, PY, images</div>
             <label class="sr-only" for="chat-input">Message Proxima</label>
             <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="20000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash-menu" aria-haspopup="listbox"></textarea>
             <div class="composer-row">
-              <button class="mode-pill" id="mode-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu" aria-label="Tool: Auto. Change the tool for the next message.">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-                <span id="mode-label">Auto</span>
-                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
+              <div class="composer-tools">
+                <button class="mode-pill" id="mode-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu" aria-label="Tool: Auto. Change the tool for the next message.">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+                  <span id="mode-label">Auto</span>
+                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <button class="attach-btn" id="attach-button" type="button" aria-label="Attach files" aria-controls="attachment-input" title="Attach PDF, DOCX, TXT, MD, CSV, PY, or image files">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.2 8.2a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.6 3.6 0 0 1 5.1 5.1l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
+                  <span>Attach</span>
+                </button>
+                <input class="attachment-input" id="attachment-input" type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.py,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.svg" aria-label="Choose files to attach" tabindex="-1">
+              </div>
               <div class="composer-actions">
                 <button class="btn btn-primary send-btn" id="send-button" type="submit"><span class="btn-label">Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
               </div>
@@ -853,7 +892,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
           <p class="composer-error" id="composer-error" role="alert" hidden></p>
         </form>
         <div class="composer-meta">
-          <p class="form-note">Auto-routes to slides, study, CAD, research, Python, or chat. Jobs keep running while you switch chats.</p>
+          <p class="form-note">Auto-routes to slides, study, CAD, research, Python, or chat. Drop files here or press Attach.</p>
           <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
         </div>
       </div>
@@ -1673,6 +1712,262 @@ input:focus-visible,textarea:focus-visible{outline:none}
     composerError.textContent = message || '';
     composerError.hidden = !message;
   }
+
+  /* ---- File attachments: picker, drag-and-drop, chips ---- */
+  var attachButton = $('attach-button');
+  var attachInput = $('attachment-input');
+  var attachmentChipsEl = $('attachment-chips');
+  var composerBoxEl = $('composer-box');
+  var pendingAttachments = [];
+  var attachmentSeq = 0;
+  var attachmentDragDepth = 0;
+  var ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+  var ATTACHMENT_MAX_FILES = 8;
+  var ATTACHMENT_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tif', '.tiff', '.svg'];
+  var ATTACHMENT_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.csv', '.py'].concat(ATTACHMENT_IMAGE_EXTENSIONS);
+  var ATTACHMENT_KIND_BY_EXT = { '.pdf': 'pdf', '.docx': 'docx', '.csv': 'csv', '.md': 'markdown', '.py': 'code', '.txt': 'text' };
+  function attachmentKindForExt(extension) {
+    var ext = String(extension || '').toLowerCase();
+    if (ATTACHMENT_KIND_BY_EXT[ext]) return ATTACHMENT_KIND_BY_EXT[ext];
+    if (ATTACHMENT_IMAGE_EXTENSIONS.indexOf(ext) !== -1) return 'image';
+    return 'text';
+  }
+  function attachmentKindLabel(kind, extension) {
+    var ext = String(extension || '').toLowerCase();
+    if (kind === 'image') return ext === '.jpeg' ? 'JPG' : (ext.replace('.', '') || 'img').slice(0, 4).toUpperCase();
+    if (kind === 'markdown') return 'MD';
+    if (kind === 'code') return 'PY';
+    if (kind === 'text') return 'TXT';
+    return String(kind || 'file').slice(0, 4).toUpperCase();
+  }
+  function attachmentMeta(item) {
+    var out = {
+      id: item.id || '',
+      name: item.name || 'file',
+      extension: item.extension || extOf(item.name || ''),
+      mime: item.mime || 'application/octet-stream',
+      size: Number(item.size) || 0,
+      kind: item.kind || attachmentKindForExt(item.extension || extOf(item.name || '')),
+      chars: Number(item.chars) || 0,
+      truncated: !!item.truncated
+    };
+    if (item.width && item.height) { out.width = Number(item.width); out.height = Number(item.height); }
+    return out;
+  }
+  function normalizeHistoryAttachments(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (item) {
+      return item && typeof item === 'object' && (typeof item.name === 'string' || typeof item.id === 'string');
+    }).slice(0, ATTACHMENT_MAX_FILES).map(function (item) {
+      var extension = typeof item.extension === 'string' ? item.extension : extOf(item.name || '');
+      return attachmentMeta({
+        id: typeof item.id === 'string' ? item.id : '',
+        name: typeof item.name === 'string' ? item.name : 'file',
+        extension: extension,
+        mime: typeof item.mime === 'string' ? item.mime : '',
+        size: item.size,
+        kind: typeof item.kind === 'string' ? item.kind : attachmentKindForExt(extension),
+        chars: item.chars,
+        truncated: item.truncated,
+        width: item.width,
+        height: item.height
+      });
+    });
+  }
+  function attachmentMetaText(item) {
+    if (item.status === 'uploading') return 'Uploading…';
+    var parts = [];
+    if (item.kind === 'image' && item.width && item.height) parts.push(item.width + '×' + item.height);
+    if (item.size) parts.push(formatBytes(item.size));
+    if (item.chars) parts.push(Number(item.chars).toLocaleString() + ' chars');
+    return parts.join(' · ');
+  }
+  function attachmentChipNode(item, removable) {
+    var chip = el('span', 'attachment-chip' + (item.status === 'uploading' ? ' is-loading' : '') + (removable ? '' : ' is-static'));
+    chip.dataset.attachmentId = item.localId || item.id || '';
+    chip.appendChild(el('span', 'attachment-chip-kind', attachmentKindLabel(item.kind, item.extension || extOf(item.name))));
+    var name = el('span', 'attachment-chip-name', item.name || 'file');
+    name.title = item.name || 'file';
+    chip.appendChild(name);
+    var metaText = attachmentMetaText(item);
+    if (metaText) chip.appendChild(el('span', 'attachment-chip-meta', metaText));
+    if (removable) {
+      var remove = el('button', 'attachment-chip-remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove attachment ' + (item.name || 'file'));
+      remove.title = 'Remove attachment';
+      remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      remove.addEventListener('click', function () { removePendingAttachment(item.localId); });
+      chip.appendChild(remove);
+    }
+    return chip;
+  }
+  function renderAttachmentChips() {
+    if (!attachmentChipsEl) return;
+    clear(attachmentChipsEl);
+    if (!pendingAttachments.length) { attachmentChipsEl.hidden = true; return; }
+    attachmentChipsEl.hidden = false;
+    pendingAttachments.forEach(function (item) {
+      attachmentChipsEl.appendChild(attachmentChipNode(item, true));
+    });
+  }
+  function removePendingAttachment(localId) {
+    var index = -1;
+    for (var i = 0; i < pendingAttachments.length; i += 1) {
+      if (pendingAttachments[i].localId === localId) { index = i; break; }
+    }
+    if (index === -1) return;
+    var item = pendingAttachments[index];
+    item.removed = true;
+    if (item.controller) { try { item.controller.abort(); } catch (error) { /* upload already finished */ } }
+    pendingAttachments.splice(index, 1);
+    renderAttachmentChips();
+    announce('Removed attachment ' + (item.name || 'file') + '.');
+  }
+  function clearPendingAttachments() {
+    pendingAttachments.forEach(function (item) {
+      item.removed = true;
+      if (item.controller) { try { item.controller.abort(); } catch (error) { /* already done */ } }
+    });
+    pendingAttachments = [];
+    renderAttachmentChips();
+  }
+  function uploadAttachment(file) {
+    var name = file && file.name ? String(file.name) : 'file';
+    var extension = extOf(name);
+    var activeCount = pendingAttachments.filter(function (item) { return !item.removed; }).length;
+    if (ATTACHMENT_EXTENSIONS.indexOf(extension) === -1) {
+      showComposerError('Unsupported file type. Attach PDF, DOCX, TXT, MD, CSV, PY, or image files.');
+      return false;
+    }
+    if (activeCount >= ATTACHMENT_MAX_FILES) {
+      showComposerError('Attach up to ' + ATTACHMENT_MAX_FILES + ' files in one message.');
+      return false;
+    }
+    if (typeof file.size === 'number' && file.size > ATTACHMENT_MAX_BYTES) {
+      showComposerError(name + ' is too large. The limit is 10 MB per file.');
+      return false;
+    }
+    if (file.size === 0) {
+      showComposerError(name + ' is empty.');
+      return false;
+    }
+    attachmentSeq += 1;
+    var item = {
+      localId: 'local-' + attachmentSeq,
+      name: name,
+      extension: extension,
+      kind: attachmentKindForExt(extension),
+      mime: file.type || '',
+      size: Number(file.size) || 0,
+      chars: 0,
+      truncated: false,
+      status: 'uploading',
+      controller: new AbortController(),
+      removed: false
+    };
+    pendingAttachments.push(item);
+    renderAttachmentChips();
+    showComposerError('');
+    var form = new FormData();
+    form.append('file', file, name);
+    apiFetch('/api/attachments', { method: 'POST', body: form, signal: item.controller.signal })
+      .then(function (response) {
+        if (!response.ok) {
+          return errorMessage(response).then(function (message) { throw new Error(message); });
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        if (item.removed) return;
+        var raw = data && data.attachment ? data.attachment : (data || {});
+        var size = raw.size != null ? raw.size : (data && data.size != null ? data.size : item.size);
+        item.id = raw.id || item.localId;
+        item.name = raw.name || item.name;
+        item.extension = raw.extension || item.extension;
+        item.mime = raw.mime || item.mime;
+        item.kind = raw.kind || item.kind;
+        item.size = Number(size) || item.size;
+        item.chars = Number(raw.chars != null ? raw.chars : (data && data.chars)) || 0;
+        item.truncated = !!(raw.truncated != null ? raw.truncated : (data && data.truncated));
+        if (raw.width && raw.height) { item.width = Number(raw.width); item.height = Number(raw.height); }
+        item.status = 'ready';
+        delete item.controller;
+        renderAttachmentChips();
+        announce('Attached ' + item.name + (item.truncated ? '. Long file: only the first part will be used.' : '.'));
+      })
+      .catch(function (error) {
+        if (item.removed || (error && error.name === 'AbortError')) return;
+        var index = pendingAttachments.indexOf(item);
+        if (index !== -1) pendingAttachments.splice(index, 1);
+        renderAttachmentChips();
+        showComposerError(error && error.message ? error.message : 'Could not upload ' + name + '.');
+        announce('Could not attach ' + name + '.');
+      });
+    return true;
+  }
+  function addAttachmentFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    showComposerError('');
+    list.forEach(function (file) { uploadAttachment(file); });
+    if (chatInput) chatInput.focus();
+  }
+  function dragHasFiles(event) {
+    var types = event && event.dataTransfer && event.dataTransfer.types;
+    if (!types) return false;
+    for (var i = 0; i < types.length; i += 1) {
+      if (String(types[i]).toLowerCase() === 'files') return true;
+    }
+    return false;
+  }
+  if (attachButton && attachInput) {
+    attachButton.addEventListener('click', function () {
+      if (composerError && !composerError.hidden) showComposerError('');
+      attachInput.click();
+    });
+    attachInput.addEventListener('change', function () {
+      addAttachmentFiles(attachInput.files);
+      attachInput.value = '';
+    });
+  }
+  if (composerBoxEl) {
+    composerBoxEl.addEventListener('dragenter', function (event) {
+      if (!dragHasFiles(event)) return;
+      event.preventDefault();
+      attachmentDragDepth += 1;
+      composerBoxEl.classList.add('is-dragover');
+    });
+    composerBoxEl.addEventListener('dragover', function (event) {
+      if (!dragHasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      composerBoxEl.classList.add('is-dragover');
+    });
+    composerBoxEl.addEventListener('dragleave', function () {
+      attachmentDragDepth = Math.max(0, attachmentDragDepth - 1);
+      if (!attachmentDragDepth) composerBoxEl.classList.remove('is-dragover');
+    });
+    composerBoxEl.addEventListener('drop', function (event) {
+      if (!dragHasFiles(event)) return;
+      event.preventDefault();
+      attachmentDragDepth = 0;
+      composerBoxEl.classList.remove('is-dragover');
+      addAttachmentFiles(event.dataTransfer && event.dataTransfer.files);
+    });
+  }
+  window.addEventListener('dragover', function (event) {
+    if (dragHasFiles(event)) event.preventDefault();
+  });
+  window.addEventListener('drop', function (event) {
+    if (!dragHasFiles(event)) return;
+    event.preventDefault();
+    attachmentDragDepth = 0;
+    if (composerBoxEl) composerBoxEl.classList.remove('is-dragover');
+    if (!composerBoxEl || !composerBoxEl.contains(event.target)) {
+      showComposerError('Drop files inside the chat composer to attach them.');
+    }
+  });
   function syncModePill() {
     if (!modeLabel || !modeButton) return;
     var slash = chatInput ? parseSlash(chatInput.value) : null;
@@ -1834,6 +2129,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
       window.setTimeout(function () {
         if (slashOpen && document.activeElement !== chatInput) closeSlashMenu(false);
       }, 120);
+    });
+    chatInput.addEventListener('paste', function (event) {
+      var files = event.clipboardData && event.clipboardData.files;
+      if (files && files.length) {
+        event.preventDefault();
+        addAttachmentFiles(files);
+      }
     });
   }
   document.addEventListener('pointerdown', function (event) {
@@ -2006,6 +2308,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
     }).map(function (chat) {
       chat.messages = chat.messages.filter(function (msg) { return msg && typeof msg.id === 'string' && (msg.role === 'user' || msg.role === 'assistant'); });
       chat.messages.forEach(function (msg) {
+        var keptAttachments = normalizeHistoryAttachments(msg.attachments);
+        if (keptAttachments.length) msg.attachments = keptAttachments;
+        else delete msg.attachments;
         if (msg.role !== 'assistant') return;
         migrateLegacyRequest(msg);
         if (msg.status === 'pending' && !(isNewJobMessage(msg) && msg.jobId)) {
@@ -2298,6 +2603,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     closeModeMenu(false);
     closeSlashMenu(false);
     showComposerError('');
+    clearPendingAttachments();
     renderAll(false);
     if (chatInput) chatInput.focus();
     ambientApi.sync();
@@ -2306,7 +2612,18 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var article = el('article', 'msg ' + (msg.role === 'user' ? 'msg-user' : 'msg-assistant'));
     article.dataset.msgId = msg.id;
     if (msg.role === 'user') {
-      article.appendChild(el('div', 'msg-user-bubble', msg.text || ''));
+      var bubble = el('div', 'msg-user-bubble');
+      if (msg.text) bubble.appendChild(el('div', 'msg-user-text', msg.text));
+      var userAttachments = normalizeHistoryAttachments(msg.attachments);
+      if (userAttachments.length) {
+        var attachmentList = el('div', 'msg-attachments');
+        attachmentList.setAttribute('aria-label', 'Attached files');
+        userAttachments.forEach(function (item) {
+          attachmentList.appendChild(attachmentChipNode(item, false));
+        });
+        bubble.appendChild(attachmentList);
+      }
+      article.appendChild(bubble);
       return article;
     }
     var avatar = el('span', 'msg-avatar');
@@ -2779,6 +3096,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
     msg.status = 'done';
     msg.result = result;
     msg.artifacts = Array.isArray(job.artifacts) ? job.artifacts : [];
+    var doneAttachments = normalizeHistoryAttachments(job.attachments);
+    if (!doneAttachments.length) doneAttachments = normalizeHistoryAttachments(msg.request && msg.request.attachments);
+    if (doneAttachments.length) msg.attachments = doneAttachments;
     msg.provider = job.provider || result.provider || '';
     msg.badge = job.badge || result.badge || '';
     msg.draft = typeof result.draft === 'string' ? result.draft : (result.draft && typeof result.draft === 'object' ? JSON.stringify(result.draft) : '');
@@ -2831,6 +3151,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
       } else {
         var payload = { message: msg.request.message };
         if (msg.request.route && msg.request.route !== 'auto') payload.route = msg.request.route;
+        if (Array.isArray(msg.request.attachments) && msg.request.attachments.length) payload.attachments = msg.request.attachments;
         current = await requestJSON('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2953,10 +3274,20 @@ input:focus-visible,textarea:focus-visible{outline:none}
   /* ---- Send, retry, clear, init ---- */
   function submitRaw(rawText, overrideMode) {
     var text = String(rawText == null ? '' : rawText).trim();
-    if (!text) {
+    var readyAttachments = pendingAttachments.filter(function (item) { return item.status === 'ready' && item.id && !item.removed; });
+    var stillUploading = pendingAttachments.some(function (item) { return item.status === 'uploading' && !item.removed; });
+    if (!text && !readyAttachments.length) {
       showComposerError('Type a message first.');
       if (chatInput) chatInput.focus();
       return;
+    }
+    if (stillUploading) {
+      showComposerError('Wait for attachments to finish uploading.');
+      if (chatInput) chatInput.focus();
+      return;
+    }
+    if (!text) {
+      text = readyAttachments.length === 1 ? 'Summarize the attached file.' : 'Summarize the attached files.';
     }
     var route = routeMessage(text, overrideMode || 'auto');
     if (route.error) {
@@ -2970,7 +3301,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var chat = ensureActiveChat();
     var now = Date.now();
     var mode = overrideMode && overrideMode !== 'auto' ? overrideMode : null;
+    var historyAttachments = readyAttachments.map(attachmentMeta);
     var userMsg = { id: makeId('m'), role: 'user', text: text, createdAt: now };
+    if (historyAttachments.length) userMsg.attachments = historyAttachments;
     var assistantMsg = {
       id: makeId('m'),
       role: 'assistant',
@@ -2984,6 +3317,11 @@ input:focus-visible,textarea:focus-visible{outline:none}
       jobId: null,
       request: { message: text, route: mode }
     };
+    if (historyAttachments.length) {
+      assistantMsg.request.attachments = historyAttachments.map(function (item) {
+        return { id: item.id, name: item.name, mime: item.mime, size: item.size, kind: item.kind };
+      });
+    }
     chat.messages.push(userMsg, assistantMsg);
     chat.updatedAt = now;
     chats = chats.filter(function (item) { return item !== chat; });
@@ -2994,6 +3332,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
       chatInput.value = '';
       autoGrow();
     }
+    pendingAttachments = [];
+    renderAttachmentChips();
     setComposerMode('auto');
     syncModePill();
     renderAll(true);

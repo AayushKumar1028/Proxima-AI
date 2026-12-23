@@ -21,6 +21,9 @@ node_modules/
 desktop/dist/
 desktop/src-tauri/target/
 
+# Local backup archives (never commit host data)
+backups/
+
 # Temp generated files
 *.pptx
 *.stl

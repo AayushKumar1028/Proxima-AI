@@ -765,11 +765,39 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .system-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .system-actions .btn{border-radius:7px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
 .system-status{color:var(--muted)}
+/* System logs */
+.logs-panel{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);min-width:0}
+.logs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.logs-heading{min-width:0}
+.logs-title{margin:0;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;line-height:1.5;text-transform:uppercase;color:var(--ink)}
+.logs-note{margin:3px 0 0;font-family:var(--mono);font-size:9.5px;line-height:1.55;color:var(--faint)}
+.logs-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.logs-filter-label{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.logs-select{height:34px;min-width:80px;padding:4px 8px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink);font-family:var(--mono);font-size:10px;letter-spacing:.05em;cursor:pointer}
+.logs-toggle{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 2px;font-family:var(--mono);font-size:9.5px;letter-spacing:.03em;color:var(--muted);cursor:pointer;user-select:none}
+.logs-toggle input{width:13px;height:13px;margin:0;accent-color:var(--accent)}
+.logs-controls .btn{border-radius:7px;font-family:var(--mono);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase}
+.logs-view{margin-top:9px;height:220px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font-family:var(--mono);font-size:10px;line-height:1.55;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.logs-view:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
+.log-line{padding:7px 10px;border-bottom:1px solid var(--line);min-width:0}
+.log-line:last-child{border-bottom:0}
+.log-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;font-size:9px;line-height:1.5;letter-spacing:.04em;color:var(--faint)}
+.log-time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.log-level{display:inline-flex;align-items:center;min-height:16px;padding:0 5px;border:1px solid var(--line-strong);border-radius:4px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
+.log-line[data-level="WARNING"] .log-level{color:var(--accent-text);border-color:var(--accent-border);background:var(--accent-soft)}
+.log-line[data-level="ERROR"] .log-level{color:var(--danger);border-color:var(--danger-border);background:var(--danger-soft)}
+.log-module{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.log-message{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-2);font-size:10.5px;line-height:1.55}
+.logs-empty{margin:0;padding:14px 12px;font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--faint)}
+.logs-status{margin-top:8px}
 @media (max-width:560px){
   .dialog-tab{padding:7px 9px 11px;font-size:9.5px;letter-spacing:.08em}
   .dialog-tab[aria-selected="true"]::after{left:9px;right:9px}
   .system-row{grid-template-columns:92px minmax(0,1fr);gap:10px}
   .system-main{font-size:13px}
+  .logs-controls{width:100%}
+  .logs-select,.logs-toggle,.logs-controls .btn{min-height:38px}
+  .logs-view{height:200px}
 }
 .qa-compare{margin-top:4px;max-width:740px;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden}
 .qa-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:38px;padding:8px 12px;cursor:pointer;list-style:none;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -1610,6 +1638,29 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       <button class="btn btn-secondary btn-small" id="system-clear-jobs" type="button">Clear finished jobs</button>
     </div>
     <p class="memory-status system-status" id="system-status" role="status" aria-live="polite"></p>
+    <section class="logs-panel" id="logs-panel" aria-labelledby="logs-title">
+      <div class="logs-head">
+        <div class="logs-heading">
+          <h3 class="logs-title" id="logs-title">Logs</h3>
+          <p class="logs-note">Live backend buffer · last 500 lines · secrets redacted</p>
+        </div>
+        <div class="logs-controls">
+          <label class="logs-filter-label" for="logs-level">Level</label>
+          <select class="logs-select" id="logs-level" aria-label="Log level filter">
+            <option value="ALL">ALL</option>
+            <option value="INFO">INFO</option>
+            <option value="WARNING">WARNING</option>
+            <option value="ERROR">ERROR</option>
+          </select>
+          <label class="logs-toggle"><input type="checkbox" id="logs-autoscroll" checked> Auto-scroll</label>
+          <button class="btn btn-secondary btn-small" id="logs-refresh" type="button">Refresh</button>
+          <button class="btn btn-secondary btn-small" id="logs-copy" type="button">Copy logs</button>
+          <button class="btn btn-secondary btn-small" id="logs-clear" type="button">Clear view</button>
+        </div>
+      </div>
+      <div class="logs-view" id="logs-view" role="log" aria-label="Backend log lines" aria-live="off" tabindex="0"><p class="logs-empty">Select Refresh to load backend logs.</p></div>
+      <p class="memory-status logs-status" id="logs-status" role="status" aria-live="polite"></p>
+    </section>
   </div>
 </dialog>
 
@@ -1741,7 +1792,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     area.style.height = '1px';
     area.style.opacity = '0';
     var previous = document.activeElement;
-    document.body.appendChild(area);
+    // A modal <dialog> makes the rest of the page inert; keep the scratch
+    // textarea inside the open dialog so focus, selection, and copy work on
+    // plain HTTP LAN pages.
+    var host = document.querySelector('dialog[open]') || document.body;
+    host.appendChild(area);
     var ok = false;
     try {
       area.focus({ preventScroll: true });
@@ -2365,6 +2420,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     if (tab === 'local' && typeof loadOllama === 'function') loadOllama(false);
     if (tab === 'system') {
       if (typeof loadSystem === 'function') loadSystem(false);
+      if (typeof loadLogs === 'function') loadLogs();
       if (typeof startSystemTimer === 'function') startSystemTimer();
     } else if (typeof stopSystemTimer === 'function') {
       stopSystemTimer();
@@ -2381,6 +2437,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   function closeSettings() {
     if (!dialog) return;
     if (typeof stopSystemTimer === 'function') stopSystemTimer();
+    if (typeof stopLogsLoad === 'function') stopLogsLoad();
     if (typeof dialog.close === 'function') { if (dialog.open) dialog.close(); }
     else dialog.removeAttribute('open');
   }
@@ -2390,6 +2447,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     dialog.addEventListener('click', function (event) { if (event.target === dialog) closeSettings(); });
     dialog.addEventListener('close', function () {
       if (typeof stopSystemTimer === 'function') stopSystemTimer();
+      if (typeof stopLogsLoad === 'function') stopLogsLoad();
       var mobile = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
       var target = mobile ? $('sidebar-toggle') : (settingsReturnFocus || settingsOpen);
       settingsReturnFocus = null;
@@ -8222,6 +8280,142 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   if (systemRefreshButton) systemRefreshButton.addEventListener('click', function () { loadSystem(false); });
   var systemClearButton = $('system-clear-jobs');
   if (systemClearButton) systemClearButton.addEventListener('click', clearFinishedJobs);
+
+  /* ---- System logs viewer ---- */
+  var logsView = $('logs-view');
+  var logsLevelInput = $('logs-level');
+  var logsAutoScrollInput = $('logs-autoscroll');
+  var logsRefreshButton = $('logs-refresh');
+  var logsCopyButton = $('logs-copy');
+  var logsClearButton = $('logs-clear');
+  var logsState = { entries: [], controller: null, fetchSeq: 0, copyTimer: 0 };
+  var LOGS_LEVELS = ['ALL', 'INFO', 'WARNING', 'ERROR'];
+  function setLogsStatus(message, state) {
+    var node = $('logs-status');
+    if (!node) return;
+    var next = message || '';
+    if (node.textContent !== next) node.textContent = next;
+    if (state) {
+      if (node.dataset.state !== state) node.dataset.state = state;
+    } else if (node.dataset.state) {
+      delete node.dataset.state;
+    }
+  }
+  function selectedLogsLevel() {
+    var value = logsLevelInput ? String(logsLevelInput.value || 'ALL').toUpperCase() : 'ALL';
+    return LOGS_LEVELS.indexOf(value) === -1 ? 'ALL' : value;
+  }
+  function stopLogsLoad() {
+    if (!logsState.controller) return;
+    try { logsState.controller.abort(); } catch (error) { /* request already done */ }
+    logsState.controller = null;
+    logsState.fetchSeq += 1;
+    if (logsRefreshButton) logsRefreshButton.disabled = false;
+  }
+  function logEntriesText(entries) {
+    return (Array.isArray(entries) ? entries : []).map(function (entry) {
+      entry = entry || {};
+      return [entry.timestamp || '', String(entry.level || 'INFO').toUpperCase(), entry.module || '', entry.message == null ? '' : String(entry.message)].join(' ');
+    }).join('\n');
+  }
+  function renderLogs(entries) {
+    if (!logsView) return;
+    clear(logsView);
+    var list = Array.isArray(entries) ? entries : [];
+    if (!list.length) {
+      logsView.appendChild(el('p', 'logs-empty', 'No log lines for this level.'));
+    } else {
+      list.forEach(function (entry) {
+        entry = entry || {};
+        var level = String(entry.level || 'INFO').toUpperCase();
+        var row = el('div', 'log-line');
+        row.setAttribute('data-level', level);
+        var meta = el('div', 'log-meta');
+        meta.appendChild(el('span', 'log-time', entry.timestamp ? String(entry.timestamp) : '—'));
+        meta.appendChild(el('span', 'log-level', level));
+        meta.appendChild(el('span', 'log-module', entry.module ? String(entry.module) : 'proxima'));
+        row.appendChild(meta);
+        row.appendChild(el('div', 'log-message', entry.message == null ? '' : String(entry.message)));
+        logsView.appendChild(row);
+      });
+    }
+    if (logsAutoScrollInput && logsAutoScrollInput.checked) {
+      logsView.scrollTop = logsView.scrollHeight;
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function () {
+          if (logsAutoScrollInput && logsAutoScrollInput.checked) logsView.scrollTop = logsView.scrollHeight;
+        });
+      }
+    }
+  }
+  function clearLogsView(message) {
+    if (!logsView) return;
+    clear(logsView);
+    logsView.appendChild(el('p', 'logs-empty', message || 'No log lines for this level.'));
+  }
+  async function loadLogs() {
+    if (!dialog || !$('settings-panel-system') || !logsView) return false;
+    stopLogsLoad();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var seq = ++logsState.fetchSeq;
+    logsState.controller = controller;
+    var level = selectedLogsLevel();
+    if (logsRefreshButton) logsRefreshButton.disabled = true;
+    setLogsStatus('Loading logs…', 'loading');
+    try {
+      var options = { cache: 'no-store' };
+      if (controller) options.signal = controller.signal;
+      var response = await apiFetch('/api/logs?limit=200&level=' + encodeURIComponent(level), options);
+      if (seq !== logsState.fetchSeq) return false;
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      if (seq !== logsState.fetchSeq) return false;
+      var entries = Array.isArray(data) ? data : (data && Array.isArray(data.logs) ? data.logs : []);
+      logsState.entries = entries;
+      renderLogs(entries);
+      var stamp = new Date().toLocaleTimeString([], { hour12: false });
+      setLogsStatus('Updated ' + stamp + ' · ' + entries.length + ' ' + (entries.length === 1 ? 'line' : 'lines') + ' · ' + level, 'ok');
+      return true;
+    } catch (error) {
+      if (seq !== logsState.fetchSeq || (error && error.name === 'AbortError')) return false;
+      setLogsStatus('Logs need the Proxima backend. ' + (error && error.message ? error.message : ''), 'error');
+      if (!logsState.entries.length) clearLogsView('Logs are unavailable until the backend responds.');
+      return false;
+    } finally {
+      if (seq === logsState.fetchSeq) {
+        logsState.controller = null;
+        if (logsRefreshButton) logsRefreshButton.disabled = false;
+      }
+    }
+  }
+  function copyLogs() {
+    var text = logEntriesText(logsState.entries);
+    if (!text) {
+      setLogsStatus('No log lines to copy. Select Refresh first.', 'error');
+      announce('No logs to copy.');
+      return;
+    }
+    copyText(text).then(function (ok) {
+      if (logsCopyButton) {
+        window.clearTimeout(logsState.copyTimer);
+        logsCopyButton.textContent = ok ? 'Copied!' : 'Copy failed';
+        logsState.copyTimer = window.setTimeout(function () { logsCopyButton.textContent = 'Copy logs'; }, 1800);
+      }
+      setLogsStatus(ok ? 'Copied ' + logsState.entries.length + ' log lines to the clipboard.' : 'Copy failed. Select the log text and copy it manually.', ok ? 'ok' : 'error');
+      announce(ok ? 'Logs copied to clipboard.' : 'Copy failed. Select the log text and copy it manually.');
+    });
+  }
+  function clearLogs() {
+    logsState.entries = [];
+    clearLogsView('Log view cleared. Select Refresh to load logs again.');
+    if (logsCopyButton) logsCopyButton.textContent = 'Copy logs';
+    setLogsStatus('View cleared. Backend buffer is unchanged.', 'ok');
+    announce('Log view cleared.');
+  }
+  if (logsLevelInput) logsLevelInput.addEventListener('change', function () { loadLogs(); });
+  if (logsRefreshButton) logsRefreshButton.addEventListener('click', function () { loadLogs(); });
+  if (logsCopyButton) logsCopyButton.addEventListener('click', copyLogs);
+  if (logsClearButton) logsClearButton.addEventListener('click', clearLogs);
 
   /* ---- Prompt templates: Settings tab, composer picker, slash /t, localStorage sync ---- */
   var TEMPLATES_CACHE_KEY = 'proxima-templates';

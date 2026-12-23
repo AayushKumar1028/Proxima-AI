@@ -105,6 +105,7 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | `PUT` | `/api/ollama` | Body `{model}`. Validates the model name and saves it to `~/.proxima/settings.json`. |
 | `GET` | `/api/system` | Live host metrics: CPU usage, RAM, disk space, active Ollama models (from `/api/ps`), background job counts, and server uptime. Uses `psutil` when installed and a standard-library fallback otherwise. |
 | `DELETE` | `/api/system/jobs` | Clear finished (done, error, cancelled) chat and research jobs. Returns `{cleared, jobs}`. |
+| `GET` | `/api/logs?limit=200&level=ALL` | Last 500 structured backend log lines (`timestamp`, `level`, `module`, `message`) with secrets redacted before storage. `limit` is an integer 1–500; `level` is `ALL`, `INFO`, `WARNING`, or `ERROR`. Invalid values return `422`. Returns `{logs, count, limit, level, capacity}`. |
 | `GET` | `/api/onboarding` | Desktop mode only. `{completed, name, tone, role, completed_at}`. |
 | `PUT` | `/api/onboarding` | Desktop mode only. Body `{name?, tone?, role?, completed?}`; finishing requires a name. Saved to `~/.proxima/settings.json`. |
 | `GET` | `/api/skills` | Desktop mode only. Detected skills from `.agents/skills/` with `enabled`, `description`, and path. |
@@ -213,6 +214,11 @@ my-ai-studio/
 ├── .agents/skills/            # Modular SKILL.md playbooks
 ├── .agents/mcp.json           # MCP server definitions
 ├── proxima.service            # systemd unit for the LAN host
+├── start.sh                   # One-command LAN launcher (uses backend/.venv/bin/python)
+├── scripts/
+│   ├── backup.sh              # Linux/macOS backup bundle -> backups/proxima-backup-*.zip
+│   └── backup.bat             # Windows backup bundle -> backups\proxima-backup-*.zip
+├── backups/                   # Local backup archives (git-ignored)
 └── README.md
 ```
 
@@ -226,11 +232,10 @@ The backend host is the engine. Any phone, tablet, or laptop on the same Wi-Fi o
 cd ~/Projects/my-ai-studio
 git pull origin main
 
-# 1. Python environment
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements-dev.txt
-python -m playwright install chromium
+# 1. One-time Python environment for start.sh
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements-dev.txt
+backend/.venv/bin/python -m playwright install chromium
 # System packages (once): sudo apt install openscad ffmpeg
 
 # 2. Local Ollama (final web fallback + desktop QA pass)
@@ -240,18 +245,38 @@ ollama pull llama3.2:3b
 # 3. Optional fresh start for memory
 [ -f backend/MEMORY.md ] || cp backend/MEMORY.example.md backend/MEMORY.md
 
-# 4. Start the backend on all interfaces
-# Option A: systemd (installed from proxima.service)
-sudo systemctl restart proxima
-# Option B: foreground, from the backend folder
-cd backend && python -m uvicorn server:app --host 0.0.0.0 --port 8000
+# 4. Start Proxima on all interfaces with one command
+./start.sh
 
-# 5. Find this machine's LAN address and verify
-hostname -I
+# 5. Verify from another device (start.sh prints the live LAN IP)
 curl -s http://<LAN-IP>:8000/api/health
 ```
 
+`start.sh` always uses `backend/.venv/bin/python` (never a system `uvicorn`). It checks that the required packages import, prints the exact `pip install` fix command if something is missing, checks whether port `8000` is already in use, and shows a banner with `http://localhost:8000` plus the machine's live LAN IP from `hostname -I`. It then launches `uvicorn server:app --host 0.0.0.0 --port 8000`.
+
+Prefer systemd? Install the unit (`sudo cp proxima.service /etc/systemd/system/proxima.service && sudo systemctl daemon-reload && sudo systemctl enable --now proxima.service`). For a manual foreground run without `start.sh`, use the venv explicitly: `cd backend && .venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8000`.
+
 Open `http://<LAN-IP>:8000` on any device on the same Wi-Fi (use `http://localhost:8000` on the host itself). If another device cannot connect, allow port 8000 through the host firewall, for example `sudo ufw allow 8000/tcp`. Pick the Ollama model in **Settings → Local AI**. To refresh the PWA after an upgrade, hard-reload once; the `proxima-v8` service worker installs with `skipWaiting`, activates immediately, deletes every old cache except its own, and claims open pages. Same-origin pages and assets are network-first with a cached shell fallback, `/api/` is never cached, and runtime CDN assets are cache-first.
+
+### Live logs (Settings → System → Logs)
+
+The backend keeps a thread-safe in-memory ring buffer of the last **500** log lines with `timestamp`, `level`, `module`, and `message`. A redactor scrubs credential-shaped values (`GITHUB_TOKEN=...`, `sk-...`, `AIza...`, `github_pat_...`, `Authorization: Bearer ...`) before a line is stored and again before `GET /api/logs` returns it. The API accepts `limit` (integer 1–500, default 200) and `level` (`ALL`, `INFO`, `WARNING`, `ERROR`, default `ALL`); out-of-range limits or unknown levels return `422`. The buffer is in memory only and resets when the backend restarts.
+
+Open **Settings → System** and scroll to **Logs** to read the buffer in a monospace panel. Use the level filter to switch between `ALL`, `INFO`, `WARNING`, and `ERROR`, leave **Auto-scroll** on to follow the newest line, **Refresh** to fetch again, **Copy logs** to copy the visible lines (with a legacy clipboard fallback on plain HTTP LAN pages), and **Clear view** to empty only the browser view. The backend buffer is not cleared.
+
+### Safe backups (Linux + Windows)
+
+Back up host data before upgrades or experiments:
+
+```bash
+./scripts/backup.sh
+```
+
+```bat
+scripts\backup.bat
+```
+
+Both scripts write `backups/proxima-backup-YYYYMMDD-HHMMSS.zip` and include `backend/MEMORY.md` and `backend/templates.json` (when present), `.agents/skills/`, `.agents/mcp.json`, and generated output/artifact folders (`output/`, `outputs/`, `generated/`, `artifacts/`, plus the matching `backend/` folders) when present. The archive explicitly excludes `.env`, `.venv/`, `browser_profile/`, `__pycache__/`, and `node_modules/`, then prints the archive path, file count, and size. Restore by unzipping an archive into the repository root; review files before overwriting. `backups/` is git-ignored.
 
 ### Free browser workers (optional saved sessions)
 
@@ -276,11 +301,10 @@ Web mode is the default. To make desktop mode the default for non-browser client
 ## Tests
 
 ```bash
-pip install -r backend/requirements-dev.txt
-python -m pytest backend/tests -q
+backend/.venv/bin/python -m pytest backend/tests -q
 ```
 
-The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **249 tests**; the matplotlib plot test skips automatically when matplotlib is not installed. Coverage: health, **LAN CORS** (RFC1918, link-local, `.local`, localhost allowed; public hosts rejected), static assets, intent router, `/api/chat` job lifecycle, artifacts and cancellation, Python sandbox, memory, backwards compatibility, **Playwright worker order, blocker detection, failover, saved-session gating, and Ollama fallback**, **onboarding persistence and validation**, **Skills/MCP add, toggle, and validation**, provider config validation and secret redaction, orchestrator routing/fallback plus the Ollama QA pass, **rate limits and `Retry-After` headers on every POST route**, **1 MiB JSON / 15 MiB upload caps for declared and streamed bodies**, **field length caps including PUT payloads**, **static-file path containment**, **safe `Content-Disposition` filenames**, **artifact traversal rejection**, **`/api/rewrite` validation, modes, and wiring**, **guard ordering and CORS on `413`/`429`**, **hardcoded-secret and unapproved-host scanning** of production source files, **service-worker `proxima-v8` invalidation rules**, **visible focus-ring and overflow-guard CSS**, **static duplicate DOM ID checks**, **the Ctrl+K command palette ARIA, fuzzy matcher, focus-trap, and reduced-motion contract**, and **desktop Escape, tab-order, and rewrite-limit guards**.
+The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **318 tests**; the matplotlib plot test skips automatically when matplotlib is not installed. Coverage: health, **LAN CORS** (RFC1918, link-local, `.local`, localhost allowed; public hosts rejected), static assets, intent router, `/api/chat` job lifecycle, artifacts and cancellation, Python sandbox, memory, backwards compatibility, **Playwright worker order, blocker detection, failover, saved-session gating, and Ollama fallback**, **onboarding persistence and validation**, **Skills/MCP add, toggle, and validation**, provider config validation and secret redaction, orchestrator routing/fallback plus the Ollama QA pass, **redacted log buffer and `/api/logs` limit, level, and secret tests**, **rate limits and `Retry-After` headers on every POST route**, **1 MiB JSON / 15 MiB upload caps for declared and streamed bodies**, **field length caps including PUT payloads**, **static-file path containment**, **safe `Content-Disposition` filenames**, **artifact traversal rejection**, **`/api/rewrite` validation, modes, and wiring**, **guard ordering and CORS on `413`/`429`**, **hardcoded-secret and unapproved-host scanning** of production source files, **service-worker `proxima-v8` invalidation rules**, **visible focus-ring and overflow-guard CSS**, **static duplicate DOM ID checks**, **the Ctrl+K command palette ARIA, fuzzy matcher, focus-trap, and reduced-motion contract**, and **desktop Escape, tab-order, and rewrite-limit guards**.
 
 ---
 

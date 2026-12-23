@@ -25,7 +25,7 @@ import unicodedata
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -36,7 +36,7 @@ from typing import Annotated, Any, Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
@@ -63,6 +63,119 @@ WEB_DIR = BASE_DIR.parent / "web"
 MEMORY_FILE = BASE_DIR / "MEMORY.md"
 load_dotenv(BASE_DIR / ".env", override=False)
 LOG = logging.getLogger("proxima")
+
+# Structured, redacted log buffer served by GET /api/logs and the Settings -> System viewer.
+LOG_BUFFER_MAX = 500
+_LOG_EXPLICIT_SECRET_ASSIGNMENT = re.compile(
+    r"""(?ix)
+    (["']?)
+    \b(GITHUB_TOKEN|GH_TOKEN|COPILOT_GITHUB_TOKEN)\b
+    \1
+    \s*(?:[:=]|\bis\b)\s*
+    (?:
+        "(?:\\.|[^"\\])*"
+        | '(?:\\.|[^'\\])*'
+        | [^\s,;}]+
+    )
+    """
+)
+_LOG_GENERIC_SECRET_ASSIGNMENT = re.compile(
+    r"""(?ix)
+    (["']?)
+    \b(
+        (?:[A-Z][A-Z0-9_]*_)?(?:API_KEY|SECRET_KEY|ACCESS_KEY|PRIVATE_KEY|TOKEN|SECRET|PASSWORD|PASSWD)
+    )\b
+    \1
+    \s*[:=]\s*
+    (?:
+        "(?:\\.|[^"\\])*"
+        | '(?:\\.|[^'\\])*'
+        | [^\s,;}]+
+    )
+    """
+)
+_LOG_REDACTION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # GITHUB_TOKEN=..., GITHUB_TOKEN: ..., GITHUB_TOKEN is ..., and JSON-quoted keys/values.
+    (_LOG_EXPLICIT_SECRET_ASSIGNMENT, r"\1\2\1=[REDACTED]"),
+    # Generic uppercase/lowercase *_TOKEN, *_SECRET, *_API_KEY, *_PASSWORD, etc. assignments.
+    (_LOG_GENERIC_SECRET_ASSIGNMENT, r"\1\2\1=[REDACTED]"),
+    # Authorization: Bearer <token>, including JSON-quoted header names/values.
+    (re.compile(r"(?i)(Authorization[\"']?\s*[:=]\s*[\"']?Bearer\s+)([^\s,;\"']+)"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)\b(Bearer)\s+[A-Za-z0-9._~+/=-]+"), r"\1 [REDACTED]"),
+    # Provider and GitHub token shapes.
+    (re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{4,}"), "[REDACTED]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{4,}"), "[REDACTED]"),
+    (re.compile(r"\b(?:github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_]+)"), "[REDACTED]"),
+)
+
+
+def redact_log_text(text: str) -> str:
+    """Scrub credential-shaped values before a log line is stored or returned."""
+    value = str(text or "")
+    for pattern, replacement in _LOG_REDACTION_RULES:
+        value = pattern.sub(replacement, value)
+    return value
+
+
+class LogRingBuffer(logging.Handler):
+    """Thread-safe in-memory ring buffer of structured, already-redacted log lines."""
+
+    def __init__(self, capacity: int = LOG_BUFFER_MAX) -> None:
+        super().__init__()
+        self.capacity = capacity
+        self._entries: deque[dict[str, str]] = deque(maxlen=capacity)
+        self._lock = threading.Lock()
+        self.setFormatter(logging.Formatter("%(message)s"))
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            # The handler is attached to proxima, root, and uvicorn loggers.
+            # Mark the record once so propagation cannot store the same line twice.
+            if getattr(record, "_proxima_log_buffered", False):
+                return
+            setattr(record, "_proxima_log_buffered", True)
+            try:
+                message = self.format(record)
+            except Exception:
+                message = str(record.msg)
+            timestamp = datetime.fromtimestamp(record.created, tz=timezone.utc)
+            entry = {
+                "timestamp": timestamp.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                "level": record.levelname,
+                "module": record.name or record.module or "proxima",
+                "message": redact_log_text(message),
+            }
+            with self._lock:
+                self._entries.append(entry)
+        except Exception:
+            self.handleError(record)
+
+    def snapshot(self, limit: int = 200, level: str = "ALL") -> list[dict[str, str]]:
+        wanted = (level or "ALL").upper()
+        with self._lock:
+            entries = list(self._entries)
+        if wanted != "ALL":
+            entries = [entry for entry in entries if entry.get("level") == wanted]
+        if limit > 0:
+            entries = entries[-limit:]
+        return [{**entry, "message": redact_log_text(entry.get("message", ""))} for entry in entries]
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
+
+
+LOG_BUFFER = LogRingBuffer()
+if LOG.level == logging.NOTSET or LOG.level > logging.INFO:
+    LOG.setLevel(logging.INFO)
+for _logger_name in ("proxima", "", "uvicorn.error", "uvicorn.access"):
+    _target_logger = logging.getLogger(_logger_name)
+    if not any(isinstance(handler, LogRingBuffer) for handler in _target_logger.handlers):
+        _target_logger.addHandler(LOG_BUFFER)
 
 APP_VERSION = "1.1.0"
 _APP_START_MONOTONIC = time.monotonic()
@@ -982,6 +1095,35 @@ async def api_health(request: Request) -> dict[str, Any]:
         "workers": [target.id for target in playwright_pool.TARGETS],
     }
 
+
+def _parse_log_limit(raw: str) -> int:
+    """Accept only a canonical base-10 integer from 1 through LOG_BUFFER_MAX."""
+    if not isinstance(raw, str) or re.fullmatch(r"[1-9][0-9]*", raw) is None:
+        raise HTTPException(status_code=422, detail="limit must be an integer between 1 and 500.")
+    value = int(raw)
+    if value < 1 or value > LOG_BUFFER_MAX:
+        raise HTTPException(status_code=422, detail="limit must be an integer between 1 and 500.")
+    return value
+
+
+@app.get("/api/logs")
+async def api_logs(
+    limit: Annotated[str, Query(description="Maximum number of log lines to return (integer 1-500).")] = "200",
+    level: Literal["ALL", "INFO", "WARNING", "ERROR"] = "ALL",
+) -> dict[str, Any]:
+    """Return the newest redacted in-memory log lines, optionally filtered by level."""
+    parsed_limit = _parse_log_limit(limit)
+    logs = [
+        {**entry, "message": redact_log_text(str(entry.get("message", "")))}
+        for entry in LOG_BUFFER.snapshot(limit=parsed_limit, level=level)
+    ]
+    return {
+        "logs": logs,
+        "count": len(logs),
+        "limit": parsed_limit,
+        "level": level,
+        "capacity": LOG_BUFFER_MAX,
+    }
 
 def _web_file(*parts: str) -> Path:
     """Resolve a static file and reject any path that escapes web/."""

@@ -10,8 +10,8 @@
 #   sudo systemctl enable --now proxima.service
 #   systemctl status proxima.service
 #
-# If you use a virtualenv, change ExecStart to its uvicorn path, for example:
-#   ExecStart=/home/aayush-kumar/Projects/my-ai-studio/.venv/bin/uvicorn server:app --host 0.0.0.0 --port 8000
+# start.sh and this unit both run the project environment with backend/.venv/bin/python.
+# Adjust the paths and User= if the repository lives somewhere else.
 # Settings come from backend/.env only if that file exists.
 
 [Unit]
@@ -26,7 +26,7 @@ WorkingDirectory=/home/aayush-kumar/Projects/my-ai-studio/backend
 Environment=PYTHONUNBUFFERED=1
 Environment=PATH=/home/aayush-kumar/.local/bin:/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=-/home/aayush-kumar/Projects/my-ai-studio/backend/.env
-ExecStart=/usr/bin/env uvicorn server:app --host 0.0.0.0 --port 8000
+ExecStart=/home/aayush-kumar/Projects/my-ai-studio/backend/.venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8000
 Restart=on-failure
 RestartSec=3
 

@@ -1,5 +1,5 @@
 /* Proxima service worker: fresh network first, cached shell when offline. */
-var CACHE = 'proxima-v4';
+var CACHE = 'proxima-v5';
 var SHELL = [
   '/',
   '/manifest.json',
@@ -8,7 +8,7 @@ var SHELL = [
   '/vendor/three.module.min.js'
 ];
 var RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
-var OFFLINE_HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proxima is offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0e;color:#f4f4f0;font-family:system-ui,sans-serif;text-align:center;padding:24px}main{max-width:34rem}h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 10px}p{margin:0;color:#9a9a94;line-height:1.6}code{color:#D97757}</style></head><body><main><h1>Proxima is offline</h1><p>This page is not cached yet. Reconnect to your Tailscale network and start the backend at <code>http://100.123.97.38:8000</code>, then reload.</p></main></body></html>';
+var OFFLINE_HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proxima is offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0e;color:#f4f4f0;font-family:system-ui,sans-serif;text-align:center;padding:24px}main{max-width:34rem}h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 10px}p{margin:0;color:#9a9a94;line-height:1.6}code{color:#D97757}</style></head><body><main><h1>Proxima is offline</h1><p>This page is not cached yet. Reconnect to your home Wi-Fi and start the Proxima backend at <code>http://&lt;LAN-IP&gt;:8000</code>, then reload.</p></main></body></html>';
 
 self.addEventListener('install', function (event) {
   event.waitUntil(

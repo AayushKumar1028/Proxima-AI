@@ -3,7 +3,8 @@
 Desktop requests first get a cloud draft from the best enabled provider for the
 task type, then a local Ollama review and rewrite guided by AGENTS.md, the
 matching skill playbook, MCP context, and user memory. Web mode never reaches
-this module: server.py sends web requests to local Ollama only.
+this module: server.py sends web requests to the Playwright worker pool, with
+local Ollama as the final fallback.
 """
 from __future__ import annotations
 
@@ -77,9 +78,18 @@ def _bump_usage(provider_id: str) -> None:
         _USAGE[provider_id] = _USAGE.get(provider_id, 0) + 1
 
 
+WORKER_BADGES = {
+    "chatgpt": "CHATGPT",
+    "ms_copilot": "COPILOT",
+    "github_copilot": "GITHUB COPILOT",
+}
+
+
 def provider_badge(provider_id: str) -> str:
     """Uppercase badge name such as OLLAMA, CLAUDE, PERPLEXITY."""
     value = str(provider_id or "").strip().lower()
+    if value in WORKER_BADGES:
+        return WORKER_BADGES[value]
     if value in providers.PROVIDER_BADGES:
         return providers.PROVIDER_BADGES[value]
     return value.upper() if value else "OLLAMA"

@@ -2,8 +2,18 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { readDir, readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { fetch as httpFetch } from "@tauri-apps/plugin-http";
 
-const DEFAULT_BACKEND_URL = "http://100.123.97.38:8000";
+const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const STORAGE_KEY = "proxima.desktop.backendUrl";
+const ONBOARDING_STORAGE_KEY = "proxima.desktop.onboarding";
+const WIZARD_PROVIDERS = [
+  { key: "gemini", provider: "gemini", worker: "gemini", label: "Gemini", fallback: "General reasoning and drafting." },
+  { key: "claude", provider: "claude", worker: "claude", label: "Claude", fallback: "Code drafting, review, and reasoning." },
+  { key: "chatgpt", provider: "openai", worker: "chatgpt", label: "ChatGPT", fallback: "General reasoning, drafting, and code fallback." },
+  { key: "copilot", provider: "copilot", worker: "github_copilot", label: "GitHub Copilot", fallback: "Code drafting with a token or local Copilot CLI." },
+  { key: "perplexity", provider: "perplexity", worker: "perplexity", label: "Perplexity", fallback: "Web-grounded research briefs." },
+  { key: "grok", provider: "grok", worker: null, label: "Grok", fallback: "General reasoning, drafting, and fallback code." },
+];
+const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_LOCAL_FILES = 30;
 const WEBSITE_EXTENSIONS = [
   "html", "htm", "css", "scss", "js", "mjs", "cjs", "jsx", "ts", "tsx",
@@ -28,6 +38,14 @@ const state = {
   providers: null,
   providersLoaded: false,
   providerMessages: {},
+  workers: null,
+  skills: null,
+  mcp: null,
+  wizardMessages: {},
+  onboarding: { completed: false, name: "", tone: "", role: "", completed_at: null },
+  onboardingReopen: false,
+  wizardStep: 1,
+  chat: { messages: [], busy: false },
 };
 
 const dom = {};
@@ -44,6 +62,51 @@ const DOM_IDS = {
   settingsStatus: "settings-status",
   settingsPaneConnection: "settings-pane-connection",
   settingsPaneProviders: "settings-pane-providers",
+  settingsPaneOnboarding: "settings-pane-onboarding",
+  settingsOnboarding: "settings-onboarding",
+  tabChat: "tab-chat",
+  chatGreeting: "chat-greeting",
+  chatLede: "chat-lede",
+  chatThread: "chat-thread",
+  chatEmpty: "chat-empty",
+  chatEmptyTitle: "chat-empty-title",
+  chatEmptyDesc: "chat-empty-desc",
+  chatForm: "chat-form",
+  chatInput: "chat-input",
+  chatSend: "chat-send",
+  chatStatus: "chat-status",
+  onboarding: "onboarding",
+  onboardingName: "onboarding-name",
+  onboardingTone: "onboarding-tone",
+  onboardingRole: "onboarding-role",
+  onboardingStepStatus: "onboarding-step-status",
+  onboardingProviderStatus: "onboarding-provider-status",
+  onboardingProviders: "onboarding-providers",
+  onboardingSkillsMeta: "onboarding-skills-meta",
+  onboardingSkillsStatus: "onboarding-skills-status",
+  onboardingSkills: "onboarding-skills",
+  onboardingAddSkill: "onboarding-add-skill",
+  onboardingSkillForm: "onboarding-skill-form",
+  onboardingSkillName: "onboarding-skill-name",
+  onboardingSkillContent: "onboarding-skill-content",
+  onboardingSkillFile: "onboarding-skill-file",
+  onboardingSkillFolder: "onboarding-skill-folder",
+  onboardingSkillSave: "onboarding-skill-save",
+  onboardingSkillOverwrite: "onboarding-skill-overwrite",
+  onboardingMcpMeta: "onboarding-mcp-meta",
+  onboardingMcpStatus: "onboarding-mcp-status",
+  onboardingMcp: "onboarding-mcp",
+  onboardingAddMcp: "onboarding-add-mcp",
+  onboardingMcpForm: "onboarding-mcp-form",
+  onboardingMcpName: "onboarding-mcp-name",
+  onboardingMcpTarget: "onboarding-mcp-target",
+  onboardingMcpArgs: "onboarding-mcp-args",
+  onboardingMcpEnabled: "onboarding-mcp-enabled",
+  onboardingMcpSave: "onboarding-mcp-save",
+  onboardingSkip: "onboarding-skip",
+  onboardingBack: "onboarding-back",
+  onboardingNext: "onboarding-next",
+  onboardingFinish: "onboarding-finish",
   providersStatus: "providers-status",
   providersList: "providers-list",
   providerRouting: "provider-routing",
@@ -196,6 +259,9 @@ function providerLabel(provider) {
   const value = String(provider || "").toLowerCase();
   if (value === "ollama") return "local Ollama";
   if (value === "gemini") return "Gemini";
+  if (value === "chatgpt") return "ChatGPT";
+  if (value === "ms_copilot") return "Microsoft Copilot";
+  if (value === "github_copilot") return "GitHub Copilot";
   if (value === "openai") return "OpenAI";
   if (value === "claude") return "Claude";
   if (value === "perplexity") return "Perplexity";
@@ -270,9 +336,9 @@ function setBusy(button, busy, busyLabel = "Working…") {
 
 /* ---- Backend URL --------------------------------------------------------- */
 
-const BACKEND_EXAMPLE = "http://100.123.97.38:8000";
+const BACKEND_EXAMPLE = "http://192.168.1.20:8000";
 const UNREACHABLE_HELP =
-  "On this device, check Tailscale is connected. On the Dell G15, run sudo systemctl start proxima and confirm the address with tailscale ip -4 (use port 8000).";
+  "Start the Proxima backend on the host machine (sudo systemctl start proxima), find its LAN IP with hostname -I, and use http://<LAN-IP>:8000 on the same Wi-Fi.";
 
 function validateBackendUrl(value) {
   let raw = String(value ?? "").trim();
@@ -287,7 +353,7 @@ function validateBackendUrl(value) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { ok: false, url: null, message: `Use http:// or https:// for the backend URL. Example: ${BACKEND_EXAMPLE}.` };
   }
-  if (!parsed.hostname) return { ok: false, url: null, message: "Add a host name or Tailscale IP, such as 100.123.97.38." };
+  if (!parsed.hostname) return { ok: false, url: null, message: "Add a host name or LAN IP, such as 192.168.1.20." };
   if (parsed.username || parsed.password) {
     return { ok: false, url: null, message: "Remove the username and password from the URL. Proxima does not use them." };
   }
@@ -334,6 +400,7 @@ function applyBackendUrl(url) {
   state.providers = null;
   state.providersLoaded = false;
   state.providerMessages = {};
+  state.wizardMessages = {};
   if (dom.providersList) dom.providersList.replaceChildren();
   if (dom.providerRouting) dom.providerRouting.replaceChildren();
   if (dom.providersStatus) {
@@ -389,7 +456,7 @@ async function apiFetch(path, options = {}, timeoutMs = 420000) {
     response = await httpFetch(url, { ...options, headers, signal: controller.signal });
   } catch {
     if (controller.signal.aborted) {
-      throw new Error("The backend took too long to answer. Check the Dell G15 and try again.");
+      throw new Error("The backend took too long to answer. Check the backend host and try again.");
     }
     setBackendHealth("error");
     throw new Error(`Cannot reach the backend at ${state.backendUrl}. ${UNREACHABLE_HELP} Check the URL in Settings.`);
@@ -476,7 +543,7 @@ async function testConnection() {
       if (healthStatus >= 400) {
         setStatus(
           dom.settingsStatus,
-          `The server at ${url} answered HTTP ${healthStatus}. It is reachable, but it is not answering like Proxima. Check that the port is 8000 and the URL points to the Dell G15 backend.`,
+          `The server at ${url} answered HTTP ${healthStatus}. It is reachable, but it is not answering like Proxima. Check that the port is 8000 and the URL points to the Proxima backend.`,
           "warn",
         );
       } else {
@@ -799,12 +866,19 @@ function renderProviders() {
 async function loadProviders(force = false) {
   if (state.providersLoaded && !force) return;
   setStatus(dom.providersStatus, "Loading provider setup from the backend…", "loading", { spinner: true });
+  if (dom.onboarding && !dom.onboarding.hidden) {
+    setStatus(dom.onboardingProviderStatus, "Loading provider setup from the backend…", "loading", { spinner: true });
+  }
   try {
     const response = await apiFetch("/api/providers", { cache: "no-store" }, 30000);
     const data = await response.json();
     state.providers = data;
     state.providersLoaded = true;
     renderProviders();
+    if (dom.onboarding && !dom.onboarding.hidden) {
+      renderWizardProviders();
+      setStatus(dom.onboardingProviderStatus, "", "info");
+    }
     setStatus(
       dom.providersStatus,
       "Changes save on the backend machine. Keys are never returned to this app. Use Test connection to update each status dot.",
@@ -814,12 +888,17 @@ async function loadProviders(force = false) {
     state.providers = null;
     state.providersLoaded = false;
     if (dom.providersList) dom.providersList.replaceChildren();
-    setStatus(dom.providersStatus, `Provider setup needs a reachable desktop-mode backend. ${errorText(error)}`, "error");
+    const message = `Provider setup needs a reachable desktop-mode backend. ${errorText(error)}`;
+    setStatus(dom.providersStatus, message, "error");
+    if (dom.onboarding && !dom.onboarding.hidden) {
+      renderWizardProviders();
+      setStatus(dom.onboardingProviderStatus, message, "error");
+    }
   }
 }
 
 function activateSettingsTab(name) {
-  const target = name === "providers" ? "providers" : "connection";
+  const target = name === "providers" || name === "onboarding" ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
     button.setAttribute("aria-selected", selected ? "true" : "false");
@@ -827,6 +906,7 @@ function activateSettingsTab(name) {
   });
   if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
+  if (dom.settingsPaneOnboarding) dom.settingsPaneOnboarding.hidden = target !== "onboarding";
   if (target === "providers") loadProviders(false);
 }
 
@@ -871,10 +951,17 @@ function initSettings() {
 
   dom.settingsReset.addEventListener("click", () => {
     saveBackendUrl(DEFAULT_BACKEND_URL);
-    setStatus(dom.settingsStatus, `Reset to the Dell G15 default: ${DEFAULT_BACKEND_URL}`, "ok");
+    setStatus(dom.settingsStatus, `Reset to the localhost default: ${DEFAULT_BACKEND_URL}`, "ok");
   });
 
   dom.settingsTest.addEventListener("click", testConnection);
+  if (dom.settingsOnboarding) {
+    dom.settingsOnboarding.addEventListener("click", () => {
+      dom.settingsPanel.hidden = true;
+      dom.settingsToggle.setAttribute("aria-expanded", "false");
+      showWizard(true);
+    });
+  }
 }
 
 function activateTab(tab, focus = false) {
@@ -1715,6 +1802,937 @@ function initModel() {
   dom.modelForm.addEventListener("submit", handleModelSubmit);
 }
 
+/* ---- Onboarding data ----------------------------------------------------- */
+
+function readLocalOnboarding() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ONBOARDING_STORAGE_KEY) || "null");
+    if (parsed && typeof parsed === "object") {
+      return {
+        completed: Boolean(parsed.completed),
+        name: typeof parsed.name === "string" ? parsed.name : "",
+        tone: typeof parsed.tone === "string" ? parsed.tone : "",
+        role: typeof parsed.role === "string" ? parsed.role : "",
+        completed_at: typeof parsed.completed_at === "string" ? parsed.completed_at : null,
+      };
+    }
+  } catch {
+    /* Local storage is optional. */
+  }
+  return null;
+}
+
+function writeLocalOnboarding(data) {
+  try {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    /* Keep answers in memory when storage is blocked. */
+  }
+}
+
+async function fetchOnboarding(timeoutMs = 12000) {
+  try {
+    const response = await apiFetch("/api/onboarding", { cache: "no-store" }, timeoutMs);
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+async function saveOnboarding(patch) {
+  const response = await apiFetch(
+    "/api/onboarding",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(patch),
+    },
+    20000,
+  );
+  return response.json();
+}
+
+function applyOnboarding() {
+  const name = String(state.onboarding.name || "").trim();
+  const tone = String(state.onboarding.tone || "").trim();
+  const role = String(state.onboarding.role || "").trim();
+  if (dom.chatGreeting) dom.chatGreeting.textContent = name ? `Hi, ${name}.` : "Welcome to Proxima";
+  if (dom.chatEmptyTitle) dom.chatEmptyTitle.textContent = name ? `Hi, ${name}.` : "Hello.";
+  if (dom.chatLede) {
+    const base = "Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.";
+    dom.chatLede.textContent = tone ? `${tone} tone. ${base}` : base;
+  }
+  if (dom.chatEmptyDesc) {
+    const parts = [];
+    if (name) parts.push(`Good to see you, ${name}.`);
+    parts.push("One calm chat for questions, slide decks, study kits, 3D parts, research, and code.");
+    if (role) parts.push(`Set up for your work as ${role}.`);
+    dom.chatEmptyDesc.textContent = parts.join(" ");
+  }
+}
+
+/* ---- Unified chat -------------------------------------------------------- */
+
+function renderChat() {
+  if (!dom.chatThread) return;
+  dom.chatThread.replaceChildren();
+  if (!state.chat.messages.length) {
+    if (dom.chatEmpty) dom.chatThread.appendChild(dom.chatEmpty);
+    return;
+  }
+  state.chat.messages.forEach((message) => {
+    const bubble = htmlEl("article", `chat-msg ${message.role === "user" ? "chat-msg-user" : "chat-msg-ai"}${message.error ? " chat-error" : ""}`);
+    if (message.role === "user") {
+      bubble.textContent = message.text;
+    } else {
+      const meta = htmlEl("div", "chat-meta");
+      meta.appendChild(htmlEl("span", "chat-badge", message.badge || "CHAT"));
+      const provider = providerLabel(message.provider);
+      if (provider) meta.appendChild(htmlEl("span", "", provider));
+      const copy = htmlEl("button", "chat-copy", "Copy");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(message.text);
+          copy.textContent = "Copied";
+          setTimeout(() => {
+            copy.textContent = "Copy";
+          }, 1400);
+        } catch {
+          copy.textContent = "Copy failed";
+        }
+      });
+      meta.appendChild(copy);
+      bubble.appendChild(meta);
+      bubble.appendChild(htmlEl("pre", "chat-reply-text", message.text));
+      if (Array.isArray(message.artifacts) && message.artifacts.length) {
+        const row = htmlEl("div", "chat-artifact-row");
+        message.artifacts.forEach((artifact) => {
+          if (!artifact || !artifact.name || !artifact.url) return;
+          const button = htmlEl("button", "chat-artifact", `Save ${artifact.name}`);
+          button.type = "button";
+          button.addEventListener("click", () => saveChatArtifact(artifact, button));
+          row.appendChild(button);
+        });
+        if (row.childElementCount) bubble.appendChild(row);
+      }
+    }
+    dom.chatThread.appendChild(bubble);
+  });
+  dom.chatThread.scrollTop = dom.chatThread.scrollHeight;
+}
+
+async function saveChatArtifact(artifact, button) {
+  setActionBusy(button, true, "Saving…");
+  try {
+    const response = await apiFetch(artifact.url, { cache: "no-store" }, 120000);
+    const buffer = await response.arrayBuffer();
+    if (!buffer || buffer.byteLength === 0) throw new Error("The backend returned an empty file.");
+    const target = await save({
+      title: `Save ${artifact.name}`,
+      defaultPath: artifact.name,
+      filters: dialogFilters("File", extOf(artifact.name)),
+    });
+    if (!target) {
+      setActionBusy(button, false);
+      return;
+    }
+    await writeFile(target, new Uint8Array(buffer));
+    button.textContent = "Saved";
+    button.disabled = true;
+  } catch (error) {
+    setActionBusy(button, false);
+    button.textContent = "Save failed";
+    button.title = errorText(error);
+  }
+}
+
+async function pollChatJob(jobId) {
+  const started = Date.now();
+  while (Date.now() - started < 360000) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const response = await apiFetch(`/api/chat/${encodeURIComponent(jobId)}`, { cache: "no-store" }, 30000);
+    const data = await response.json();
+    if (data.status === "done") return data;
+    if (data.status === "error") throw new Error(data.error || "The chat job failed on the backend.");
+    if (data.status === "cancelled") throw new Error("The chat job was cancelled.");
+  }
+  throw new Error("The chat job took too long. Check the backend log.");
+}
+
+async function handleChatSubmit(event) {
+  event.preventDefault();
+  if (state.chat.busy) return;
+  const message = dom.chatInput.value.trim();
+  if (!message) {
+    dom.chatInput.focus();
+    return;
+  }
+  state.chat.messages.push({ role: "user", text: message });
+  dom.chatInput.value = "";
+  state.chat.busy = true;
+  setBusy(dom.chatSend, true, "Working…");
+  renderChat();
+  try {
+    const response = await apiFetch(
+      "/api/chat",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ message }),
+      },
+      30000,
+    );
+    const job = await response.json();
+    const done = await pollChatJob(job.job_id);
+    let reply = "";
+    if (typeof done.result === "string") reply = done.result;
+    else if (done.result && typeof done.result === "object") {
+      reply = done.result.markdown || done.result.reply || done.result.final || "";
+    }
+    if (!reply) reply = "Done. The task finished on the backend, but it returned no text.";
+    state.chat.messages.push({
+      role: "assistant",
+      text: reply,
+      badge: done.badge || "",
+      provider: done.provider || "",
+      artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
+    });
+  } catch (error) {
+    state.chat.messages.push({ role: "assistant", text: errorText(error), error: true });
+  } finally {
+    state.chat.busy = false;
+    setBusy(dom.chatSend, false);
+    renderChat();
+    dom.chatInput.focus();
+  }
+}
+
+function initChat() {
+  if (!dom.chatForm) return;
+  dom.chatForm.addEventListener("submit", handleChatSubmit);
+  dom.chatInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      dom.chatForm.requestSubmit();
+    }
+  });
+  renderChat();
+}
+
+/* ---- First-launch onboarding wizard -------------------------------------- */
+
+function setActionBusy(button, busy, label = "Working…") {
+  if (!button) return;
+  if (busy) {
+    if (!button.dataset.idleText) button.dataset.idleText = button.textContent;
+    button.textContent = label;
+    button.disabled = true;
+  } else {
+    if (button.dataset.idleText) button.textContent = button.dataset.idleText;
+    button.disabled = false;
+  }
+}
+
+function wizardWorker(id) {
+  const list = state.workers && Array.isArray(state.workers.workers) ? state.workers.workers : [];
+  return list.find((item) => item.id === id) || null;
+}
+
+function wizardProviderConnected(entry, worker) {
+  if (entry && entry.last_test && typeof entry.last_test === "object" && entry.last_test.ok) return true;
+  if (entry && entry.enabled) return true;
+  if (worker && worker.has_session) return true;
+  return false;
+}
+
+function setWizardMessage(key, text, kind = "info") {
+  state.wizardMessages[key] = text ? { text, kind } : null;
+}
+
+function wizardMessageNode(key) {
+  const node = htmlEl("p", "inline-status wizard-provider-msg");
+  const message = state.wizardMessages[key];
+  if (message) setStatus(node, message.text, message.kind);
+  else node.hidden = true;
+  return node;
+}
+
+async function loadWorkers() {
+  try {
+    const response = await apiFetch("/api/workers", { cache: "no-store" }, 20000);
+    state.workers = await response.json();
+  } catch {
+    state.workers = null;
+  }
+  if (dom.onboarding && !dom.onboarding.hidden) renderWizardProviders();
+}
+
+async function refreshProvidersAndWorkers() {
+  try {
+    const response = await apiFetch("/api/providers", { cache: "no-store" }, 30000);
+    state.providers = await response.json();
+    state.providersLoaded = true;
+    renderProviders();
+  } catch {
+    /* Keep the last provider list; the card shows the save result. */
+  }
+  await loadWorkers();
+}
+
+function renderWizardProviders() {
+  const list = dom.onboardingProviders;
+  if (!list) return;
+  list.replaceChildren();
+  WIZARD_PROVIDERS.forEach((item) => {
+    const entry = providerEntry(item.provider);
+    const worker = item.worker ? wizardWorker(item.worker) : null;
+    const connected = wizardProviderConnected(entry, worker);
+    const card = htmlEl("article", "wizard-provider");
+    card.dataset.provider = item.provider;
+    card.dataset.connected = String(connected);
+
+    const top = htmlEl("div", "wizard-provider-top");
+    const dot = htmlEl("span", "provider-dot");
+    dot.dataset.state = connected ? "ok" : "off";
+    dot.setAttribute("aria-hidden", "true");
+    const copy = htmlEl("div", "wizard-provider-title");
+    copy.appendChild(htmlEl("strong", "", item.label));
+    copy.appendChild(htmlEl("small", "", (entry && entry.description) || item.fallback));
+    const stateChip = htmlEl("span", "wizard-provider-state", connected ? "Connected" : "Not connected");
+    top.append(dot, copy, stateChip);
+    card.appendChild(top);
+
+    const actions = htmlEl("div", "wizard-provider-actions");
+    const connectButton = htmlEl("button", "btn btn-primary btn-small", "Connect / Sign In");
+    connectButton.type = "button";
+    connectButton.setAttribute("aria-expanded", "false");
+    const testButton = htmlEl("button", "btn btn-secondary btn-small", "Test");
+    testButton.type = "button";
+    actions.append(connectButton, testButton);
+    if (entry && entry.docs_url) {
+      const docs = htmlEl("a", "provider-docs", "Docs");
+      docs.href = entry.docs_url;
+      docs.target = "_blank";
+      docs.rel = "noopener noreferrer";
+      actions.appendChild(docs);
+    }
+    card.appendChild(actions);
+
+    const form = htmlEl("form", "wizard-provider-form");
+    form.hidden = true;
+    const keyField = htmlEl("label", "field");
+    keyField.appendChild(htmlEl("span", "", "API key"));
+    const keyInput = document.createElement("input");
+    keyInput.type = "password";
+    keyInput.spellcheck = false;
+    keyInput.autocomplete = "off";
+    keyInput.maxLength = 4096;
+    const hints = [];
+    if (entry && entry.has_key) hints.push(`Saved (${entry.key_hint || "key saved"}) - leave blank to keep it`);
+    else hints.push("Paste your API key");
+    if (entry && Array.isArray(entry.env_keys) && entry.env_keys.length) hints.push(`or set ${entry.env_keys.join(" / ")} on the backend`);
+    keyInput.placeholder = hints.join(" · ");
+    keyField.appendChild(keyInput);
+    form.appendChild(keyField);
+    const saveKey = htmlEl("button", "btn btn-primary btn-small", "Save & connect");
+    saveKey.type = "submit";
+    form.appendChild(saveKey);
+    card.appendChild(form);
+
+    if (worker) {
+      const sessionRow = htmlEl("div", "button-row");
+      const sessionButton = htmlEl("button", "btn btn-secondary btn-small", "Sign in with browser session");
+      sessionButton.type = "button";
+      sessionRow.appendChild(sessionButton);
+      card.appendChild(sessionRow);
+      sessionButton.addEventListener("click", () => connectWorkerSession(item, worker, sessionButton));
+      const note = htmlEl(
+        "p",
+        "wizard-session-note",
+        worker.has_session ? `Browser session saved for ${worker.label}.` : `Optional: save a ${worker.label} browser login on the backend host.`,
+      );
+      note.dataset.saved = String(Boolean(worker.has_session));
+      card.appendChild(note);
+    }
+
+    card.appendChild(wizardMessageNode(item.key));
+
+    connectButton.addEventListener("click", () => {
+      form.hidden = !form.hidden;
+      connectButton.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden) keyInput.focus();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const typedKey = keyInput.value.trim();
+      const hasSaved = Boolean(entry && entry.has_key);
+      if (!typedKey && !hasSaved) {
+        setWizardMessage(item.key, `Paste an API key for ${item.label} first.`, "error");
+        const msg = card.querySelector(".wizard-provider-msg");
+        setStatus(msg, state.wizardMessages[item.key].text, "error");
+        keyInput.focus();
+        return;
+      }
+      setActionBusy(saveKey, true, "Saving…");
+      setWizardMessage(item.key, "Saving on the backend…", "loading");
+      try {
+        const body = { enabled: true, auth: "api_key" };
+        if (typedKey) body.api_key = typedKey;
+        const data = await putProvider(item.provider, body);
+        if (data && data.config) {
+          state.providers = data.config;
+          state.providersLoaded = true;
+          renderProviders();
+        }
+        keyInput.value = "";
+        setWizardMessage(item.key, `${item.label} connected. Key stays on the backend.`, "ok");
+        await loadWorkers();
+      } catch (error) {
+        setActionBusy(saveKey, false);
+        setWizardMessage(item.key, errorText(error), "error");
+        renderWizardProviders();
+      }
+    });
+
+    testButton.addEventListener("click", () => testWizardProvider(item, entry, worker, testButton));
+    list.appendChild(card);
+  });
+}
+
+async function connectWorkerSession(item, worker, button) {
+  setActionBusy(button, true, "Waiting for sign-in…");
+  setWizardMessage(
+    item.key,
+    `A browser window opens on the backend host. Sign in to ${worker.label}. Proxima saves the session only after it sees the signed-in chat page.`,
+    "loading",
+  );
+  const card = button.closest(".wizard-provider");
+  const msg = card ? card.querySelector(".wizard-provider-msg") : null;
+  if (msg) setStatus(msg, state.wizardMessages[item.key].text, "loading");
+  try {
+    const response = await apiFetch(`/api/workers/${encodeURIComponent(worker.id)}/login`, { method: "POST" }, 320000);
+    const data = await response.json();
+    if (data && data.status) state.workers = data.status;
+    setWizardMessage(item.key, data.message || (data.ok ? "Browser session saved." : "No session saved."), data.ok ? "ok" : "error");
+  } catch (error) {
+    setWizardMessage(item.key, errorText(error), "error");
+  }
+  await loadWorkers();
+}
+
+async function testWizardProvider(item, entry, worker, button) {
+  if (!entry) {
+    setWizardMessage(item.key, "Provider setup needs a reachable backend first.", "error");
+    renderWizardProviders();
+    return;
+  }
+  if (worker && worker.has_session && !entry.has_key && !entry.enabled) {
+    setWizardMessage(item.key, `Browser session saved for ${worker.label}. It is ready to use.`, "ok");
+    renderWizardProviders();
+    return;
+  }
+  setActionBusy(button, true, "Testing…");
+  setWizardMessage(item.key, `Testing ${item.label}…`, "loading");
+  try {
+    const response = await apiFetch(`/api/providers/${encodeURIComponent(item.provider)}/test`, { method: "POST" }, 90000);
+    const data = await response.json();
+    if (data && data.config) {
+      state.providers = data.config;
+      state.providersLoaded = true;
+      renderProviders();
+    }
+    const ok = Boolean(data && data.ok);
+    setWizardMessage(item.key, (data && data.message) || (ok ? "Connected." : "Connection failed."), ok ? "ok" : "error");
+  } catch (error) {
+    setWizardMessage(item.key, errorText(error), "error");
+  }
+  await loadWorkers();
+}
+
+async function loadWizardData() {
+  state.wizardMessages = {};
+  renderWizardProviders();
+  loadProviders(true);
+  loadWorkers();
+  loadWizardSkills();
+  loadWizardMcp();
+}
+
+function renderSkillsMeta() {
+  if (!dom.onboardingSkillsMeta) return;
+  const list = Array.isArray(state.skills) ? state.skills : [];
+  const enabled = list.filter((item) => item.enabled).length;
+  dom.onboardingSkillsMeta.textContent = `${list.length} detected · ${enabled} on · .agents/skills/`;
+}
+
+function renderWizardSkills() {
+  if (!dom.onboardingSkills) return;
+  renderSkillsMeta();
+  dom.onboardingSkills.replaceChildren();
+  const list = Array.isArray(state.skills) ? state.skills : [];
+  if (!list.length) {
+    dom.onboardingSkills.appendChild(htmlEl("p", "wizard-empty", "No skills found in .agents/skills/ yet. Add one with SKILL.md."));
+    return;
+  }
+  list.forEach((skill) => {
+    const row = htmlEl("div", "wizard-item");
+    row.dataset.enabled = String(Boolean(skill.enabled));
+    const copy = htmlEl("div", "wizard-item-copy");
+    copy.appendChild(htmlEl("strong", "", skill.name));
+    copy.appendChild(htmlEl("small", "", skill.description || "No description yet."));
+    const toggle = htmlEl("label", "switch");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = Boolean(skill.enabled);
+    input.setAttribute("aria-label", `Enable ${skill.name}`);
+    toggle.append(input, htmlEl("span", "switch-track"));
+    input.addEventListener("change", () => toggleWizardSkill(skill.name, input, row));
+    row.append(copy, toggle);
+    dom.onboardingSkills.appendChild(row);
+  });
+}
+
+async function loadWizardSkills() {
+  setStatus(dom.onboardingSkillsStatus, "Loading skills…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch("/api/skills", { cache: "no-store" }, 20000);
+    const data = await response.json();
+    state.skills = Array.isArray(data.skills) ? data.skills : [];
+    setStatus(dom.onboardingSkillsStatus, "", "info");
+  } catch (error) {
+    state.skills = [];
+    setStatus(dom.onboardingSkillsStatus, `Skills need a reachable backend. ${errorText(error)}`, "error");
+  }
+  renderWizardSkills();
+}
+
+async function toggleWizardSkill(name, input, row) {
+  const wanted = input.checked;
+  input.disabled = true;
+  try {
+    const response = await apiFetch(
+      `/api/skills/${encodeURIComponent(name)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ enabled: wanted }),
+      },
+      20000,
+    );
+    const data = await response.json();
+    if (Array.isArray(data.skills)) state.skills = data.skills;
+    else if (Array.isArray(state.skills)) {
+      state.skills = state.skills.map((item) => (item.name === name ? { ...item, enabled: wanted } : item));
+    }
+    if (row) row.dataset.enabled = String(wanted);
+    renderSkillsMeta();
+    setStatus(dom.onboardingSkillsStatus, `Skill ${name} ${wanted ? "on" : "off"}. Prompt context updates now.`, "ok");
+  } catch (error) {
+    input.checked = !wanted;
+    setStatus(dom.onboardingSkillsStatus, errorText(error), "error");
+  } finally {
+    input.disabled = false;
+  }
+}
+
+async function handleSkillSubmit(event) {
+  event.preventDefault();
+  const content = dom.onboardingSkillContent.value.trim();
+  if (!content) {
+    setStatus(dom.onboardingSkillsStatus, "Paste SKILL.md or pick a file or folder first.", "error");
+    dom.onboardingSkillContent.focus();
+    return;
+  }
+  const payload = { content, overwrite: Boolean(dom.onboardingSkillOverwrite.checked) };
+  const name = dom.onboardingSkillName.value.trim();
+  if (name) payload.name = name;
+  setActionBusy(dom.onboardingSkillSave, true, "Saving…");
+  try {
+    const response = await apiFetch(
+      "/api/skills",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      },
+      20000,
+    );
+    const data = await response.json();
+    if (Array.isArray(data.skills)) state.skills = data.skills;
+    const savedName = data.skill && data.skill.name ? data.skill.name : name;
+    dom.onboardingSkillName.value = "";
+    dom.onboardingSkillContent.value = "";
+    dom.onboardingSkillOverwrite.checked = false;
+    dom.onboardingSkillForm.hidden = true;
+    dom.onboardingAddSkill.setAttribute("aria-expanded", "false");
+    setStatus(dom.onboardingSkillsStatus, `Skill ${savedName} saved to .agents/skills/${savedName}/SKILL.md.`, "ok");
+    renderWizardSkills();
+  } catch (error) {
+    setStatus(dom.onboardingSkillsStatus, errorText(error), "error");
+  } finally {
+    setActionBusy(dom.onboardingSkillSave, false);
+  }
+}
+
+function skillNameFromPath(path) {
+  const parts = String(path || "").split(/[\\/]/).filter(Boolean);
+  const folder = parts.length >= 2 ? parts[parts.length - 2] : "";
+  const lower = folder.toLowerCase();
+  return SKILL_NAME_RE.test(lower) ? lower : "";
+}
+
+async function pickSkillFile() {
+  try {
+    const picked = await open({
+      title: "Pick a SKILL.md file",
+      multiple: false,
+      filters: [{ name: "Skill files", extensions: ["md", "markdown", "txt"] }],
+    });
+    if (!picked) return;
+    const text = await readTextFile(picked);
+    dom.onboardingSkillContent.value = text;
+    if (!dom.onboardingSkillName.value.trim()) dom.onboardingSkillName.value = skillNameFromPath(picked);
+    setStatus(dom.onboardingSkillsStatus, `Loaded ${baseName(picked)}. Review the content, then press Save skill.`, "ok");
+  } catch (error) {
+    setStatus(dom.onboardingSkillsStatus, `Could not read that file. ${errorText(error)}`, "error");
+  }
+}
+
+async function pickSkillFolder() {
+  try {
+    const picked = await open({ title: "Pick a skill folder", directory: true, multiple: false });
+    if (!picked) return;
+    let entries = [];
+    try {
+      entries = await readDir(picked);
+    } catch {
+      entries = [];
+    }
+    const skillFile = entries.find((entry) => String(entry.name || "").toLowerCase() === "skill.md");
+    if (!skillFile) {
+      setStatus(dom.onboardingSkillsStatus, "That folder has no SKILL.md file. Pick a skill folder from .agents/skills/. ", "error");
+      return;
+    }
+    const filePath = joinPath(picked, skillFile.name);
+    const text = await readTextFile(filePath);
+    dom.onboardingSkillContent.value = text;
+    if (!dom.onboardingSkillName.value.trim()) dom.onboardingSkillName.value = skillNameFromPath(picked);
+    setStatus(dom.onboardingSkillsStatus, `Loaded ${baseName(picked)}/SKILL.md. Review the content, then press Save skill.`, "ok");
+  } catch (error) {
+    setStatus(dom.onboardingSkillsStatus, `Could not read that folder. ${errorText(error)}`, "error");
+  }
+}
+
+function renderMcpMeta() {
+  if (!dom.onboardingMcpMeta) return;
+  const list = Array.isArray(state.mcp) ? state.mcp : [];
+  const enabled = list.filter((item) => item.enabled).length;
+  dom.onboardingMcpMeta.textContent = `${list.length} configured · ${enabled} on · .agents/mcp.json`;
+}
+
+function mcpSummaryText(plugin) {
+  if (plugin.url) return plugin.url;
+  const args = Array.isArray(plugin.args) ? plugin.args.join(" ") : "";
+  return `${plugin.command || ""}${args ? ` ${args}` : ""}`.trim() || "configured server";
+}
+
+function renderWizardMcp() {
+  if (!dom.onboardingMcp) return;
+  renderMcpMeta();
+  dom.onboardingMcp.replaceChildren();
+  const list = Array.isArray(state.mcp) ? state.mcp : [];
+  if (!list.length) {
+    dom.onboardingMcp.appendChild(htmlEl("p", "wizard-empty", "No MCP plugins yet. Add one with a command or URL."));
+    return;
+  }
+  list.forEach((plugin) => {
+    const row = htmlEl("div", "wizard-item");
+    row.dataset.enabled = String(Boolean(plugin.enabled));
+    const copy = htmlEl("div", "wizard-item-copy");
+    copy.appendChild(htmlEl("strong", "", plugin.name));
+    copy.appendChild(htmlEl("small", "", mcpSummaryText(plugin)));
+    const toggle = htmlEl("label", "switch");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = Boolean(plugin.enabled);
+    input.setAttribute("aria-label", `Enable ${plugin.name}`);
+    toggle.append(input, htmlEl("span", "switch-track"));
+    input.addEventListener("change", () => toggleWizardMcp(plugin.name, input, row));
+    row.append(copy, toggle);
+    dom.onboardingMcp.appendChild(row);
+  });
+}
+
+async function loadWizardMcp() {
+  setStatus(dom.onboardingMcpStatus, "Loading MCP plugins…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch("/api/mcp", { cache: "no-store" }, 20000);
+    const data = await response.json();
+    state.mcp = Array.isArray(data.plugins) ? data.plugins : [];
+    setStatus(dom.onboardingMcpStatus, "", "info");
+  } catch (error) {
+    state.mcp = [];
+    setStatus(dom.onboardingMcpStatus, `MCP plugins need a reachable backend. ${errorText(error)}`, "error");
+  }
+  renderWizardMcp();
+}
+
+async function toggleWizardMcp(name, input, row) {
+  const wanted = input.checked;
+  input.disabled = true;
+  try {
+    const response = await apiFetch(
+      `/api/mcp/${encodeURIComponent(name)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ enabled: wanted }),
+      },
+      20000,
+    );
+    const data = await response.json();
+    if (Array.isArray(data.plugins)) state.mcp = data.plugins;
+    else if (Array.isArray(state.mcp)) {
+      state.mcp = state.mcp.map((item) => (item.name === name ? { ...item, enabled: wanted } : item));
+    }
+    if (row) row.dataset.enabled = String(wanted);
+    renderMcpMeta();
+    setStatus(dom.onboardingMcpStatus, `MCP plugin ${name} ${wanted ? "on" : "off"}. Saved to .agents/mcp.json.`, "ok");
+  } catch (error) {
+    input.checked = !wanted;
+    setStatus(dom.onboardingMcpStatus, errorText(error), "error");
+  } finally {
+    input.disabled = false;
+  }
+}
+
+function parseArgsLine(raw) {
+  const out = [];
+  const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let match;
+  while ((match = pattern.exec(String(raw || "")))) out.push(match[1] ?? match[2] ?? match[3]);
+  return out;
+}
+
+async function handleMcpSubmit(event) {
+  event.preventDefault();
+  const name = dom.onboardingMcpName.value.trim();
+  const target = dom.onboardingMcpTarget.value.trim();
+  if (!name || !target) {
+    setStatus(dom.onboardingMcpStatus, "Add a plugin name and a command or URL.", "error");
+    (name ? dom.onboardingMcpTarget : dom.onboardingMcpName).focus();
+    return;
+  }
+  const enabled = Boolean(dom.onboardingMcpEnabled.checked);
+  const payload = { name, enabled };
+  if (/^https?:\/\//i.test(target)) {
+    payload.url = target;
+  } else {
+    payload.command = target;
+    const args = parseArgsLine(dom.onboardingMcpArgs.value);
+    if (args.length) payload.args = args;
+  }
+  setActionBusy(dom.onboardingMcpSave, true, "Saving…");
+  try {
+    const response = await apiFetch(
+      "/api/mcp",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      },
+      20000,
+    );
+    const data = await response.json();
+    if (Array.isArray(data.plugins)) state.mcp = data.plugins;
+    dom.onboardingMcpName.value = "";
+    dom.onboardingMcpTarget.value = "";
+    dom.onboardingMcpArgs.value = "";
+    dom.onboardingMcpEnabled.checked = true;
+    dom.onboardingMcpForm.hidden = true;
+    dom.onboardingAddMcp.setAttribute("aria-expanded", "false");
+    setStatus(dom.onboardingMcpStatus, `MCP plugin ${name} saved to .agents/mcp.json.`, "ok");
+    renderWizardMcp();
+  } catch (error) {
+    setStatus(dom.onboardingMcpStatus, errorText(error), "error");
+  } finally {
+    setActionBusy(dom.onboardingMcpSave, false);
+  }
+}
+
+function setWizardStep(step) {
+  const next = Math.min(3, Math.max(1, Number(step) || 1));
+  state.wizardStep = next;
+  document.querySelectorAll("[data-wizard-pane]").forEach((pane) => {
+    pane.hidden = Number(pane.dataset.wizardPane) !== next;
+  });
+  document.querySelectorAll("[data-wizard-dot]").forEach((dot) => {
+    const index = Number(dot.dataset.wizardDot);
+    dot.classList.toggle("is-active", index === next);
+    dot.classList.toggle("is-done", index < next);
+  });
+  if (dom.onboardingBack) dom.onboardingBack.hidden = next === 1;
+  if (dom.onboardingNext) dom.onboardingNext.hidden = next === 3;
+  if (dom.onboardingFinish) dom.onboardingFinish.hidden = next !== 3;
+  if (dom.onboardingSkip) {
+    if (next === 2) {
+      dom.onboardingSkip.hidden = false;
+      dom.onboardingSkip.textContent = "Skip for now";
+    } else if (state.onboardingReopen) {
+      dom.onboardingSkip.hidden = false;
+      dom.onboardingSkip.textContent = "Close";
+    } else {
+      dom.onboardingSkip.hidden = true;
+    }
+  }
+  if (next !== 1) setStatus(dom.onboardingStepStatus, "", "info");
+}
+
+function showWizard(reopen = false) {
+  state.onboardingReopen = Boolean(reopen);
+  dom.onboardingName.value = state.onboarding.name || "";
+  dom.onboardingTone.value = state.onboarding.tone || "";
+  dom.onboardingRole.value = state.onboarding.role || "";
+  if (dom.onboardingSkillForm) dom.onboardingSkillForm.hidden = true;
+  if (dom.onboardingMcpForm) dom.onboardingMcpForm.hidden = true;
+  if (dom.onboardingAddSkill) dom.onboardingAddSkill.setAttribute("aria-expanded", "false");
+  if (dom.onboardingAddMcp) dom.onboardingAddMcp.setAttribute("aria-expanded", "false");
+  setStatus(dom.onboardingSkillsStatus, "", "info");
+  setStatus(dom.onboardingMcpStatus, "", "info");
+  setStatus(dom.onboardingProviderStatus, "", "info");
+  dom.onboarding.hidden = false;
+  document.body.style.overflow = "hidden";
+  setWizardStep(1);
+  loadWizardData();
+  setTimeout(() => {
+    if (!dom.onboarding.hidden) dom.onboardingName.focus();
+  }, 30);
+}
+
+function hideWizard() {
+  dom.onboarding.hidden = true;
+  document.body.style.overflow = "";
+  state.onboardingReopen = false;
+}
+
+async function handleWizardNext() {
+  if (state.wizardStep === 1) {
+    const name = dom.onboardingName.value.trim();
+    if (!name) {
+      setStatus(dom.onboardingStepStatus, "Add a name so Proxima can greet you.", "error");
+      dom.onboardingName.focus();
+      return;
+    }
+    const fields = {
+      name,
+      tone: dom.onboardingTone.value.trim(),
+      role: dom.onboardingRole.value.trim(),
+    };
+    state.onboarding = { ...state.onboarding, ...fields };
+    writeLocalOnboarding(state.onboarding);
+    try {
+      const saved = await saveOnboarding(fields);
+      state.onboarding = { ...state.onboarding, ...saved };
+      writeLocalOnboarding(state.onboarding);
+    } catch {
+      /* Saved locally now; Finish Setup retries the backend save. */
+    }
+    setStatus(dom.onboardingStepStatus, "", "info");
+    setWizardStep(2);
+    return;
+  }
+  if (state.wizardStep === 2) {
+    setWizardStep(3);
+    return;
+  }
+}
+
+async function finishOnboarding() {
+  const name = dom.onboardingName.value.trim() || state.onboarding.name || "";
+  if (!name) {
+    setWizardStep(1);
+    setStatus(dom.onboardingStepStatus, "Add a name before you finish setup.", "error");
+    dom.onboardingName.focus();
+    return;
+  }
+  const payload = {
+    name,
+    tone: dom.onboardingTone.value.trim(),
+    role: dom.onboardingRole.value.trim(),
+  };
+  setActionBusy(dom.onboardingFinish, true, "Finishing…");
+  try {
+    const saved = await saveOnboarding({ ...payload, completed: true });
+    state.onboarding = saved;
+    writeLocalOnboarding(saved);
+  } catch {
+    state.onboarding = {
+      ...state.onboarding,
+      ...payload,
+      completed: true,
+      completed_at: new Date().toISOString(),
+    };
+    writeLocalOnboarding(state.onboarding);
+  } finally {
+    setActionBusy(dom.onboardingFinish, false);
+  }
+  hideWizard();
+  applyOnboarding();
+  if (dom.tabChat) activateTab(dom.tabChat);
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function initWizard() {
+  if (!dom.onboarding) return;
+  dom.onboardingNext.addEventListener("click", handleWizardNext);
+  dom.onboardingFinish.addEventListener("click", finishOnboarding);
+  dom.onboardingBack.addEventListener("click", () => setWizardStep(state.wizardStep - 1));
+  dom.onboardingSkip.addEventListener("click", () => {
+    if (state.wizardStep === 2 && (!state.onboardingReopen || dom.onboardingSkip.textContent === "Skip for now")) {
+      setWizardStep(3);
+      return;
+    }
+    hideWizard();
+  });
+  dom.onboardingName.addEventListener("input", () => setStatus(dom.onboardingStepStatus, "", "info"));
+  dom.onboardingAddSkill.addEventListener("click", () => {
+    const showForm = dom.onboardingSkillForm.hidden;
+    dom.onboardingSkillForm.hidden = !showForm;
+    dom.onboardingAddSkill.setAttribute("aria-expanded", String(showForm));
+    if (showForm) dom.onboardingSkillName.focus();
+  });
+  dom.onboardingAddMcp.addEventListener("click", () => {
+    const showForm = dom.onboardingMcpForm.hidden;
+    dom.onboardingMcpForm.hidden = !showForm;
+    dom.onboardingAddMcp.setAttribute("aria-expanded", String(showForm));
+    if (showForm) dom.onboardingMcpName.focus();
+  });
+  dom.onboardingSkillForm.addEventListener("submit", handleSkillSubmit);
+  dom.onboardingMcpForm.addEventListener("submit", handleMcpSubmit);
+  dom.onboardingSkillFile.addEventListener("click", pickSkillFile);
+  dom.onboardingSkillFolder.addEventListener("click", pickSkillFolder);
+}
+
+async function bootOnboarding() {
+  const local = readLocalOnboarding();
+  const server = await fetchOnboarding(4000);
+  if (server && typeof server === "object") {
+    const localDone = Boolean(local && local.completed);
+    if (localDone && !server.completed && !server.name) {
+      state.onboarding = local;
+    } else {
+      state.onboarding = { ...state.onboarding, ...server };
+      writeLocalOnboarding(state.onboarding);
+    }
+  } else if (local) {
+    state.onboarding = local;
+  }
+  applyOnboarding();
+  if (!state.onboarding.completed) showWizard(false);
+}
+
 /* ---- Boot ---------------------------------------------------------------- */
 
 function cacheDom() {
@@ -1733,16 +2751,20 @@ function init() {
   setStatus(
     dom.settingsStatus,
     savedUrl === DEFAULT_BACKEND_URL
-      ? `Default backend: ${DEFAULT_BACKEND_URL} over Tailscale.`
+      ? `Default backend: ${DEFAULT_BACKEND_URL}. On another device, use http://<LAN-IP>:8000 from hostname -I.`
       : `Saved backend: ${savedUrl}. Default is ${DEFAULT_BACKEND_URL}.`,
     "info",
   );
   initSettings();
   initTabs();
+  initChat();
+  initWizard();
   initRewrite();
   initPptx();
   initStudy();
   initModel();
+  applyOnboarding();
+  bootOnboarding();
 }
 
 if (document.readyState === "loading") {

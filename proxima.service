@@ -1,8 +1,8 @@
 # Proxima - systemd system unit.
 #
 # Runs the FastAPI backend from backend/ and serves the PWA from web/.
-# Binds uvicorn to 0.0.0.0:8000 so your tailnet can reach the PWA at
-# http://<your-tailscale-ip>:8000 (after tailscale up on this machine).
+# Binds uvicorn to 0.0.0.0:8000 so any device on your home Wi-Fi can reach the
+# PWA at http://<LAN-IP>:8000 (find the address with hostname -I).
 #
 # Install (not done automatically):
 #   sudo cp ~/Projects/my-ai-studio/proxima.service /etc/systemd/system/proxima.service

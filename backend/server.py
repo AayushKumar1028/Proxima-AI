@@ -1,4 +1,4 @@
-"""Proxima backend: local web mode (Ollama only) and desktop mode (multi-AI + Ollama QA)."""
+"""Proxima backend: web mode (Playwright worker pool + Ollama fallback) and desktop mode (multi-AI + Ollama QA)."""
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
@@ -40,8 +40,11 @@ from starlette.background import BackgroundTask
 import ai_context
 import local_ai
 import orchestrator
+import playwright_pool
 import providers
-from local_ai import AIError, AIFormatError, AIResult, AIUnavailable, ask_detailed, extract_json
+import setup_config
+from local_ai import AIError, AIFormatError, AIResult, AIUnavailable, extract_json
+from playwright_pool import ask_detailed
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR.parent / "web"
@@ -785,10 +788,15 @@ app = FastAPI(
     version=APP_VERSION,
 )
 
-# Same-origin PWA requests need no CORS. Allow only local dev hosts and the
-# Tailscale CGNAT range so a random website cannot drive /api/run-python.
+# Same-origin PWA requests need no CORS. Allow only local dev hosts, LAN
+# addresses (RFC1918 + mDNS .local), and the optional Tailscale CGNAT range so
+# a random public website cannot drive /api/run-python.
 ALLOWED_ORIGIN_REGEX = (
-    r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
+    r"^https?://(localhost|127\.0\.0\.1|\[::1\]|([A-Za-z0-9-]+\.)*local)(:\d+)?$"
+    r"|^https?://10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$"
+    r"|^https?://192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$"
+    r"|^https?://172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}(:\d+)?$"
+    r"|^https?://169\.254\.\d{1,3}\.\d{1,3}(:\d+)?$"
     r"|^https?://100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(:\d+)?$"
 )
 
@@ -810,6 +818,7 @@ async def api_health(request: Request) -> dict[str, Any]:
         "mode": _resolve_mode(request),
         "python": sys.version.split()[0],
         "memory": MEMORY_FILE.is_file(),
+        "workers": [target.id for target in playwright_pool.TARGETS],
     }
 
 
@@ -866,6 +875,9 @@ ALLOWED_PROVIDER_HEADERS = {
     "perplexity",
     "grok",
     "copilot",
+    "chatgpt",
+    "ms_copilot",
+    "github_copilot",
     "ollama",
     "template",
     "sandbox",
@@ -1038,6 +1050,11 @@ def _require_desktop(request: Request, explicit: str | None = None) -> str:
     return mode
 
 
+def _require_desktop_dependency(request: Request) -> str:
+    """Dependency form of _require_desktop so 403 runs before body validation."""
+    return _require_desktop(request)
+
+
 class OllamaModelRequest(BaseModel):
     model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -1058,7 +1075,12 @@ async def api_mode(request: Request) -> dict[str, Any]:
         "modes": list(MODES),
         "header": MODE_HEADER,
         "version": APP_VERSION,
-        "web": {"ai": "ollama", "external_calls": False},
+        "web": {
+            "ai": "playwright worker pool + ollama fallback",
+            "external_calls": True,
+            "workers": [target.id for target in playwright_pool.TARGETS],
+            "fallback": "ollama",
+        },
         "desktop": {"ai": "multi-provider + ollama qa", "providers": list(providers.PROVIDER_IDS)},
     }
 
@@ -1131,7 +1153,8 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
     task_type = req.task_type if req.task_type and req.task_type != "auto" else None
     started = time.perf_counter()
     if mode == "web":
-        # Web mode is local Ollama only. It never touches providers.py.
+        # Web mode uses the free Playwright worker pool, then local Ollama.
+        # It never touches desktop providers.py API keys.
         try:
             context = ai_context.build_context(
                 req.message, route=route, skill=explicit_skill, memory_block=_memory_block()
@@ -1156,7 +1179,7 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
                 "model": result.model,
                 "status": "skipped",
                 "changed": False,
-                "notes": "Web mode uses local Ollama only. No cloud draft or QA rewrite runs.",
+                "notes": "Web mode uses the Playwright worker pool with local Ollama fallback. No API keys or QA rewrite runs.",
                 "error": None,
             },
             "attempted": [],
@@ -1174,6 +1197,156 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
     except (AIError, ValidationError) as exc:
         raise _ai_http_error(exc) from exc
     return {"id": uuid.uuid4().hex[:12], **outcome.public_dict()}
+
+
+# ---- Web browser worker pool ------------------------------------------------
+
+
+@app.get("/api/workers")
+async def api_workers() -> dict[str, Any]:
+    """List the free Playwright workers, saved sessions, and Ollama fallback."""
+    return playwright_pool.worker_status()
+
+
+@app.post("/api/workers/{provider_id}/login")
+async def api_worker_login(
+    provider_id: str, _: str = Depends(_require_desktop_dependency)
+) -> dict[str, Any]:
+    """Open a browser window on the backend host and save that provider's login profile."""
+    if provider_id not in playwright_pool.TARGETS_BY_ID:
+        raise HTTPException(status_code=404, detail=f"Unknown browser worker: {provider_id}.")
+    result = await playwright_pool.login_and_save_session(provider_id)
+    result["status"] = playwright_pool.worker_status()
+    return result
+
+
+# ---- Desktop onboarding, skills, and MCP plugins -----------------------------
+
+
+def _raise_setup_error(exc: Exception) -> None:
+    if isinstance(exc, setup_config.SetupError):
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    if isinstance(exc, OSError):
+        LOG.warning("Could not save setup settings: %s", exc)
+        raise HTTPException(
+            status_code=500, detail="Could not save setup settings. Check folder permissions."
+        ) from exc
+    raise exc
+
+
+class OnboardingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    completed: bool | None = None
+    name: str | None = Field(default=None, max_length=60)
+    tone: str | None = Field(default=None, max_length=60)
+    role: str | None = Field(default=None, max_length=80)
+
+
+class SkillCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, max_length=64)
+    content: Annotated[str, StringConstraints(min_length=1, max_length=setup_config.MAX_SKILL_CHARS)]
+    overwrite: bool = False
+
+
+class ToggleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class McpCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=48)]
+    command: str | None = Field(default=None, max_length=260)
+    url: str | None = Field(default=None, max_length=500)
+    args: list[Annotated[str, StringConstraints(max_length=240)]] | None = Field(default=None, max_length=24)
+    enabled: bool = True
+    description: str | None = Field(default=None, max_length=200)
+    overwrite: bool = False
+
+
+@app.get("/api/onboarding")
+async def api_onboarding_get(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+    return setup_config.get_onboarding()
+
+
+@app.put("/api/onboarding")
+async def api_onboarding_put(
+    req: OnboardingUpdate, _: str = Depends(_require_desktop_dependency)
+) -> dict[str, Any]:
+    try:
+        return setup_config.save_onboarding(req.model_dump(exclude_unset=True))
+    except (setup_config.SetupError, OSError) as exc:
+        _raise_setup_error(exc)
+        raise  # pragma: no cover
+
+
+@app.get("/api/skills")
+async def api_skills_get(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+    return setup_config.list_skills()
+
+
+@app.post("/api/skills", status_code=201)
+async def api_skills_post(
+    req: SkillCreate, _: str = Depends(_require_desktop_dependency)
+) -> dict[str, Any]:
+    try:
+        skill = setup_config.add_skill(req.name, req.content, overwrite=req.overwrite)
+    except (setup_config.SetupError, OSError) as exc:
+        _raise_setup_error(exc)
+        raise  # pragma: no cover
+    return {"skill": skill, "skills": setup_config.list_skills()["skills"]}
+
+
+@app.put("/api/skills/{name}")
+async def api_skills_put(
+    name: str, req: ToggleUpdate, _: str = Depends(_require_desktop_dependency)
+) -> dict[str, Any]:
+    try:
+        skill = setup_config.set_skill_enabled(name, req.enabled)
+    except (setup_config.SetupError, OSError) as exc:
+        _raise_setup_error(exc)
+        raise  # pragma: no cover
+    return {"skill": skill, "skills": setup_config.list_skills()["skills"]}
+
+
+@app.get("/api/mcp")
+async def api_mcp_get(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+    return setup_config.list_mcp()
+
+
+@app.post("/api/mcp", status_code=201)
+async def api_mcp_post(req: McpCreate, _: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+    try:
+        plugin = setup_config.add_mcp(
+            name=req.name,
+            command=req.command,
+            url=req.url,
+            args=req.args,
+            enabled=req.enabled,
+            description=req.description,
+            overwrite=req.overwrite,
+        )
+    except (setup_config.SetupError, OSError) as exc:
+        _raise_setup_error(exc)
+        raise  # pragma: no cover
+    return {"plugin": plugin, "plugins": setup_config.list_mcp()["plugins"]}
+
+
+@app.put("/api/mcp/{name}")
+async def api_mcp_put(
+    name: str, req: ToggleUpdate, _: str = Depends(_require_desktop_dependency)
+) -> dict[str, Any]:
+    try:
+        plugin = setup_config.set_mcp_enabled(name, req.enabled)
+    except (setup_config.SetupError, OSError) as exc:
+        _raise_setup_error(exc)
+        raise  # pragma: no cover
+    return {"plugin": plugin, "plugins": setup_config.list_mcp()["plugins"]}
 
 
 # ---- Persistent memory (MEMORY.md) ------------------------------------------
@@ -1676,7 +1849,7 @@ def _chat_prompt(message: str) -> str:
     )
 
 
-# ---- Web (local Ollama only) and desktop (provider + Ollama QA) executors ---
+# ---- Web (Playwright worker pool + Ollama fallback) and desktop executors ---
 
 
 @dataclass
@@ -1704,7 +1877,7 @@ async def _web_generate(
     skill: str | None,
     expect_json: bool = False,
 ) -> AIResult:
-    """Run one prompt on local Ollama only, with full Proxima context."""
+    """Run one web-mode prompt on the browser worker pool, then local Ollama."""
     system = _context_system(message, route=route, skill=skill)
     return await ask_detailed(prompt, skill, expect_json=expect_json, system=system)
 

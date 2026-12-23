@@ -31,7 +31,7 @@
       <div class="backend-chip" id="backend-chip" data-state="idle" title="Current backend URL">
         <span class="chip-dot" aria-hidden="true"></span>
         <span class="chip-label">Backend</span>
-        <span class="chip-url" id="backend-chip-url">http://100.123.97.38:8000</span>
+        <span class="chip-url" id="backend-chip-url">http://localhost:8000</span>
       </div>
       <button type="button" class="btn btn-ghost" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -47,6 +47,7 @@
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
     </div>
     <div class="settings-pane" id="settings-pane-connection" role="tabpanel" aria-labelledby="settings-tab-connection">
       <div class="settings-inner">
@@ -58,22 +59,34 @@
         <form id="settings-form" class="settings-form" novalidate>
           <label class="field" for="backend-url">
             <span>Backend URL</span>
-            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://100.123.97.38:8000" />
+            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://192.168.1.20:8000" />
           </label>
           <div class="settings-actions">
             <button type="submit" class="btn btn-primary btn-small">Save URL</button>
-            <button type="button" class="btn btn-secondary btn-small" id="settings-reset">Reset to Dell G15</button>
+            <button type="button" class="btn btn-secondary btn-small" id="settings-reset">Reset to localhost</button>
             <button type="button" class="btn btn-secondary btn-small" id="settings-test">Test connection</button>
           </div>
-          <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://100.123.97.38:8000 over Tailscale.</p>
+          <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://localhost:8000. On another device, use http://&lt;LAN-IP&gt;:8000 from hostname -I.</p>
         </form>
         <div class="settings-help">
           <p class="eyebrow">If it will not connect</p>
           <ol class="help-list">
-            <li>On this device, open Tailscale and check that it is connected.</li>
-            <li>On the Dell G15, start the backend: <code>sudo systemctl start proxima</code>.</li>
-            <li>Confirm the address with <code>tailscale ip -4</code>, then use port 8000. Default: <code>http://100.123.97.38:8000</code>.</li>
+            <li>Start the backend on the host machine: <code>sudo systemctl start proxima</code> (or <code>uvicorn server:app --host 0.0.0.0 --port 8000</code>).</li>
+            <li>On the host machine, run <code>hostname -I</code> to find its LAN IP, for example <code>192.168.1.20</code>.</li>
+            <li>On this device, join the same Wi-Fi and use <code>http://&lt;LAN-IP&gt;:8000</code> (port 8000). On the host itself, <code>http://localhost:8000</code> works too.</li>
           </ol>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-onboarding" role="tabpanel" aria-labelledby="settings-tab-onboarding" hidden>
+      <div class="settings-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">First-launch setup</p>
+          <h2>Setup wizard</h2>
+          <p>Run the three-step setup again to change your name and tone, reconnect AI accounts, or manage skills and MCP plugins. Your answers save to this app and the backend's local settings.</p>
+        </div>
+        <div class="settings-actions">
+          <button type="button" class="btn btn-primary" id="settings-onboarding">Re-open setup wizard</button>
         </div>
       </div>
     </div>
@@ -97,7 +110,13 @@
     <aside class="rail" aria-label="Workflows and notes">
       <p class="rail-title">Workflows</p>
       <div class="nav" role="tablist" aria-label="Proxima workflows" aria-orientation="vertical">
-        <button class="nav-item" type="button" role="tab" id="tab-rewrite" aria-selected="true" aria-controls="panel-rewrite" data-tab="rewrite">
+        <button class="nav-item" type="button" role="tab" id="tab-chat" aria-selected="true" aria-controls="panel-chat" data-tab="chat">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4V6z" /><path d="M8.5 9h7M8.5 12.5h4.5" /></svg>
+          </span>
+          <span class="nav-text"><strong>Chat</strong><small>Single chat · /api/chat</small></span>
+        </button>
+        <button class="nav-item" type="button" role="tab" id="tab-rewrite" aria-selected="false" aria-controls="panel-rewrite" data-tab="rewrite" tabindex="-1">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" /><path d="M14.5 5.5l3 3" /><path d="M13 20h7" /></svg>
           </span>
@@ -126,8 +145,8 @@
       <div class="rail-card">
         <p class="eyebrow">How it works</p>
         <ol class="pipeline">
-          <li><span>Local file</span><small>Read on your ThinkPad</small></li>
-          <li><span>Proxima backend</span><small>Dell G15 · Tailscale</small></li>
+          <li><span>This computer</span><small>Local files and chat</small></li>
+          <li><span>Proxima backend</span><small>Your LAN host · http://&lt;LAN-IP&gt;:8000</small></li>
           <li><span>Native save</span><small>Written straight to disk</small></li>
         </ol>
       </div>
@@ -135,8 +154,41 @@
     </aside>
 
     <div class="workspace">
+      <!-- Unified single chat -->
+      <section class="panel" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat">
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow">Unified single chat · desktop mode</p>
+            <h1 id="chat-greeting">Welcome to Proxima</h1>
+            <p class="panel-lede" id="chat-lede">Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.</p>
+          </div>
+          <span class="head-tag">/api/chat</span>
+        </header>
+
+        <section class="card chat-card" aria-label="Chat">
+          <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages">
+            <div class="chat-empty" id="chat-empty">
+              <p class="eyebrow">Proxima Desktop · v1.1</p>
+              <h2 id="chat-empty-title">Hello.</h2>
+              <p id="chat-empty-desc">One calm chat for questions, slide decks, study kits, 3D parts, research, and code.</p>
+            </div>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <label class="sr-only" for="chat-input">Message Proxima</label>
+            <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Message Proxima…" autocomplete="off"></textarea>
+            <div class="prompt-row">
+              <button type="submit" class="btn btn-primary" id="chat-send">
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Send</span>
+              </button>
+              <span class="form-hint" id="chat-status">Uses your enabled AI accounts, then local Ollama QA.</span>
+            </div>
+          </form>
+        </section>
+      </section>
+
       <!-- Website Rewriter -->
-      <section class="panel" id="panel-rewrite" role="tabpanel" aria-labelledby="tab-rewrite">
+      <section class="panel" id="panel-rewrite" role="tabpanel" aria-labelledby="tab-rewrite" hidden>
         <header class="panel-head">
           <div>
             <p class="eyebrow">Local file workflow</p>
@@ -178,7 +230,7 @@
                 </button>
                 <span class="meta-chip path-chip" id="rewrite-path" title="Selected file path"></span>
               </div>
-              <p class="form-note">Sends the code and instructions to <span class="mono" id="rewrite-backend-echo">http://100.123.97.38:8000</span>. Nothing goes to another service.</p>
+              <p class="form-note">Sends the code and instructions to <span class="mono" id="rewrite-backend-echo">http://localhost:8000</span>. Nothing goes to another service.</p>
             </div>
           </div>
           <div class="inline-status status-box" id="rewrite-status" role="status" aria-live="polite" hidden></div>
@@ -330,9 +382,144 @@
   </main>
 
   <footer class="app-foot">
-    <span>Proxima Desktop v1.1 · local files + Tailscale backend</span>
+    <span>Proxima Desktop v1.1 · local files + LAN backend</span>
     <span class="mono">Tauri v2 · fs · dialog · http</span>
   </footer>
+
+  <div class="wizard-backdrop" id="onboarding" hidden>
+    <section class="wizard" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" aria-describedby="onboarding-desc">
+      <header class="wizard-head">
+        <div class="wizard-brand">
+          <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect width="28" height="28" rx="8" fill="#ff6a3d" fill-opacity=".14" />
+            <ellipse cx="14" cy="14" rx="9.5" ry="5.2" transform="rotate(-28 14 14)" stroke="#ff6a3d" stroke-width="1.7" />
+            <circle cx="21.4" cy="8.2" r="2.7" fill="#ff6a3d" />
+          </svg>
+          <div>
+            <span class="brand-name">Proxima</span>
+            <span class="wizard-brand-sub">First-launch setup</span>
+          </div>
+        </div>
+        <ol class="wizard-steps" aria-label="Setup steps">
+          <li class="wizard-step is-active" data-wizard-dot="1"><span>1</span>Personalize</li>
+          <li class="wizard-step" data-wizard-dot="2"><span>2</span>AI accounts</li>
+          <li class="wizard-step" data-wizard-dot="3"><span>3</span>Skills &amp; MCP</li>
+        </ol>
+      </header>
+      <div class="wizard-body">
+        <section class="wizard-pane" data-wizard-pane="1">
+          <p class="eyebrow">Step 1 of 3</p>
+          <h2 id="onboarding-title">What can I call you?</h2>
+          <p class="wizard-lede" id="onboarding-desc">Proxima uses your name to greet you and shape replies. Everything stays on this computer and your backend.</p>
+          <div class="wizard-form">
+            <label class="field" for="onboarding-name">
+              <span>Your name</span>
+              <input id="onboarding-name" type="text" maxlength="60" autocomplete="given-name" placeholder="e.g. Aayush" />
+            </label>
+            <div class="wizard-row">
+              <label class="field" for="onboarding-tone">
+                <span>Preferred tone <em class="field-opt">(optional)</em></span>
+                <input id="onboarding-tone" type="text" maxlength="60" list="onboarding-tone-list" placeholder="Warm, direct, playful…" autocomplete="off" />
+                <datalist id="onboarding-tone-list">
+                  <option value="Warm and clear"></option>
+                  <option value="Direct and brief"></option>
+                  <option value="Friendly and playful"></option>
+                  <option value="Calm and precise"></option>
+                </datalist>
+              </label>
+              <label class="field" for="onboarding-role">
+                <span>What do you do? <em class="field-opt">(optional)</em></span>
+                <input id="onboarding-role" type="text" maxlength="80" placeholder="Student, developer, maker…" autocomplete="off" />
+              </label>
+            </div>
+            <p class="inline-status" id="onboarding-step-status" role="status" aria-live="polite" hidden></p>
+          </div>
+        </section>
+
+        <section class="wizard-pane" data-wizard-pane="2" hidden>
+          <p class="eyebrow">Step 2 of 3</p>
+          <h2>Connect your AI accounts</h2>
+          <p class="wizard-lede">Add an API key or save a browser login for the AI accounts you use. Each card shows live status. You can skip now and connect more later in Settings.</p>
+          <p class="inline-status" id="onboarding-provider-status" role="status" aria-live="polite" hidden></p>
+          <div class="wizard-providers" id="onboarding-providers"></div>
+          <p class="wizard-note">Status dots update from the backend. Keys stay on the backend machine in <code>~/.proxima/providers.json</code>. Browser sessions stay in <code>browser_profile/</code> and are never committed.</p>
+        </section>
+
+        <section class="wizard-pane" data-wizard-pane="3" hidden>
+          <p class="eyebrow">Step 3 of 3</p>
+          <h2>Skills &amp; MCP plugins</h2>
+          <p class="wizard-lede">Switch skills from <code>.agents/skills/</code> on or off, add a new <code>SKILL.md</code>, and wire MCP tool servers into <code>.agents/mcp.json</code>.</p>
+          <div class="wizard-managers">
+            <section class="wizard-manager" aria-labelledby="wizard-skills-title">
+              <div class="wizard-manager-head">
+                <div>
+                  <h3 id="wizard-skills-title">Skills</h3>
+                  <p id="onboarding-skills-meta">Detected from .agents/skills/</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-small" id="onboarding-add-skill" aria-expanded="false" aria-controls="onboarding-skill-form">Add Skill</button>
+              </div>
+              <p class="inline-status" id="onboarding-skills-status" role="status" aria-live="polite" hidden></p>
+              <form class="wizard-add-form" id="onboarding-skill-form" hidden>
+                <label class="field" for="onboarding-skill-name">
+                  <span>Skill name <em class="field-opt">(optional if SKILL.md has a name)</em></span>
+                  <input id="onboarding-skill-name" type="text" maxlength="64" placeholder="my-skill" autocomplete="off" />
+                </label>
+                <label class="field" for="onboarding-skill-content">
+                  <span>SKILL.md</span>
+                  <textarea id="onboarding-skill-content" rows="5" maxlength="60000" spellcheck="false" placeholder="Paste SKILL.md here, or pick a file or folder below."></textarea>
+                </label>
+                <div class="button-row">
+                  <button type="button" class="btn btn-secondary btn-small" id="onboarding-skill-file">Pick SKILL.md…</button>
+                  <button type="button" class="btn btn-secondary btn-small" id="onboarding-skill-folder">Pick from folder…</button>
+                  <button type="submit" class="btn btn-primary btn-small" id="onboarding-skill-save">Save skill</button>
+                </div>
+                <label class="wizard-check" for="onboarding-skill-overwrite"><input id="onboarding-skill-overwrite" type="checkbox" /><span>Overwrite if this skill already exists</span></label>
+              </form>
+              <div class="wizard-list" id="onboarding-skills"></div>
+            </section>
+
+            <section class="wizard-manager" aria-labelledby="wizard-mcp-title">
+              <div class="wizard-manager-head">
+                <div>
+                  <h3 id="wizard-mcp-title">MCP plugins</h3>
+                  <p id="onboarding-mcp-meta">Saved to .agents/mcp.json</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-small" id="onboarding-add-mcp" aria-expanded="false" aria-controls="onboarding-mcp-form">Add MCP Plugin</button>
+              </div>
+              <p class="inline-status" id="onboarding-mcp-status" role="status" aria-live="polite" hidden></p>
+              <form class="wizard-add-form" id="onboarding-mcp-form" hidden>
+                <label class="field" for="onboarding-mcp-name">
+                  <span>Plugin name</span>
+                  <input id="onboarding-mcp-name" type="text" maxlength="48" placeholder="docs or fetch" autocomplete="off" />
+                </label>
+                <label class="field" for="onboarding-mcp-target">
+                  <span>Command or URL</span>
+                  <input id="onboarding-mcp-target" type="text" maxlength="500" placeholder="npx or https://example.com/mcp" autocomplete="off" spellcheck="false" />
+                </label>
+                <label class="field" for="onboarding-mcp-args">
+                  <span>Args <em class="field-opt">(command plugins only)</em></span>
+                  <input id="onboarding-mcp-args" type="text" maxlength="600" placeholder="-y @playwright/mcp@latest" autocomplete="off" spellcheck="false" />
+                </label>
+                <label class="wizard-check" for="onboarding-mcp-enabled"><input id="onboarding-mcp-enabled" type="checkbox" checked /><span>Enabled</span></label>
+                <div class="button-row">
+                  <button type="submit" class="btn btn-primary btn-small" id="onboarding-mcp-save">Save MCP plugin</button>
+                </div>
+              </form>
+              <div class="wizard-list" id="onboarding-mcp"></div>
+            </section>
+          </div>
+        </section>
+      </div>
+      <footer class="wizard-foot">
+        <button type="button" class="btn btn-ghost" id="onboarding-skip">Skip for now</button>
+        <div class="wizard-foot-right">
+          <button type="button" class="btn btn-secondary" id="onboarding-back" hidden>Back</button>
+          <button type="button" class="btn btn-primary" id="onboarding-next">Continue</button>
+          <button type="button" class="btn btn-primary" id="onboarding-finish" hidden>Finish Setup</button>
+        </div>
+      </footer>
+    </section>
+  </div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

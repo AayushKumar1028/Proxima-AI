@@ -1,8 +1,9 @@
 """Compatibility shim for older imports.
 
-Proxima no longer drives Gemini through a browser. Web mode is local Ollama
-only (see ``local_ai.py``), and desktop mode uses the cloud providers in
-``providers.py`` plus the Ollama QA pass in ``orchestrator.py``.
+Web mode now uses the free-tier-first Playwright worker pool in
+``playwright_pool.py`` with local Ollama as the final fallback. Desktop mode
+uses the cloud providers in ``providers.py`` plus the Ollama QA pass in
+``orchestrator.py``.
 """
 from __future__ import annotations
 
@@ -13,13 +14,12 @@ from local_ai import (
     AIUnavailable,
     AIConfig,
     OllamaUnavailable,
-    ask,
-    ask_detailed,
     compose_prompt,
     extract_json,
     get_config,
     load_skill,
 )
+from playwright_pool import ask, ask_detailed
 
 __all__ = [
     "AIError",

@@ -180,12 +180,26 @@ def _skill_description(path: Path) -> str:
     return ""
 
 
-def skill_index() -> list[SkillInfo]:
+def disabled_skill_names() -> set[str]:
+    """Skills the user switched off in the desktop plugin manager."""
+    raw = local_ai.read_settings().get("disabled_skills")
+    if not isinstance(raw, list):
+        return set()
+    return {item for item in raw if isinstance(item, str) and local_ai.SKILL_NAME_RE.fullmatch(item)}
+
+
+def skill_description(path: Path) -> str:
+    """Public helper: first description line from a SKILL.md file."""
+    return _skill_description(path)
+
+
+def skill_index(*, include_disabled: bool = False) -> list[SkillInfo]:
     """List installed skills with descriptions from AGENTS.md or SKILL.md."""
     skills_dir = local_ai.get_config().skills_dir
     if not skills_dir.is_dir():
         return []
     descriptions = _agents_descriptions()
+    disabled = set() if include_disabled else disabled_skill_names()
     items: list[SkillInfo] = []
     try:
         entries = sorted(skills_dir.iterdir(), key=lambda path: path.name)
@@ -193,6 +207,8 @@ def skill_index() -> list[SkillInfo]:
         return []
     for entry in entries:
         if not entry.is_dir() or not local_ai.SKILL_NAME_RE.fullmatch(entry.name):
+            continue
+        if entry.name in disabled:
             continue
         path = entry / "SKILL.md"
         if not path.is_file():
@@ -202,11 +218,11 @@ def skill_index() -> list[SkillInfo]:
     return items
 
 
-def known_skill(skill: str) -> bool:
+def known_skill(skill: str, *, include_disabled: bool = False) -> bool:
     name = (skill or "").strip()
     if not local_ai.SKILL_NAME_RE.fullmatch(name):
         return False
-    return any(item.name == name for item in skill_index())
+    return any(item.name == name for item in skill_index(include_disabled=include_disabled))
 
 
 def _tokens(text: str) -> set[str]:
@@ -266,7 +282,7 @@ def mcp_context() -> tuple[str, list[str]]:
     names: list[str] = []
     for name in sorted(servers):
         entry = servers[name]
-        if not isinstance(entry, dict):
+        if not isinstance(entry, dict) or entry.get("enabled") is False:
             continue
         names.append(str(name))
         command = str(entry.get("command") or entry.get("url") or "").strip()

@@ -20,5 +20,5 @@
     "@tauri-apps/cli": "^2.13.1",
     "vite": "^7.0.0"
   },
-  "description": "Proxima v1.1 desktop client for local files and the Tailscale backend."
+  "description": "Proxima v1.1 desktop client for local files and the LAN backend."
 }

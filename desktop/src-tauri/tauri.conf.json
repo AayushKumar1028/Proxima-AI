@@ -32,7 +32,7 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "Proxima desktop studio v1.1",
-    "longDescription": "Proxima v1.1 desktop client: rewrite local website files and save decks, study kits, STL parts, and Python snippets from your Proxima backend over Tailscale.",
+    "longDescription": "Proxima v1.1 desktop client: first-launch onboarding, single chat, local website rewrites, decks, study kits, STL parts, and Python snippets from your Proxima backend on your local network.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

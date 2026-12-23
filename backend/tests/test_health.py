@@ -15,25 +15,47 @@ def test_health_endpoint(client):
     assert data["memory"] is False
 
 
-def test_cors_allows_local_and_tailscale_origins(client):
-    for origin in ("http://localhost:5173", "http://127.0.0.1:8000", "http://100.123.97.38:8000"):
+LAN_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:8000",
+    "http://192.168.1.20:8000",
+    "http://192.168.0.5:8000",
+    "http://10.0.0.42:8000",
+    "http://172.16.4.9:8000",
+    "http://172.31.255.1:8000",
+    "http://169.254.10.2:8000",
+    "http://proxima.local:8000",
+    "http://100.123.97.38:8000",  # optional Tailscale CGNAT range still works
+)
+
+
+def test_cors_allows_local_and_lan_origins(client):
+    for origin in LAN_ORIGINS:
         response = client.get("/api/health", headers={"Origin": origin})
         assert response.status_code == 200
         assert response.headers.get("access-control-allow-origin") == origin
     preflight = client.options(
         "/api/chat",
         headers={
-            "Origin": "http://100.123.97.38:8000",
+            "Origin": "http://192.168.1.20:8000",
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type",
         },
     )
     assert preflight.status_code in (200, 204)
-    assert preflight.headers.get("access-control-allow-origin") == "http://100.123.97.38:8000"
+    assert preflight.headers.get("access-control-allow-origin") == "http://192.168.1.20:8000"
 
 
 def test_cors_rejects_untrusted_origins(client):
-    for origin in ("https://evil.example", "http://100.128.0.5:8000", "http://100.63.1.1:8000"):
+    for origin in (
+        "https://evil.example",
+        "http://8.8.8.8:8000",
+        "http://172.32.0.1:8000",
+        "http://192.169.1.5:8000",
+        "http://100.128.0.5:8000",
+        "http://100.63.1.1:8000",
+        "http://notlocal.evil",
+    ):
         response = client.get("/api/health", headers={"Origin": origin})
         assert response.status_code == 200
         assert response.headers.get("access-control-allow-origin") is None
@@ -57,7 +79,7 @@ def test_index_and_manifest_served(client):
     assert manifest.status_code == 200
     sw = client.get("/sw.js")
     assert sw.status_code == 200
-    assert "proxima-v4" in sw.text
+    assert "proxima-v5" in sw.text
 
 
 def test_vendor_three_is_local(client):

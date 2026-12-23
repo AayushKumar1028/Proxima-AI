@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>Proxima — Local AI studio</title>
-<meta name="description" content="Proxima: one calm chat that routes to slide decks, study kits, 3D CAD, research briefs, and a local Python sandbox. Zero API keys.">
+<title>Proxima — LAN AI studio</title>
+<meta name="description" content="Proxima: one calm chat on your home network. Free browser AI workers first, local Ollama last. Slide decks, study kits, 3D CAD, research briefs, and a local Python sandbox. Zero API keys.">
 <meta name="theme-color" content="#0e0e0e">
 <meta name="application-name" content="Proxima">
 <meta name="mobile-web-app-capable" content="yes">
@@ -770,7 +770,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     </nav>
 
     <div class="sidebar-footer">
-      <span class="net-chip" id="net-chip" data-online="true" data-state="checking" role="status" aria-live="polite"><span class="chip-dot" aria-hidden="true"></span><span id="net-label">Checking…</span></span>
+      <span class="net-chip" id="net-chip" data-online="true" data-state="checking" role="status" aria-live="polite" title="LAN server status"><span class="chip-dot" aria-hidden="true"></span><span id="net-label">LAN · Checking…</span></span>
       <button class="sidebar-item sidebar-theme" id="theme-toggle" type="button" aria-pressed="false" aria-label="Dark mode is on. Switch to light mode.">
         <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>
         <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
@@ -810,13 +810,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
         <section class="welcome" id="welcome" aria-labelledby="welcome-title">
           <p class="welcome-kicker"><span class="kicker-line" aria-hidden="true"></span>Proxima Studio · v1.1</p>
           <h2 id="welcome-title"><span class="welcome-line">Ask once.</span><br><em class="welcome-line">Make it real.</em></h2>
-          <p class="welcome-desc">One calm chat. Proxima reads your intent and routes it to slides, study kits, 3D CAD, research, or Python. No tool menus.</p>
+          <p class="welcome-desc">One calm chat on your home network. Free browser AI workers answer first, local Ollama answers last. Proxima routes each message to slides, study kits, 3D CAD, research, or Python.</p>
           <div class="welcome-suggest" role="group" aria-label="Starter prompts">
             <button class="suggest" type="button" data-send="Explain how solar panels turn light into electricity."><span class="suggest-index" aria-hidden="true">01</span>Explain solar panels</button>
             <button class="suggest" type="button" data-send="Make a 6-slide deck on the water cycle for grade 7."><span class="suggest-index" aria-hidden="true">02</span>Slide deck on the water cycle</button>
             <button class="suggest" type="button" data-send="Compare sodium-ion and LFP batteries for home storage."><span class="suggest-index" aria-hidden="true">03</span>Compare home batteries</button>
           </div>
-          <p class="welcome-hint">Auto-route / slash commands / local memory / python sandbox</p>
+          <p class="welcome-hint">Free browser workers / Ollama fallback / slash commands / memory / python sandbox</p>
         </section>
         <div class="thread" id="thread" role="log" aria-label="Chat messages" aria-live="polite"></div>
       </div>
@@ -875,16 +875,17 @@ input:focus-visible,textarea:focus-visible{outline:none}
     <button class="dialog-tab" role="tab" id="settings-tab-local" aria-selected="false" aria-controls="settings-panel-local" data-settings-tab="local" type="button" tabindex="-1">Local AI</button>
   </div>
   <div class="dialog-body" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general">
-    <div class="setting-row"><span>Connection</span><strong id="settings-connection">Local · Checking…</strong></div>
+    <div class="setting-row"><span>Connection</span><strong id="settings-connection">LAN · Checking…</strong></div>
     <div class="setting-row"><span>Version</span><strong id="settings-version">1.1.0</strong></div>
     <div class="setting-row"><span>Appearance</span><strong id="settings-theme">Dark</strong></div>
     <div class="setting-row"><span>Tool routing</span><strong>Auto + slash commands</strong></div>
     <div class="setting-row"><span>Python sandbox</span><strong>Local · 10 s limit</strong></div>
-    <div class="setting-row"><span>AI mode</span><strong>Web · local Ollama only</strong></div>
-    <div class="setting-row"><span>Cloud API keys</span><strong>None · Ollama only</strong></div>
+    <div class="setting-row"><span>AI mode</span><strong>Web · Playwright worker pool</strong></div>
+    <div class="setting-row"><span>Worker order</span><strong>ChatGPT · Copilot · Perplexity → saved sessions → Ollama</strong></div>
+    <div class="setting-row"><span>Cloud API keys</span><strong>None · free browser workers</strong></div>
     <div class="setting-row"><span>Prompt context</span><strong>AGENTS.md + skill + MCP + memory</strong></div>
     <div class="setting-row"><span>Storage</span><strong>Browser history + MEMORY.md</strong></div>
-    <p class="dialog-note">Proxima runs on your hardware. Web mode sends every AI request to your local Ollama model in the Local AI tab. Chats and theme stay in local storage. Preferences in the Memory tab save to backend/MEMORY.md and join every prompt. Every backend call is relative to this page, so localhost and Tailscale addresses both work.</p>
+    <p class="dialog-note">Proxima runs on your hardware and serves this page on your local network. Web mode asks free browser workers first (ChatGPT, Microsoft Copilot, Perplexity), then login providers with saved sessions (Gemini, Claude, GitHub Copilot), and local Ollama last. Chats and theme stay in local storage. Preferences in the Memory tab save to backend/MEMORY.md and join every prompt. Every backend call is relative to this page, so http://&lt;LAN-IP&gt;:8000 works from any device on your Wi-Fi.</p>
   </div>
   <div class="dialog-body" id="settings-panel-memory" role="tabpanel" aria-labelledby="settings-tab-memory" hidden>
     <p class="memory-note">Preferences saved to <code>backend/MEMORY.md</code>. Proxima adds this file to every chat, slide, study, CAD, and research prompt. Keep it short and skip private secrets.</p>
@@ -897,7 +898,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     <p class="memory-status" id="memory-status" role="status" aria-live="polite"></p>
   </div>
   <div class="dialog-body" id="settings-panel-local" role="tabpanel" aria-labelledby="settings-tab-local" hidden>
-    <p class="memory-note">Web mode sends every AI request to your local <strong>Ollama</strong> server. No cloud provider is called. AGENTS.md, the matching skill playbook, MCP server context, and memory join each system prompt.</p>
+    <p class="memory-note">Web mode asks free browser workers first: <strong>ChatGPT</strong>, <strong>Microsoft Copilot</strong>, and <strong>Perplexity</strong>. With a saved browser session on the backend it also asks <strong>Gemini</strong>, <strong>Claude</strong>, and <strong>GitHub Copilot</strong>. If every worker hits a login wall, CAPTCHA, or rate limit, local <strong>Ollama</strong> answers last. No API keys are needed. AGENTS.md, the matching skill playbook, MCP server context, and memory join each prompt.</p>
     <label class="field-label" for="ollama-model-input">Ollama model</label>
     <input id="ollama-model-input" class="memory-input memory-input-single" type="text" list="ollama-model-list" spellcheck="false" autocomplete="off" maxlength="100" placeholder="llama3.2:3b">
     <datalist id="ollama-model-list"></datalist>
@@ -1538,13 +1539,13 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (version) healthProbe.version = version;
     if (netChip && netLabel) {
       var text = healthLabel(state);
+      netLabel.textContent = 'LAN · ' + text;
       netChip.dataset.state = state;
       netChip.dataset.online = state === 'online' ? 'true' : 'false';
-      netLabel.textContent = text;
       var connection = $('settings-connection');
       if (connection) {
         var suffix = state === 'online' ? (healthProbe.version ? ' · v' + healthProbe.version : '') : '';
-        connection.textContent = (window.location.protocol === 'https:' || window.location.port ? 'Local' : 'Local') + ' · ' + text + suffix;
+        connection.textContent = 'LAN · ' + text + suffix;
       }
       if ($('settings-version') && healthProbe.version) $('settings-version').textContent = healthProbe.version;
     }
@@ -1875,6 +1876,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
   /* ---- Formatting helpers ---- */
   function providerLabel(provider) {
     if (provider === 'ollama') return 'local Ollama';
+    if (provider === 'chatgpt') return 'ChatGPT';
+    if (provider === 'ms_copilot') return 'Microsoft Copilot';
+    if (provider === 'github_copilot') return 'GitHub Copilot';
     if (provider === 'gemini') return 'Gemini';
     if (provider === 'openai') return 'OpenAI';
     if (provider === 'claude') return 'Claude';
@@ -2241,7 +2245,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     var title = chat ? chatTitle(chat) : 'New chat';
     var context = $('topbar-context');
     if (context) context.textContent = title;
-    document.title = chat && chat.messages.length ? title + ' — Proxima' : 'Proxima — Local AI studio';
+    document.title = chat && chat.messages.length ? title + ' — Proxima' : 'Proxima — LAN AI studio';
   }
   function scrollToBottom(force) {
     if (!chatScrollEl) return;

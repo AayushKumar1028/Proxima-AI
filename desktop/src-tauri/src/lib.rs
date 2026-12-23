@@ -1,6 +1,6 @@
 // Proxima desktop shell. Native file dialogs and scoped file access live in
 // tauri-plugin-dialog and tauri-plugin-fs. Backend calls use tauri-plugin-http
-// so requests reach the Dell G15 over Tailscale without webview CORS limits.
+// so requests reach the Proxima backend on your LAN without webview CORS limits.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()

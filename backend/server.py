@@ -1216,6 +1216,87 @@ async def api_routing_reset(_: str = Depends(_require_desktop_dependency)) -> di
         raise HTTPException(status_code=500, detail="Could not save the routing table. Check folder permissions.") from exc
 
 
+def _builder_orchestrate_payload(outcome: "RouteOutcome", started: float, category: str) -> dict[str, Any]:
+    """Wrap a local builder RouteOutcome in the /api/orchestrate response shape."""
+    result = outcome.result
+    resolved_category = str(result.get("category") or category)
+    target = str(result.get("target") or orchestrator.primary_target(resolved_category))
+    route_value = (
+        outcome.route_badge
+        or str(result.get("route_badge") or "")
+        or orchestrator.route_badge(resolved_category, target)
+    )
+    markdown = str(result.get("markdown") or "")
+    qa = result.get("qa") if isinstance(result.get("qa"), dict) else {}
+    if not qa:
+        qa = _local_builder_qa("", "The local worker built this result; no cloud QA rewrite ran.")
+    payload: dict[str, Any] = {
+        "id": uuid.uuid4().hex[:12],
+        "mode": "desktop",
+        "task_type": resolved_category,
+        "category": resolved_category,
+        "target": target,
+        "route_badge": route_value,
+        "provider": outcome.provider,
+        "model": result.get("model") or local_ai.get_config().ollama_model,
+        "badge": outcome.badge,
+        "draft": result.get("draft", markdown),
+        "final": result.get("final", markdown),
+        "markdown": markdown,
+        "qa": {key: value for key, value in qa.items() if key != "final"},
+        "attempted": [],
+        "fallback": False,
+        "elapsed_ms": int(max(0.0, (time.perf_counter() - started) * 1000)),
+        "artifacts": [
+            {"name": name, "mime": mime, "size": len(data)}
+            for name, mime, data in outcome.artifacts
+        ],
+    }
+    for key, value in result.items():
+        if key not in payload and key not in ("mode", "final"):
+            payload[key] = value
+    return payload
+
+
+def _builder_params(category: str, message: str, plan: dict[str, Any]) -> dict[str, Any]:
+    plan_route = plan.get("route")
+    if category == "cad" and plan_route == "model":
+        return plan["params"]
+    if category == "study" and plan_route == "study":
+        return plan["params"]
+    if category == "pptx" and plan_route == "pptx":
+        return plan["params"]
+    if category == "cad":
+        params = _model_params(message)
+        if len(_clean_text(params["prompt"])) < 3:
+            raise HTTPException(status_code=422, detail="Describe the part in a few words.")
+        return params
+    if category == "study":
+        params = _study_params(message)
+        if not _clean_text(params["topic"]):
+            raise HTTPException(status_code=422, detail="Add a study topic.")
+        return params
+    return _pptx_params(message)
+
+
+async def _orchestrate_builder(category: str, message: str, plan: dict[str, Any], started: float) -> dict[str, Any]:
+    params = _builder_params(category, message, plan)
+    try:
+        if category == "cad":
+            outcome = await _execute_model(params["prompt"], "desktop")
+        elif category == "study":
+            outcome = await _execute_study(params["topic"], params["notes"], params["count"], "desktop")
+        else:
+            outcome = await _execute_pptx(params["topic"], params["slide_count"], "desktop")
+    except ModelError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except (AIError, ValidationError) as exc:
+        raise _ai_http_error(exc) from exc
+    return _builder_orchestrate_payload(outcome, started, category)
+
+
 @app.post("/api/orchestrate")
 async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str, Any]:
     mode = _resolve_mode(request, req.mode)
@@ -1223,6 +1304,7 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
         req.message,
         req.route if req.route and req.route != "auto" else None,
         req.category,
+        mode,
     )
     if plan["route"] == "python":
         raise HTTPException(
@@ -1271,12 +1353,28 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
             "fallback": False,
             "elapsed_ms": elapsed_ms,
         }
+
+    explicit_override = req.category or (task_type if task_type in orchestrator.CATEGORY_META else None)
+    effective_category = explicit_override or plan.get("category")
+    if not effective_category and route == "chat":
+        try:
+            effective_category = await orchestrator.classify_category(req.message, route="chat")
+        except orchestrator.RoutingConfigError as exc:
+            raise _ai_http_error(exc) from exc
+    builder_category: str | None = None
+    if effective_category in ("cad", "study", "pptx"):
+        builder_category = effective_category
+    elif not explicit_override and route in ("model", "study", "pptx"):
+        builder_category = {"model": "cad", "study": "study", "pptx": "pptx"}[route]
+    if builder_category:
+        return await _orchestrate_builder(builder_category, req.message, plan, started)
+
     try:
         outcome = await orchestrator.orchestrate(
             req.message,
             route=route,
             task_type=task_type,
-            category=req.category,
+            category=effective_category,
             skill=explicit_skill,
             memory_block=_memory_block(),
         )
@@ -1894,20 +1992,42 @@ def _python_params(body: str) -> dict[str, Any]:
     return {"code": code, "timeout": 10.0}
 
 
-def _plan_chat(message: str, override: str | None = None, category: str | None = None) -> dict[str, Any]:
+def _plan_chat(
+    message: str,
+    override: str | None = None,
+    category: str | None = None,
+    mode: str = "web",
+) -> dict[str, Any]:
     text = message.strip()
     explicit_category = category if category in orchestrator.CATEGORY_META else None
     slash = _parse_slash(text)
+    forced_chat = False
+    strict_category: str | None = None
     if slash:
         route = slash["route"]
         body = slash["body"]
         if not body:
             raise HTTPException(status_code=422, detail=f"Add a message or topic after /{slash['command']}.")
+        if route == "chat":
+            forced_chat = True
     elif override and override != "auto":
         route = override
         body = text
+        if route == "chat":
+            forced_chat = True
     elif explicit_category in ("cad", "study", "pptx", "research"):
         route = "model" if explicit_category == "cad" else explicit_category
+        body = text
+    elif mode == "desktop":
+        # Desktop mode uses the single strict classifier owner. The legacy
+        # _detect_route order stays for web mode compatibility.
+        strict_category = orchestrator.classify_rules(text)
+        if strict_category == "cad":
+            route = "model"
+        elif strict_category in ("study", "pptx", "research"):
+            route = strict_category
+        else:
+            route = "chat"
         body = text
     else:
         route = _detect_route(text)
@@ -1931,10 +2051,21 @@ def _plan_chat(message: str, override: str | None = None, category: str | None =
         return {"route": "research", "params": params}
     if route == "python":
         return {"route": "python", "params": _python_params(body)}
+    chat_category = explicit_category
+    if chat_category is None and forced_chat:
+        chat_category = "general"
+    if (
+        chat_category is None
+        and mode == "desktop"
+        and not slash
+        and not (override and override != "auto")
+        and strict_category in ("code", "general")
+    ):
+        chat_category = strict_category
     return {
         "route": "chat",
         "params": {"message": str(body or text).strip()[:4000]},
-        "category": explicit_category,
+        "category": chat_category,
     }
 
 
@@ -2071,13 +2202,6 @@ async def _execute_research_brief(query: str, mode: str) -> RouteOutcome:
     return RouteOutcome(payload, [artifact], result.provider, badge)
 
 
-def _deck_validator(topic: str, count: int):
-    def validate(text: str) -> None:
-        _normalize_deck(extract_json(text), topic, count)
-
-    return validate
-
-
 def _local_builder_qa(model: str, notes: str) -> dict[str, Any]:
     return {
         "provider": "ollama",
@@ -2097,8 +2221,9 @@ async def _execute_pptx(topic: str, count: int, mode: str) -> RouteOutcome:
         # PPTX is a strict local category: local deck builder + local Ollama only.
         system = _context_system(topic, route="pptx", skill=PP_SKILL)
         result = await local_ai.ask_detailed(prompt, None, expect_json=True, system=system)
-        provider = "pptx"
-        badge = orchestrator.configured_badge("pptx")
+        target = orchestrator.primary_target("pptx")
+        provider = target if target in ("pptx", "ollama") else "pptx"
+        badge = orchestrator.route_badge("pptx", provider)
         deck = _normalize_deck(extract_json(result.text), topic, count)
         extra = {
             "draft": result.text,
@@ -2106,7 +2231,7 @@ async def _execute_pptx(topic: str, count: int, mode: str) -> RouteOutcome:
             "badge": badge,
             "route_badge": badge,
             "category": "pptx",
-            "target": "pptx",
+            "target": provider,
             "provider": provider,
             "mode": "desktop",
         }
@@ -2136,8 +2261,9 @@ async def _execute_study(topic: str, notes: str, count: int, mode: str) -> Route
         # Study is a strict local category: local /api/study builder + local Ollama only.
         system = _context_system(topic, route="study", skill=STUDY_SKILL)
         result = await local_ai.ask_detailed(prompt, None, expect_json=True, system=system)
-        provider = "study"
-        badge = orchestrator.configured_badge("study")
+        target = orchestrator.primary_target("study")
+        provider = target if target in ("study", "ollama") else "study"
+        badge = orchestrator.route_badge("study", provider)
         spec = _normalize_study(extract_json(result.text), topic, notes, count)
         extra: dict[str, Any] = {
             "draft": result.text,
@@ -2145,7 +2271,7 @@ async def _execute_study(topic: str, notes: str, count: int, mode: str) -> Route
             "badge": badge,
             "route_badge": badge,
             "category": "study",
-            "target": "study",
+            "target": provider,
             "provider": provider,
         }
     else:
@@ -2175,8 +2301,9 @@ async def _execute_model(prompt_text: str, mode: str) -> RouteOutcome:
         # CAD is a strict local category: local OpenSCAD worker + local Ollama, never Gemini.
         system = _context_system(prompt_text, route="model", skill=CAD_SKILL)
         result = await local_ai.ask_detailed(task_prompt, None, expect_json=True, system=system)
-        provider = "open"
-        badge = orchestrator.configured_badge("cad")
+        target = orchestrator.primary_target("cad")
+        provider = target if target in ("open", "ollama") else "open"
+        badge = orchestrator.route_badge("cad", provider)
         scad_source = validate_scad_source(ScadSpec.model_validate(extract_json(result.text)).scad)
         extra = {
             "draft": result.text,
@@ -2184,7 +2311,7 @@ async def _execute_model(prompt_text: str, mode: str) -> RouteOutcome:
             "badge": badge,
             "route_badge": badge,
             "category": "cad",
-            "target": "open",
+            "target": provider,
             "mode": "desktop",
         }
     else:
@@ -2415,7 +2542,7 @@ async def _run_chat_job(job_id: str) -> None:
 async def api_chat(req: ChatRequest, request: Request) -> dict[str, Any]:
     mode = _resolve_mode(request, req.mode)
     route = req.route if req.route and req.route != "auto" else None
-    plan = _plan_chat(req.message, route, req.category)
+    plan = _plan_chat(req.message, route, req.category, mode)
     job = _create_chat_job(req.message, plan, mode)
     task = asyncio.create_task(_run_chat_job(job["job_id"]))
     with _CHAT_LOCK:

@@ -250,13 +250,19 @@ def route_badge(category: str, target: str) -> str:
     return f"{meta['label'].upper()} · {target_meta['badge']}"
 
 
-def configured_badge(category: str) -> str:
-    """Route badge for the primary target currently saved for a category."""
+def primary_target(category: str) -> str:
+    """The saved primary target for a category (defaults to ollama if unknown)."""
     category = str(category or "").strip().lower()
     if category not in CATEGORY_META:
+        return "ollama"
+    return str(get_routing()[category]["primary"])
+
+
+def configured_badge(category: str) -> str:
+    """Route badge for the primary target currently saved for a category."""
+    if str(category or "").strip().lower() not in CATEGORY_META:
         return "PROXIMA · ROUTE"
-    entry = get_routing()[category]
-    return route_badge(category, entry["primary"])
+    return route_badge(category, primary_target(category))
 
 
 def _clean_routing_entry(category: str, raw: Any, base: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -372,8 +372,13 @@ def test_cad_uses_local_openscad_worker_and_never_calls_gemini(client, monkeypat
     assert data["fallback"] is False
     assert data["qa"]["status"] == "skipped"
     assert data["attempted"] == []
+    assert data["final"].startswith("Compiled ")
+    assert data["filename"].endswith(".stl")
+    assert data["scad"] == scad
+    assert data["artifacts"][0]["name"].endswith(".stl")
     assert cloud_calls == []
     assert len(local_calls) == 2
+    assert local_calls[1]["expect_json"] is True
     assert 'skill name="openscad-cad"' in local_calls[1]["system"]
 
     # /api/chat desktop keyword route model compiles locally and shows the CAD badge.
@@ -400,6 +405,20 @@ def test_cad_uses_local_openscad_worker_and_never_calls_gemini(client, monkeypat
     assert len(local_calls) == 3
     assert local_calls[2]["expect_json"] is True
     assert 'skill name="openscad-cad"' in local_calls[2]["system"]
+
+    # Choosing Ollama for CAD stays local and keeps provider/target/badge consistent.
+    swapped = client.put("/api/routing/cad", json={"primary": "ollama"}, headers=DESKTOP)
+    assert swapped.status_code == 200, swapped.text
+    ollama_response = client.post(
+        "/api/model",
+        json={"prompt": "Design a printable wall hook for a broom."},
+        headers=DESKTOP,
+    )
+    assert ollama_response.status_code == 200, ollama_response.text
+    assert ollama_response.headers["x-proxima-provider"] == "ollama"
+    assert ollama_response.headers["x-proxima-badge"] == "CAD - OLLAMA"
+    assert cloud_calls == []
+    assert len(local_calls) == 4
 
 
 def test_study_and_pptx_desktop_builders_stay_local(client, monkeypatch):
@@ -472,9 +491,52 @@ def test_study_and_pptx_desktop_builders_stay_local(client, monkeypatch):
     assert direct.headers["x-proxima-badge"] == "PPTX - LOCAL"
     deck = Presentation(io.BytesIO(direct.content))
     assert len(deck.slides) == 4
-    assert cloud_calls == []
     assert len(local_calls) == 3
+
+    # /api/orchestrate also dispatches local categories to the real builders.
+    study_orch = client.post(
+        "/api/orchestrate",
+        json={"message": "Make 5 flashcards and a quiz on photosynthesis."},
+        headers=DESKTOP,
+    )
+    assert study_orch.status_code == 200, study_orch.text
+    study_data = study_orch.json()
+    assert study_data["category"] == "study"
+    assert study_data["task_type"] == "study"
+    assert study_data["provider"] == "study"
+    assert study_data["target"] == "study"
+    assert study_data["badge"] == "STUDY · LOCAL"
+    assert study_data["route_badge"] == "STUDY · LOCAL"
+    assert study_data["qa"]["status"] == "skipped"
+    assert len(study_data["flashcards"]) == 5
+    assert study_data["filename"].endswith("-study.md")
+    assert study_data["artifacts"][0]["name"] == study_data["filename"]
+    assert study_data["final"].startswith("# Photosynthesis - Study Guide")
+
+    pptx_orch = client.post(
+        "/api/orchestrate",
+        json={"message": "Make a 6-slide deck on the water cycle for grade 7."},
+        headers=DESKTOP,
+    )
+    assert pptx_orch.status_code == 200, pptx_orch.text
+    pptx_data = pptx_orch.json()
+    assert pptx_data["category"] == "pptx"
+    assert pptx_data["task_type"] == "pptx"
+    assert pptx_data["provider"] == "pptx"
+    assert pptx_data["target"] == "pptx"
+    assert pptx_data["badge"] == "PPTX · LOCAL"
+    assert pptx_data["route_badge"] == "PPTX · LOCAL"
+    assert pptx_data["qa"]["status"] == "skipped"
+    assert pptx_data["slides"] == 6
+    assert pptx_data["filename"].endswith(".pptx")
+    assert pptx_data["artifacts"][0]["name"] == pptx_data["filename"]
+    assert pptx_data["final"].startswith("Built a 6-slide deck")
+
+    assert cloud_calls == []
+    assert len(local_calls) == 5
     assert all(call["expect_json"] is True for call in local_calls)
+    assert 'skill name="school-study-prep"' in local_calls[3]["system"]
+    assert 'skill name="powerpoint-designer"' in local_calls[4]["system"]
 
 
 def test_code_routing_chain_and_settings_swap(client, monkeypatch):
@@ -632,6 +694,56 @@ def test_general_category_balances_claude_gemini_chatgpt(client, monkeypatch):
     assert data["route_badge"] == "GENERAL · CHATGPT"
 
 
+def test_desktop_plan_uses_strict_classifier_precedence():
+    code_compare = server._plan_chat("Write a Python script to compare two CSV files.", mode="desktop")
+    assert code_compare["route"] == "chat"
+    assert code_compare["category"] == "code"
+    refactor_compare = server._plan_chat("Refactor this code and compare performance.", mode="desktop")
+    assert refactor_compare["route"] == "chat"
+    assert refactor_compare["category"] == "code"
+    assert server._plan_chat("Design a 3D printable bracket and a study guide plan.", mode="desktop")["route"] == "model"
+    assert server._plan_chat("Make a 6-slide deck comparing solar and wind.", mode="desktop")["route"] == "pptx"
+    assert server._plan_chat("Make a study guide for Python functions.", mode="desktop")["route"] == "study"
+    assert server._plan_chat("/chat Write a Python script.", mode="desktop")["category"] == "general"
+    # Web mode keeps the legacy keyword order.
+    assert server._plan_chat("Write a Python script to compare two CSV files.")["route"] == "research"
+
+
+def test_desktop_chat_and_orchestrate_code_compare_stay_code(client, monkeypatch):
+    _enable(client, "copilot", key="github_pat_test_token_1234567890")
+    _enable(client, "perplexity", key="pplx-test-secret-1234567890")
+    complete_calls = _mock_complete(monkeypatch, lambda pid, user, ej: f"{pid} draft")
+    qa_calls = _mock_qa(monkeypatch, "Polished code answer.")
+
+    for message in (
+        "Write a Python script to compare two CSV files.",
+        "Refactor this code and compare performance.",
+    ):
+        response = client.post("/api/chat", json={"message": message}, headers=DESKTOP)
+        assert response.status_code == 202
+        job = response.json()
+        assert job["route"] == "chat"
+        done = wait_for_job(client, job["job_id"])
+        assert done["status"] == "done", done
+        assert done["provider"] == "copilot"
+        assert done["route_badge"] == "CODE · COPILOT"
+        assert done["result"]["category"] == "code"
+        assert done["result"]["route_badge"] == "CODE · COPILOT"
+    assert [call["provider"] for call in complete_calls] == ["copilot", "copilot"]
+    assert len(qa_calls) == 2
+
+    data = client.post(
+        "/api/orchestrate",
+        json={"message": "Write a Python script to compare two CSV files."},
+        headers=DESKTOP,
+    ).json()
+    assert data["category"] == "code"
+    assert data["provider"] == "copilot"
+    assert data["route_badge"] == "CODE · COPILOT"
+    assert data["final"] == "Polished code answer."
+    assert [call["provider"] for call in complete_calls] == ["copilot", "copilot", "copilot"]
+
+
 def test_ambiguous_chat_uses_local_classifier_and_category_override(client, monkeypatch):
     _enable(client, "copilot", key="github_pat_test_token_1234567890")
     _enable(client, "perplexity", key="pplx-test-secret-1234567890")
@@ -751,6 +863,7 @@ def test_desktop_has_routing_settings_and_monospace_route_badge():
         "done.route_badge",
         "route-badge",
         "chat-badge",
+        "keepStatus",
     ):
         assert marker in js, marker
     assert "route_badge" in js

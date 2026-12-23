@@ -699,7 +699,7 @@ async function persistRoute(categoryId, update, okMessage) {
     setStatus(dom.routingStatus, okMessage || "Routing saved. New requests use this route.", "ok");
   } catch (error) {
     setStatus(dom.routingStatus, `Could not save route: ${errorText(error)}`, "error");
-    await loadRouting(true);
+    await loadRouting(true, { keepStatus: true });
   }
 }
 
@@ -815,28 +815,34 @@ function renderRoutingTable() {
   categories.forEach((category) => table.appendChild(buildRoutingRow(category)));
 }
 
-async function loadRouting(force = false) {
+async function loadRouting(force = false, options = {}) {
   if (state.routingLoaded && !force) return;
-  setStatus(dom.routingStatus, "Loading routing table from the backend…", "loading", { spinner: true });
+  if (!options.keepStatus) {
+    setStatus(dom.routingStatus, "Loading routing table from the backend…", "loading", { spinner: true });
+  }
   try {
     const response = await apiFetch("/api/routing", { cache: "no-store" }, 20000);
     state.routing = await response.json();
     state.routingLoaded = true;
     renderRoutingTable();
-    setStatus(
-      dom.routingStatus,
-      "Changes save immediately on the backend machine. Ollama is always the final fallback.",
-      "info",
-    );
+    if (!options.keepStatus) {
+      setStatus(
+        dom.routingStatus,
+        "Changes save immediately on the backend machine. Ollama is always the final fallback.",
+        "info",
+      );
+    }
   } catch (error) {
     state.routing = null;
     state.routingLoaded = false;
     if (dom.routingTable) dom.routingTable.replaceChildren();
-    setStatus(
-      dom.routingStatus,
-      `Routing table needs a reachable desktop-mode backend. ${errorText(error)}`,
-      "error",
-    );
+    if (!options.keepStatus) {
+      setStatus(
+        dom.routingStatus,
+        `Routing table needs a reachable desktop-mode backend. ${errorText(error)}`,
+        "error",
+      );
+    }
   }
 }
 
@@ -855,7 +861,7 @@ async function resetAllRoutes() {
     setStatus(dom.routingStatus, "Every category is back on its default route.", "ok");
   } catch (error) {
     setStatus(dom.routingStatus, `Could not reset routing: ${errorText(error)}`, "error");
-    await loadRouting(true);
+    await loadRouting(true, { keepStatus: true });
   }
 }
 

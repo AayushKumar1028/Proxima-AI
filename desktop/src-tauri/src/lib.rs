@@ -1169,6 +1169,122 @@ fn desktop_open_download(app: AppHandle, filename: String) -> Result<(), String>
         .map_err(|error| format!("Could not open {name}: {error}"))
 }
 
+fn appdata_root(app: &AppHandle) -> Result<PathBuf, String> {
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not find the local AppData directory: {error}"))?;
+    Ok(base.join("proxima"))
+}
+
+fn directory_usage(dir: &Path, depth: usize, state: &mut (u64, u64, u64)) {
+    if depth > 24 {
+        return;
+    }
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(_) => return,
+    };
+    for entry in entries.flatten() {
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(_) => continue,
+        };
+        // Never follow symlinks or junctions while measuring disk usage.
+        if file_type.is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        if file_type.is_dir() {
+            state.2 += 1;
+            directory_usage(&path, depth + 1, state);
+        } else if file_type.is_file() {
+            state.1 += 1;
+            if let Ok(meta) = entry.metadata() {
+                state.0 = state.0.saturating_add(meta.len());
+            }
+        }
+    }
+}
+
+fn path_usage(dir: &Path) -> (u64, u64, u64) {
+    let mut state = (0u64, 0u64, 0u64);
+    if dir.is_dir() {
+        directory_usage(dir, 0, &mut state);
+    }
+    state
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppDataUsage {
+    total_bytes: u64,
+    file_count: u64,
+    folder_count: u64,
+    sessions_bytes: u64,
+    skills_bytes: u64,
+    cache_bytes: u64,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CacheClearResult {
+    removed_bytes: u64,
+    removed_files: u64,
+    existed: bool,
+}
+
+#[tauri::command]
+async fn desktop_appdata_usage(app: AppHandle) -> Result<AppDataUsage, String> {
+    let root = appdata_root(&app)?;
+    let (total_bytes, file_count, folder_count) = path_usage(&root);
+    Ok(AppDataUsage {
+        total_bytes,
+        file_count,
+        folder_count,
+        sessions_bytes: path_usage(&root.join("sessions")).0,
+        skills_bytes: path_usage(&root.join("skills")).0,
+        cache_bytes: path_usage(&root.join("cache")).0,
+    })
+}
+
+#[tauri::command]
+async fn desktop_open_appdata_folder(app: AppHandle) -> Result<(), String> {
+    let root = appdata_root(&app)?;
+    fs::create_dir_all(&root)
+        .map_err(|error| format!("Could not prepare the local AppData folder: {error}"))?;
+    #[cfg(target_os = "windows")]
+    let spawned = Command::new("explorer").arg(&root).spawn();
+    #[cfg(target_os = "macos")]
+    let spawned = Command::new("open").arg(&root).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let spawned = Command::new("xdg-open").arg(&root).spawn();
+    spawned
+        .map(|_| ())
+        .map_err(|error| format!("Could not open the local AppData folder: {error}"))
+}
+
+#[tauri::command]
+async fn desktop_clear_cache(app: AppHandle) -> Result<CacheClearResult, String> {
+    let root = appdata_root(&app)?;
+    let cache_dir = root.join("cache");
+    if !cache_dir.is_dir() {
+        return Ok(CacheClearResult {
+            removed_bytes: 0,
+            removed_files: 0,
+            existed: false,
+        });
+    }
+    let (removed_bytes, removed_files, _) = path_usage(&cache_dir);
+    fs::remove_dir_all(&cache_dir)
+        .map_err(|error| format!("Could not clear the local cache folder: {error}"))?;
+    Ok(CacheClearResult {
+        removed_bytes,
+        removed_files,
+        existed: true,
+    })
+}
+
 #[tauri::command]
 fn desktop_set_tray_status(
     status: String,
@@ -1342,7 +1458,10 @@ pub fn run() {
             desktop_set_quick_launch_shortcut,
             desktop_set_tray_status,
             desktop_save_download,
-            desktop_open_download
+            desktop_open_download,
+            desktop_appdata_usage,
+            desktop_open_appdata_folder,
+            desktop_clear_cache
         ])
         .run(tauri::generate_context!())
         .expect("error while running Proxima");

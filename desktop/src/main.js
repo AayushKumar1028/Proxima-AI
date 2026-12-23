@@ -31,6 +31,11 @@ import {
   validateScadSource,
 } from "../../web/js/local-stl.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
+import {
+  buildDebugReport,
+  formatDiagnosticBytes,
+  redactDiagnosticText,
+} from "./diagnostics.js";
 
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.3.0";
@@ -128,6 +133,10 @@ const state = {
     offlineDismissed: false,
     checking: false,
     pendingProbe: null,
+    latencyMs: null,
+    backendVersion: "",
+    checkedAt: null,
+    probeFailed: false,
   },
   desktop: {
     minimizeToTray: true,
@@ -154,6 +163,7 @@ const state = {
   hostLoading: false,
   hostError: "",
   providerSessions: {},
+  providerSessionsLoaded: false,
   providerLocalMessages: {},
   pluginScope: { wizard: "my-skills", settings: "my-skills" },
   pluginMessages: {
@@ -180,6 +190,28 @@ const state = {
     downloaded: 0,
     total: 0,
     focusReturn: null,
+  },
+  diagnostics: {
+    active: false,
+    timer: null,
+    tick: 0,
+    lastRefreshAt: null,
+    copyTimer: null,
+    version: { status: "idle", checkedAt: null, availableVersion: "", message: "" },
+    appData: {
+      status: "idle",
+      totalBytes: 0,
+      fileCount: 0,
+      folderCount: 0,
+      sessionsBytes: 0,
+      skillsBytes: 0,
+      cacheBytes: 0,
+      detail: "",
+      checkedAt: null,
+    },
+    openscad: { status: "idle", detail: "", checkedAt: null, durationMs: null },
+    pptxgenjs: { status: "idle", detail: "", checkedAt: null, durationMs: null },
+    pending: { openscad: null, pptx: null, appData: null },
   },
 };
 
@@ -217,6 +249,38 @@ const DOM_IDS = {
   aboutCurrentVersion: "about-current-version",
   aboutCheckUpdates: "about-check-updates",
   aboutUpdateStatus: "about-update-status",
+  systemDiagnostics: "system-diagnostics",
+  systemDiagnosticsRefresh: "system-diagnostics-refresh",
+  systemClearCache: "system-clear-cache",
+  systemResetConnection: "system-reset-connection",
+  systemOpenAppdata: "system-open-appdata",
+  systemCopyReport: "system-copy-report",
+  systemActionStatus: "system-action-status",
+  diagVersion: "diag-version",
+  diagVersionState: "diag-version-state",
+  diagVersionValue: "diag-version-value",
+  diagVersionDetail: "diag-version-detail",
+  diagAppdata: "diag-appdata",
+  diagAppdataState: "diag-appdata-state",
+  diagAppdataValue: "diag-appdata-value",
+  diagAppdataDetail: "diag-appdata-detail",
+  diagOpenscad: "diag-openscad",
+  diagOpenscadState: "diag-openscad-state",
+  diagOpenscadValue: "diag-openscad-value",
+  diagOpenscadDetail: "diag-openscad-detail",
+  diagPptx: "diag-pptx",
+  diagPptxState: "diag-pptx-state",
+  diagPptxValue: "diag-pptx-value",
+  diagPptxDetail: "diag-pptx-detail",
+  diagBackend: "diag-backend",
+  diagBackendState: "diag-backend-state",
+  diagBackendValue: "diag-backend-value",
+  diagBackendDetail: "diag-backend-detail",
+  diagProviders: "diag-providers",
+  diagProvidersState: "diag-providers-state",
+  diagProvidersValue: "diag-providers-value",
+  diagProvidersDetail: "diag-providers-detail",
+  diagProvidersList: "diag-providers-list",
   updateToast: "update-toast",
   updateCurrentVersion: "update-current-version",
   updateNewVersion: "update-new-version",
@@ -780,6 +844,7 @@ function updateConnectionUI(mode, activeUrl) {
   } else if (mode === "offline") {
     if (!state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
   }
+  renderSystemDiagnostics();
 }
 function setBackendHealth(health) {
   if (!dom.backendChip) return;
@@ -876,6 +941,11 @@ function offlineError() {
 }
 
 async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
+  const startedAt = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+  const elapsed = () => {
+    const now = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+    return Math.max(1, Math.round(now - startedAt));
+  };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const request = (path) =>
@@ -894,11 +964,11 @@ async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
         const health = await readJsonSafe(healthResponse);
         if (health && (health.service === "proxima" || health.status === "ok")) {
           const version = typeof health.version === "string" && health.version ? ` v${health.version}` : "";
-          return { ok: true, url, label: `Proxima${version}`, version, status: healthResponse.status };
+          return { ok: true, url, label: `Proxima${version}`, version, status: healthResponse.status, latency: elapsed() };
         }
       }
     } catch {
-      if (controller.signal.aborted) return { ok: false, url, label: "", status: 0 };
+      if (controller.signal.aborted) return { ok: false, url, label: "", status: 0, version: "", latency: null };
     }
     // Older backends only serve the PWA manifest; keep them working.
     if (healthStatus === 404 || healthStatus === 0) {
@@ -907,14 +977,21 @@ async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
         if (manifestResponse.ok) {
           const manifest = await readJsonSafe(manifestResponse);
           if (manifest && typeof manifest.name === "string" && manifest.name.trim()) {
-            return { ok: true, url, label: manifest.name.trim().split("—")[0].trim() || "Proxima backend", version: "", status: healthStatus };
+            return {
+              ok: true,
+              url,
+              label: manifest.name.trim().split("—")[0].trim() || "Proxima backend",
+              version: "",
+              status: healthStatus,
+              latency: elapsed(),
+            };
           }
         }
       } catch {
         /* fall through as unreachable */
       }
     }
-    return { ok: false, url, label: "", version: "", status: healthStatus };
+    return { ok: false, url, label: "", version: "", status: healthStatus, latency: null };
   } finally {
     clearTimeout(timer);
   }
@@ -930,29 +1007,41 @@ async function resolveBackendConnection(options = {}) {
   }
   state.connection.checking = true;
   const run = (async () => {
+    const record = (report, mode) => {
+      const connected = mode === "home" || mode === "tailscale";
+      state.connection.latencyMs =
+        connected && report && Number.isFinite(report.latency) ? Math.max(1, Math.round(report.latency)) : null;
+      state.connection.backendVersion = connected && report ? String(report.version || "").trim().replace(/^v/i, "") : "";
+      state.connection.checkedAt = Date.now();
+      state.connection.probeFailed = false;
+    };
     let report = await probeBackendForTest(primary, BACKEND_PROBE_TIMEOUT_MS);
     if (report.ok) {
+      record(report, "home");
       setActiveBackendUrl(primary, "home");
       hideBackendBanner();
-      return { ok: true, url: primary, mode: "home", version: report.version };
+      return { ok: true, url: primary, mode: "home", version: report.version, latency: state.connection.latencyMs };
     }
     if (fallback && fallback !== primary) {
       report = await probeBackendForTest(fallback, BACKEND_PROBE_TIMEOUT_MS);
       if (report.ok) {
+        record(report, "tailscale");
         setActiveBackendUrl(fallback, "tailscale");
         hideBackendBanner();
-        return { ok: true, url: fallback, mode: "tailscale", version: report.version };
+        return { ok: true, url: fallback, mode: "tailscale", version: report.version, latency: state.connection.latencyMs };
       }
     }
     const defaultOnly = options.startup === true && !fallback && primary === DEFAULT_BACKEND_URL;
     if (defaultOnly) {
+      record(null, "local");
       state.connection.localMode = false;
       state.connection.offlineDismissed = false;
       setActiveBackendUrl(primary, "local");
       hideOfflineBanner();
       syncTrayConnectionStatus(false);
-      return { ok: false, url: primary, mode: "local", version: "" };
+      return { ok: false, url: primary, mode: "local", version: "", latency: null };
     }
+    record(null, "offline");
     if (options.showBanner !== false) state.connection.localMode = false;
     state.connection.offlineDismissed = false;
     setActiveBackendUrl(primary, "offline");
@@ -960,7 +1049,7 @@ async function resolveBackendConnection(options = {}) {
     if (options.manual && dom.settingsStatus) {
       setStatus(dom.settingsStatus, `${OFFLINE_MESSAGE}. Local tools still work. Check the host, Wi-Fi, or Tailscale, then press Retry.`, "warn");
     }
-    return { ok: false, url: primary, mode: "offline", version: "" };
+    return { ok: false, url: primary, mode: "offline", version: "", latency: null };
   })();
   state.connection.pendingProbe = run;
   try {
@@ -968,6 +1057,7 @@ async function resolveBackendConnection(options = {}) {
   } finally {
     state.connection.pendingProbe = null;
     state.connection.checking = false;
+    renderSystemDiagnostics();
   }
 }
 async function retryBackendFromBanner(rawUrl, statusNode, button) {
@@ -2402,27 +2492,39 @@ async function invokeLocal(command, args) {
   return await invoke(command, args);
 }
 
+let providerSessionsPromise = null;
+
 async function loadProviderSessions() {
-  const sessions = {};
-  for (const item of LOCAL_LOGIN_PROVIDERS) {
-    if (!isTauriRuntime()) {
-      sessions[item.key] = defaultSession(item.key);
-      continue;
+  if (providerSessionsPromise) return providerSessionsPromise;
+  providerSessionsPromise = (async () => {
+    const sessions = {};
+    for (const item of LOCAL_LOGIN_PROVIDERS) {
+      if (!isTauriRuntime()) {
+        sessions[item.key] = defaultSession(item.key);
+        continue;
+      }
+      try {
+        const result = await invoke("provider_session_status", { provider: item.key });
+        sessions[item.key] = sessionFromResult(item.key, result);
+      } catch {
+        sessions[item.key] = defaultSession(item.key);
+      }
     }
-    try {
-      const result = await invoke("provider_session_status", { provider: item.key });
-      sessions[item.key] = sessionFromResult(item.key, result);
-    } catch {
-      sessions[item.key] = defaultSession(item.key);
-    }
+    state.providerSessions = sessions;
+    state.providerSessionsLoaded = true;
+    renderProviderSurfaces();
+  })();
+  try {
+    return await providerSessionsPromise;
+  } finally {
+    providerSessionsPromise = null;
   }
-  state.providerSessions = sessions;
-  renderProviderSurfaces();
 }
 
 function renderProviderSurfaces() {
   renderProviders();
   if (dom.onboarding && !dom.onboarding.hidden) renderWizardProviders();
+  renderSystemDiagnostics();
 }
 
 async function startProviderSignIn(key) {
@@ -2899,6 +3001,8 @@ function activateSettingsTab(name) {
     renderLocalPlugins();
     renderHostLibrary();
   }
+  if (target === "about") startSystemDiagnostics();
+  else stopSystemDiagnostics();
 }
 
 function initSettings() {
@@ -2928,6 +3032,8 @@ function initSettings() {
       if (dom.settingsBackendUrl) dom.settingsBackendUrl.value = state.backendUrl;
       dom.backendUrl.focus();
       dom.backendUrl.select();
+    } else {
+      stopSystemDiagnostics();
     }
   });
 
@@ -2959,6 +3065,7 @@ function initSettings() {
       event.preventDefault();
       dom.settingsPanel.hidden = true;
       dom.settingsToggle.setAttribute("aria-expanded", "false");
+      stopSystemDiagnostics();
       dom.settingsToggle.focus();
     }
   });
@@ -3021,6 +3128,7 @@ function initSettings() {
     dom.settingsOnboarding.addEventListener("click", () => {
       dom.settingsPanel.hidden = true;
       dom.settingsToggle.setAttribute("aria-expanded", "false");
+      stopSystemDiagnostics();
       showWizard(true);
     });
   }
@@ -3052,6 +3160,10 @@ async function retryOfflineConnection() {
 function workLocally() {
   state.connection.localMode = true;
   state.connection.offlineDismissed = true;
+  state.connection.latencyMs = null;
+  state.connection.backendVersion = "";
+  state.connection.checkedAt = Date.now();
+  state.connection.probeFailed = false;
   hideOfflineBanner();
   if (dom.backendMode) {
     dom.backendMode.textContent = "LOCAL ONLY";
@@ -3069,6 +3181,7 @@ function workLocally() {
     7000,
   );
   if (dom.chatInput) dom.chatInput.focus();
+  renderSystemDiagnostics();
 }
 
 function readMinimizeToTray() {
@@ -6908,6 +7021,7 @@ async function loadCurrentVersion() {
     state.update.currentVersion = clean;
     if (dom.aboutCurrentVersion) dom.aboutCurrentVersion.textContent = formatVersionLabel(clean);
     if (dom.updateCurrentVersion) dom.updateCurrentVersion.textContent = formatVersionLabel(clean);
+    renderSystemDiagnostics();
     return clean;
   };
   applyVersion(APP_VERSION_FALLBACK);
@@ -7055,6 +7169,13 @@ async function checkForUpdates(options = {}) {
   const silent = Boolean(options.silent);
   if (state.update.checking || state.update.downloading) return null;
   state.update.checking = true;
+  state.diagnostics.version = {
+    status: "checking",
+    checkedAt: null,
+    availableVersion: "",
+    message: silent ? "Checking GitHub Releases at startup…" : "Checking GitHub Releases for a newer signed build…",
+  };
+  renderSystemDiagnostics();
   if (dom.aboutCheckUpdates) dom.aboutCheckUpdates.disabled = true;
   if (!silent) {
     if (dom.aboutCheckUpdates) dom.aboutCheckUpdates.textContent = "Checking…";
@@ -7063,6 +7184,13 @@ async function checkForUpdates(options = {}) {
   try {
     const update = await checkUpdater({ timeout: UPDATE_CHECK_TIMEOUT_MS });
     if (!update) {
+      state.diagnostics.version = {
+        status: "ok",
+        checkedAt: Date.now(),
+        availableVersion: "",
+        message: `You are on the latest version (${formatVersionLabel(state.update.currentVersion)}).`,
+      };
+      renderSystemDiagnostics();
       if (!silent) {
         setStatus(
           dom.aboutUpdateStatus,
@@ -7083,6 +7211,16 @@ async function checkForUpdates(options = {}) {
     const current = update.currentVersion || state.update.currentVersion;
     state.update.currentVersion = current || state.update.currentVersion;
     if (dom.aboutCurrentVersion) dom.aboutCurrentVersion.textContent = formatVersionLabel(state.update.currentVersion);
+    const nextVersion = String(update.version || "").replace(/^v/i, "");
+    state.diagnostics.version = {
+      status: "update",
+      checkedAt: Date.now(),
+      availableVersion: nextVersion,
+      message: nextVersion
+        ? `v${nextVersion} is available. Use Update & Restart in the update prompt.`
+        : "A newer version is available. Use Update & Restart in the update prompt.",
+    };
+    renderSystemDiagnostics();
     if (!silent) {
       setStatus(
         dom.aboutUpdateStatus,
@@ -7093,6 +7231,14 @@ async function checkForUpdates(options = {}) {
     showUpdateToast(update, { focus: !silent });
     return update;
   } catch (error) {
+    const detail = safeDiagnosticDetail(updateErrorMessage(error), 140);
+    state.diagnostics.version = {
+      status: "error",
+      checkedAt: Date.now(),
+      availableVersion: "",
+      message: `Update check failed: ${detail}`,
+    };
+    renderSystemDiagnostics();
     // Startup checks fail silently when offline, rate-limited, or unsigned.
     if (!silent) setStatus(dom.aboutUpdateStatus, `Could not check for updates. ${updateErrorMessage(error)}`, "error");
     return null;
@@ -7102,6 +7248,7 @@ async function checkForUpdates(options = {}) {
       dom.aboutCheckUpdates.disabled = false;
       dom.aboutCheckUpdates.textContent = "Check for Updates";
     }
+    renderSystemDiagnostics();
   }
 }
 
@@ -7124,6 +7271,823 @@ function initUpdater() {
   loadCurrentVersion();
   // Non-blocking startup check: do not await, and do not show errors.
   checkForUpdates({ silent: true });
+}
+
+/* ---- System diagnostics and health check ---------------------------------- */
+
+function perfNow() {
+  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+}
+
+function diagnosticTime(timestamp) {
+  if (!timestamp) return "";
+  try {
+    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
+function safeDiagnosticDetail(value, limit = 160) {
+  const cleaned = redactDiagnosticText(String(value == null ? "" : value)).replace(/\s+/g, " ").trim();
+  return cleaned.length > limit ? `${cleaned.slice(0, limit - 1)}…` : cleaned;
+}
+
+function diagnosticErrorText(error) {
+  if (error && typeof error === "object" && typeof error.message === "string" && error.message) return error.message;
+  return String(error == null ? "Unknown error" : error);
+}
+
+function setActionStatus(message, kind = "info") {
+  setStatus(dom.systemActionStatus, message, kind);
+}
+
+function applyDiagRow(key, tone, stateLabel, value, detail) {
+  const row = dom[key];
+  if (row) row.dataset.state = tone || "idle";
+  const stateNode = dom[`${key}State`];
+  if (stateNode) stateNode.textContent = stateLabel || "";
+  const valueNode = dom[`${key}Value`];
+  if (valueNode) valueNode.textContent = value || "—";
+  const detailNode = dom[`${key}Detail`];
+  if (detailNode) detailNode.textContent = detail || "";
+}
+
+function updateDiagnosticLabel(status) {
+  if (status === "checking") return "Checking";
+  if (status === "ok") return "Up to date";
+  if (status === "update") return "Update available";
+  if (status === "error") return "Check failed";
+  return "Not checked";
+}
+
+function backendDiagnostic() {
+  const conn = state.connection;
+  const mode = conn.mode || "checking";
+  const label = backendModeLabel(mode);
+  const latency = Number(conn.latencyMs);
+  const latencyKnown = conn.latencyMs != null && Number.isFinite(latency) && latency >= 0;
+  const latencyText = latencyKnown ? `${Math.max(1, Math.round(latency))} ms` : "—";
+  const backendVersion = conn.backendVersion ? `Proxima backend v${String(conn.backendVersion).replace(/^v/i, "")}` : "";
+  if (mode === "home" || mode === "tailscale") {
+    if (conn.probeFailed) {
+      return {
+        tone: "error",
+        stateLabel: "Unreachable",
+        value: `${label} · latency —`,
+        detail: "The active host did not answer the last latency probe. Press Reset Failed Connection to re-route.",
+        modeLabel: label,
+        latencyMs: null,
+        version: "",
+      };
+    }
+    const checked = diagnosticTime(conn.checkedAt);
+    return {
+      tone: "ok",
+      stateLabel: "Connected",
+      value: `${label} · latency ${latencyText}`,
+      detail: `${checked ? `Checked at ${checked}` : "Latency measured live"}${backendVersion ? ` · ${backendVersion}` : ""}.`,
+      modeLabel: label,
+      latencyMs: latencyKnown ? Math.round(latency) : null,
+      version: conn.backendVersion || "",
+    };
+  }
+  if (mode === "local") {
+    return {
+      tone: "idle",
+      stateLabel: "Local only",
+      value: "LOCAL ONLY · latency —",
+      detail: "No host configured. Local STL, PPTX, skills, and cached chat work on this device.",
+      modeLabel: label,
+      latencyMs: null,
+      version: "",
+    };
+  }
+  if (mode === "offline") {
+    return {
+      tone: "error",
+      stateLabel: "Host unreachable",
+      value: "OFFLINE · latency —",
+      detail: "Home LAN and Tailscale hosts did not answer. Choose LOCAL ONLY in the offline banner, or press Reset Failed Connection.",
+      modeLabel: label,
+      latencyMs: null,
+      version: "",
+    };
+  }
+  return {
+    tone: conn.checking || mode === "checking" ? "working" : "idle",
+    stateLabel: "Checking",
+    value: `${label} · latency —`,
+    detail: "Probing the Proxima host for the active route.",
+    modeLabel: label,
+    latencyMs: null,
+    version: "",
+  };
+}
+
+function renderDiagnosticProviders(nonTauri, loaded) {
+  const list = dom.diagProvidersList;
+  if (!list) return;
+  const rows = LOCAL_LOGIN_PROVIDERS.map((item) => {
+    if (nonTauri) return { key: item.key, label: item.label, tone: "idle", stateLabel: "Desktop only" };
+    if (!loaded) return { key: item.key, label: item.label, tone: "idle", stateLabel: "Checking…" };
+    const session = getProviderSession(item.key);
+    let tone = "idle";
+    let stateLabel = providerSessionLabel(session.status).replace(/…$/, "");
+    if (session.status === "connected") tone = "ok";
+    else if (session.status === "session_expired") tone = "warn";
+    else if (session.status === "signing_in") tone = "working";
+    return { key: item.key, label: item.label, tone, stateLabel };
+  });
+  const signature = rows.map((row) => `${row.key}:${row.tone}:${row.stateLabel}`).join("|");
+  if (list.dataset.signature === signature) return;
+  list.dataset.signature = signature;
+  const fragment = document.createDocumentFragment();
+  rows.forEach((row) => {
+    const chip = document.createElement("div");
+    chip.className = "diag-provider";
+    chip.dataset.provider = row.key;
+    chip.dataset.tone = row.tone;
+    chip.setAttribute("role", "listitem");
+    chip.title = `${row.label}: ${row.stateLabel}`;
+    const dot = document.createElement("span");
+    dot.className = "diag-provider-dot";
+    dot.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span");
+    name.className = "diag-provider-name";
+    name.textContent = row.label;
+    const stateNode = document.createElement("span");
+    stateNode.className = "diag-provider-state";
+    stateNode.textContent = row.stateLabel;
+    chip.append(dot, name, stateNode);
+    fragment.appendChild(chip);
+  });
+  list.replaceChildren(fragment);
+}
+
+function applyEngineRow(key, engine, label) {
+  if (engine.status === "ready") applyDiagRow(key, "ok", "Ready", label, engine.detail || "Local probe passed.");
+  else if (engine.status === "checking") applyDiagRow(key, "working", "Probing", label, engine.detail || "Running a local readiness probe…");
+  else if (engine.status === "error") applyDiagRow(key, "error", "Unavailable", label, engine.detail || "Local readiness probe failed.");
+  else applyDiagRow(key, "idle", "Not checked", label, engine.detail || "Open this tab to run a local readiness probe.");
+}
+
+function renderSystemDiagnostics() {
+  if (!dom.diagVersion || !dom.diagAppdata) return;
+
+  const versionInfo = state.diagnostics.version || { status: "idle" };
+  const versionValue = formatVersionLabel(state.update.currentVersion || APP_VERSION_FALLBACK);
+  const versionChecked = diagnosticTime(versionInfo.checkedAt);
+  let versionTone = "idle";
+  let versionState = "Not checked";
+  let versionDetail = "Startup update check runs when the desktop app opens.";
+  if (versionInfo.status === "checking") {
+    versionTone = "working";
+    versionState = "Checking";
+    versionDetail = versionInfo.message || "Checking GitHub Releases for a newer signed build…";
+  } else if (versionInfo.status === "ok") {
+    versionTone = "ok";
+    versionState = "Up to date";
+    versionDetail = `${versionChecked ? `Checked at ${versionChecked} · ` : ""}${versionInfo.message || "You are on the latest version."}`;
+  } else if (versionInfo.status === "update") {
+    versionTone = "update";
+    versionState = "Update available";
+    versionDetail = `${versionChecked ? `Checked at ${versionChecked} · ` : ""}${versionInfo.message || "A newer version is available."}`;
+  } else if (versionInfo.status === "error") {
+    versionTone = "error";
+    versionState = "Check failed";
+    versionDetail = `${versionChecked ? `Checked at ${versionChecked} · ` : ""}${versionInfo.message || "Could not reach the release feed."}`;
+  }
+  applyDiagRow("diagVersion", versionTone, versionState, versionValue, versionDetail);
+
+  const appData = state.diagnostics.appData;
+  if (appData.status === "unavailable") {
+    applyDiagRow(
+      "diagAppdata",
+      "idle",
+      "Desktop only",
+      "Browser preview",
+      appData.detail || "AppData usage is measured by the installed desktop app.",
+    );
+  } else if (appData.status === "checking") {
+    applyDiagRow("diagAppdata", "working", "Measuring", "—", "Measuring local AppData usage…");
+  } else if (appData.status === "ok") {
+    const parts = [
+      `${appData.fileCount} files`,
+      `${appData.folderCount} folders`,
+      `Cache ${formatDiagnosticBytes(appData.cacheBytes)}`,
+      `Sessions ${formatDiagnosticBytes(appData.sessionsBytes)}`,
+      `Skills ${formatDiagnosticBytes(appData.skillsBytes)}`,
+    ];
+    applyDiagRow("diagAppdata", "ok", "Measured", formatDiagnosticBytes(appData.totalBytes), `${parts.join(" · ")}.`);
+  } else if (appData.status === "error") {
+    applyDiagRow("diagAppdata", "error", "Unavailable", "—", appData.detail || "Could not measure AppData usage.");
+  } else {
+    applyDiagRow("diagAppdata", "idle", "Not checked", "—", "Open this tab to measure AppData usage.");
+  }
+
+  applyEngineRow("diagOpenscad", state.diagnostics.openscad || {}, "OpenSCAD WASM");
+  applyEngineRow("diagPptx", state.diagnostics.pptxgenjs || {}, "PptxGenJS");
+
+  const backend = backendDiagnostic();
+  applyDiagRow("diagBackend", backend.tone, backend.stateLabel, backend.value, backend.detail);
+
+  const nonTauri = !isTauriRuntime();
+  const providersLoaded = state.providerSessionsLoaded || nonTauri;
+  let connectedCount = 0;
+  let expiredCount = 0;
+  let signingInCount = 0;
+  LOCAL_LOGIN_PROVIDERS.forEach((item) => {
+    const session = getProviderSession(item.key);
+    if (session.status === "connected") connectedCount += 1;
+    else if (session.status === "session_expired") expiredCount += 1;
+    else if (session.status === "signing_in") signingInCount += 1;
+  });
+  if (nonTauri) {
+    applyDiagRow(
+      "diagProviders",
+      "idle",
+      "Desktop only",
+      "Desktop app only",
+      "Local AI sessions are read from the installed desktop app.",
+    );
+  } else if (!providersLoaded) {
+    applyDiagRow("diagProviders", "working", "Checking", "—", "Reading local session markers from AppData.");
+  } else if (connectedCount > 0) {
+    applyDiagRow(
+      "diagProviders",
+      "ok",
+      `${connectedCount} connected`,
+      `${connectedCount} of ${LOCAL_LOGIN_PROVIDERS.length} providers connected`,
+      expiredCount
+        ? `${expiredCount} session${expiredCount === 1 ? "" : "s"} expired. Sign in again from Settings → Providers.`
+        : "Local session markers stay on this device. Manage them in Settings → Providers.",
+    );
+  } else if (signingInCount > 0) {
+    applyDiagRow(
+      "diagProviders",
+      "working",
+      "Signing in",
+      `0 of ${LOCAL_LOGIN_PROVIDERS.length} providers connected`,
+      "A local sign-in window is open. Finish sign-in in your browser, then refresh.",
+    );
+  } else if (expiredCount > 0) {
+    applyDiagRow(
+      "diagProviders",
+      "warn",
+      "Needs sign-in",
+      `0 of ${LOCAL_LOGIN_PROVIDERS.length} providers connected`,
+      `${expiredCount} session${expiredCount === 1 ? "" : "s"} expired. Sign in again from Settings → Providers.`,
+    );
+  } else {
+    applyDiagRow(
+      "diagProviders",
+      "idle",
+      "None connected",
+      `0 of ${LOCAL_LOGIN_PROVIDERS.length} providers connected`,
+      "No local provider sessions yet. Sign in from Settings → Providers.",
+    );
+  }
+  renderDiagnosticProviders(nonTauri, providersLoaded);
+}
+
+let backendDiagnosticsPromise = null;
+
+async function refreshBackendDiagnostics() {
+  if (backendDiagnosticsPromise) return backendDiagnosticsPromise;
+  backendDiagnosticsPromise = (async () => {
+    const conn = state.connection;
+    if (conn.pendingProbe) {
+      try {
+        await conn.pendingProbe;
+      } catch {
+        /* the pending probe reports its own result */
+      }
+      renderSystemDiagnostics();
+      return;
+    }
+    if (conn.checking || (conn.mode !== "home" && conn.mode !== "tailscale")) {
+      renderSystemDiagnostics();
+      return;
+    }
+    const url =
+      state.backendUrl ||
+      (conn.mode === "home" ? conn.primaryUrl : conn.fallbackUrl) ||
+      conn.primaryUrl ||
+      DEFAULT_BACKEND_URL;
+    let report;
+    try {
+      report = await probeBackendForTest(url, 4000);
+    } catch {
+      report = { ok: false };
+    }
+    if (conn.mode !== "home" && conn.mode !== "tailscale") return;
+    conn.checkedAt = Date.now();
+    if (report.ok) {
+      conn.latencyMs = Number.isFinite(report.latency) ? Math.max(1, Math.round(report.latency)) : null;
+      const version = String(report.version || "").trim().replace(/^v/i, "");
+      if (version) conn.backendVersion = version;
+      conn.probeFailed = false;
+      setBackendHealth("ok");
+    } else {
+      conn.latencyMs = null;
+      conn.probeFailed = true;
+      setBackendHealth("error");
+    }
+    renderSystemDiagnostics();
+  })();
+  try {
+    return await backendDiagnosticsPromise;
+  } finally {
+    backendDiagnosticsPromise = null;
+  }
+}
+
+function loadAppDataUsage(options = {}) {
+  const d = state.diagnostics;
+  if (d.pending.appData) return d.pending.appData;
+  if (!options.force && d.appData.status === "ok" && d.appData.checkedAt) return Promise.resolve(d.appData);
+  if (!isTauriRuntime()) {
+    d.appData = {
+      status: "unavailable",
+      totalBytes: 0,
+      fileCount: 0,
+      folderCount: 0,
+      sessionsBytes: 0,
+      skillsBytes: 0,
+      cacheBytes: 0,
+      detail: "AppData usage is measured by the installed desktop app.",
+      checkedAt: Date.now(),
+    };
+    renderSystemDiagnostics();
+    return Promise.resolve(d.appData);
+  }
+  d.appData = { ...d.appData, status: "checking" };
+  renderSystemDiagnostics();
+  d.pending.appData = (async () => {
+    const count = (value) => {
+      const number = Number(value);
+      return Number.isFinite(number) && number > 0 ? number : 0;
+    };
+    try {
+      const usage = await invoke("desktop_appdata_usage");
+      d.appData = {
+        status: "ok",
+        totalBytes: count(usage && (usage.totalBytes ?? usage.total_bytes)),
+        fileCount: count(usage && (usage.fileCount ?? usage.file_count)),
+        folderCount: count(usage && (usage.folderCount ?? usage.folder_count)),
+        sessionsBytes: count(usage && (usage.sessionsBytes ?? usage.sessions_bytes)),
+        skillsBytes: count(usage && (usage.skillsBytes ?? usage.skills_bytes)),
+        cacheBytes: count(usage && (usage.cacheBytes ?? usage.cache_bytes)),
+        detail: "",
+        checkedAt: Date.now(),
+      };
+    } catch (error) {
+      d.appData = {
+        status: "error",
+        totalBytes: 0,
+        fileCount: 0,
+        folderCount: 0,
+        sessionsBytes: 0,
+        skillsBytes: 0,
+        cacheBytes: 0,
+        detail: `Could not measure AppData usage: ${safeDiagnosticDetail(diagnosticErrorText(error), 120)}`,
+        checkedAt: Date.now(),
+      };
+    }
+    renderSystemDiagnostics();
+    return d.appData;
+  })();
+  return d.pending.appData.finally(() => {
+    d.pending.appData = null;
+  });
+}
+
+function probeOpenScadReadiness(options = {}) {
+  const d = state.diagnostics;
+  if (d.pending.openscad) return d.pending.openscad;
+  if (!options.force && d.openscad.status === "ready") return Promise.resolve(d.openscad);
+  const startedAt = perfNow();
+  d.openscad = { ...d.openscad, status: "checking", detail: "Compiling a 2 mm test cube locally in a WASM worker…" };
+  renderSystemDiagnostics();
+  d.pending.openscad = (async () => {
+    try {
+      const result = await compileLocalStl("cube([2, 2, 2], center = true);", {
+        workerFactory: () => new OpenScadWorker(),
+        timeoutMs: 30000,
+      });
+      const triangles = result && Number.isFinite(Number(result.triangles)) ? Number(result.triangles) : 0;
+      const elapsed = Math.max(1, Math.round(perfNow() - startedAt));
+      d.openscad = {
+        status: "ready",
+        detail: `Compiled a test cube locally${triangles ? ` (${triangles} triangles)` : ""} in ${elapsed} ms.`,
+        checkedAt: Date.now(),
+        durationMs: elapsed,
+      };
+    } catch (error) {
+      const elapsed = Math.max(1, Math.round(perfNow() - startedAt));
+      d.openscad = {
+        status: "error",
+        detail: `Local compile probe failed: ${safeDiagnosticDetail(diagnosticErrorText(error), 140)}`,
+        checkedAt: Date.now(),
+        durationMs: elapsed,
+      };
+    }
+    renderSystemDiagnostics();
+    return d.openscad;
+  })();
+  return d.pending.openscad.finally(() => {
+    d.pending.openscad = null;
+  });
+}
+
+function probePptxReadiness(options = {}) {
+  const d = state.diagnostics;
+  if (d.pending.pptx) return d.pending.pptx;
+  if (!options.force && d.pptxgenjs.status === "ready") return Promise.resolve(d.pptxgenjs);
+  const startedAt = perfNow();
+  d.pptxgenjs = { ...d.pptxgenjs, status: "checking", detail: "Loading the local presentation builder…" };
+  renderSystemDiagnostics();
+  d.pending.pptx = (async () => {
+    try {
+      const PptxGenJS = await loadPptxGenJS();
+      const deck = new PptxGenJS();
+      if (!deck || typeof deck.addSlide !== "function") {
+        throw new Error("The presentation builder did not expose addSlide().");
+      }
+      const slide = deck.addSlide();
+      if (!slide || typeof slide.addText !== "function") {
+        throw new Error("The presentation builder could not create a test slide.");
+      }
+      const elapsed = Math.max(1, Math.round(perfNow() - startedAt));
+      d.pptxgenjs = {
+        status: "ready",
+        detail: `Loaded locally and created a test slide in ${elapsed} ms.`,
+        checkedAt: Date.now(),
+        durationMs: elapsed,
+      };
+    } catch (error) {
+      const elapsed = Math.max(1, Math.round(perfNow() - startedAt));
+      d.pptxgenjs = {
+        status: "error",
+        detail: `Local export probe failed: ${safeDiagnosticDetail(diagnosticErrorText(error), 140)}`,
+        checkedAt: Date.now(),
+        durationMs: elapsed,
+      };
+    }
+    renderSystemDiagnostics();
+    return d.pptxgenjs;
+  })();
+  return d.pending.pptx.finally(() => {
+    d.pending.pptx = null;
+  });
+}
+
+function refreshSystemDiagnostics(options = {}) {
+  const d = state.diagnostics;
+  const force = Boolean(options.force);
+  const tick = Number(options.tick) || 0;
+  const heavy = force || tick === 0 || tick % 3 === 0;
+  const retryEngines = force || tick === 0 || tick % 6 === 0;
+  const tasks = [refreshBackendDiagnostics()];
+  if (heavy) {
+    tasks.push(loadAppDataUsage({ force: true }));
+    if (isTauriRuntime()) tasks.push(loadProviderSessions());
+    else renderSystemDiagnostics();
+  }
+  if (retryEngines) {
+    if (force || d.openscad.status !== "ready") tasks.push(probeOpenScadReadiness({ force }));
+    if (force || d.pptxgenjs.status !== "ready") tasks.push(probePptxReadiness({ force }));
+  }
+  return Promise.allSettled(tasks).then(() => {
+    d.lastRefreshAt = Date.now();
+    renderSystemDiagnostics();
+  });
+}
+
+function diagnosticsTick() {
+  const d = state.diagnostics;
+  if (!d.active) return;
+  d.tick = (d.tick % 12) + 1;
+  refreshSystemDiagnostics({ force: false, tick: d.tick }).catch(() => {});
+}
+
+function startSystemDiagnostics() {
+  const d = state.diagnostics;
+  if (!dom.systemDiagnostics) return;
+  if (d.active) {
+    renderSystemDiagnostics();
+    return;
+  }
+  d.active = true;
+  d.tick = 0;
+  renderSystemDiagnostics();
+  refreshSystemDiagnostics({ force: false, tick: 0 }).catch(() => {});
+  d.timer = setInterval(diagnosticsTick, 5000);
+}
+
+function stopSystemDiagnostics() {
+  const d = state.diagnostics;
+  d.active = false;
+  if (d.timer) clearInterval(d.timer);
+  d.timer = null;
+}
+
+async function manualSystemRefresh() {
+  const button = dom.systemDiagnosticsRefresh;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+  }
+  setActionStatus("Refreshing system diagnostics…", "loading");
+  try {
+    await refreshSystemDiagnostics({ force: true, tick: 0 });
+    const stamp = diagnosticTime(Date.now());
+    setActionStatus(`Diagnostics refreshed${stamp ? ` at ${stamp}` : ""}.`, "ok");
+  } catch (error) {
+    setActionStatus(`Could not refresh diagnostics: ${safeDiagnosticDetail(diagnosticErrorText(error), 140)}`, "error");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Refresh";
+    }
+  }
+}
+
+async function clearDiagnosticsCache() {
+  const button = dom.systemClearCache;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Clearing…";
+  }
+  setActionStatus("Clearing local caches…", "loading");
+  const parts = new Set();
+  try {
+    try {
+      const cachedChat = localStorage.getItem(CHAT_CACHE_STORAGE_KEY);
+      if (cachedChat !== null) {
+        localStorage.removeItem(CHAT_CACHE_STORAGE_KEY);
+        parts.add("cached chat");
+      }
+      for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+        const key = localStorage.key(index);
+        if (key && key.startsWith("proxima.cache")) {
+          localStorage.removeItem(key);
+          parts.add("preview cache");
+        }
+      }
+    } catch {
+      /* storage may be disabled */
+    }
+    try {
+      if (sessionStorage.length) {
+        sessionStorage.clear();
+        parts.add("session data");
+      }
+    } catch {
+      /* ignore */
+    }
+    if (typeof caches !== "undefined" && caches && typeof caches.keys === "function") {
+      try {
+        const names = await caches.keys();
+        let removed = false;
+        for (const name of names) {
+          if (await caches.delete(name)) removed = true;
+        }
+        if (removed) parts.add("site cache");
+      } catch {
+        /* cache storage may be unavailable */
+      }
+    }
+    let nativeError = "";
+    if (isTauriRuntime()) {
+      try {
+        const nativeCleared = await invoke("desktop_clear_cache");
+        if (nativeCleared && nativeCleared.existed) {
+          parts.add(`AppData cache (${formatDiagnosticBytes(nativeCleared.removedBytes)})`);
+        }
+      } catch (error) {
+        nativeError = diagnosticErrorText(error);
+      }
+    }
+    if (state.diagnostics.pending.appData) {
+      try {
+        await state.diagnostics.pending.appData;
+      } catch {
+        /* the earlier measurement reports its own error */
+      }
+    }
+    await loadAppDataUsage({ force: true });
+    if (nativeError) {
+      setActionStatus(
+        `Cleared browser caches, but the AppData cache folder could not be cleared: ${safeDiagnosticDetail(nativeError, 120)}`,
+        "warn",
+      );
+    } else {
+      const summary = parts.size ? [...parts].join(", ") : "nothing was cached";
+      setActionStatus(
+        `Cache cleared (${summary}). Keys, provider sessions, private skills, onboarding, and backend URLs were kept.`,
+        "ok",
+      );
+    }
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Clear Cache";
+    }
+  }
+}
+
+async function resetFailedConnection() {
+  const button = dom.systemResetConnection;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Resetting…";
+  }
+  setActionStatus("Resetting failed connection state and probing the host…", "loading");
+  state.connection.localMode = false;
+  state.connection.offlineDismissed = false;
+  state.connection.latencyMs = null;
+  state.connection.backendVersion = "";
+  state.connection.checkedAt = null;
+  state.connection.probeFailed = false;
+  hideOfflineBanner();
+  hideBackendBanner();
+  setBackendHealth("idle");
+  try {
+    if (state.connection.pendingProbe) {
+      try {
+        await state.connection.pendingProbe;
+      } catch {
+        /* the pending probe reports its own result */
+      }
+    }
+    const result = await resolveBackendConnection({ manual: true });
+    const backend = backendDiagnostic();
+    if (result && (result.mode === "home" || result.mode === "tailscale")) {
+      setActionStatus(`Connection reset. Active backend: ${backend.value}.`, "ok");
+    } else if (result && result.mode === "local") {
+      setActionStatus("Connection reset. No host configured. Active backend: LOCAL ONLY.", "ok");
+    } else {
+      setActionStatus(
+        "Connection reset. Host still unreachable. Choose LOCAL ONLY in the offline banner or check the host, Wi-Fi, or Tailscale.",
+        "warn",
+      );
+    }
+  } catch (error) {
+    setActionStatus(`Could not reset the connection: ${safeDiagnosticDetail(diagnosticErrorText(error), 140)}`, "error");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Reset Failed Connection";
+    }
+    renderSystemDiagnostics();
+  }
+}
+
+async function openAppDataFolder() {
+  const button = dom.systemOpenAppdata;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Opening…";
+  }
+  try {
+    if (!isTauriRuntime()) {
+      setActionStatus("Open AppData Folder is available in the installed desktop app.", "warn");
+      return;
+    }
+    setActionStatus("Opening the local AppData folder…", "loading");
+    await invoke("desktop_open_appdata_folder");
+    setActionStatus("Opened the local AppData folder.", "ok");
+  } catch (error) {
+    setActionStatus(`Could not open the AppData folder: ${safeDiagnosticDetail(diagnosticErrorText(error), 140)}`, "error");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Open AppData Folder";
+    }
+  }
+}
+
+function buildDiagnosticsSnapshot() {
+  const d = state.diagnostics;
+  const backend = backendDiagnostic();
+  const appData = d.appData || {};
+  const nonTauri = !isTauriRuntime();
+  const providers = LOCAL_LOGIN_PROVIDERS.map((item) => {
+    const session = getProviderSession(item.key);
+    let statusLabel;
+    if (nonTauri) statusLabel = "Desktop app only";
+    else if (!state.providerSessionsLoaded) statusLabel = "Not checked";
+    else statusLabel = providerSessionLabel(session.status).replace(/…$/, "");
+    return { key: item.key, label: item.label, status: session.status, statusLabel };
+  });
+  const updateInfo = d.version || {};
+  const appDataDetail =
+    appData.status === "ok"
+      ? `Cache ${formatDiagnosticBytes(appData.cacheBytes)} · Sessions ${formatDiagnosticBytes(appData.sessionsBytes)} · Skills ${formatDiagnosticBytes(appData.skillsBytes)}`
+      : appData.status === "checking" || !appData.status || appData.status === "idle"
+        ? "Not measured yet."
+        : appData.detail || "";
+  return {
+    generatedAt: new Date().toISOString(),
+    app: {
+      version: state.update.currentVersion || APP_VERSION_FALLBACK,
+      runtime: nonTauri ? "Browser preview" : "Tauri desktop",
+      platform:
+        (typeof navigator !== "undefined" && (navigator.platform || (navigator.userAgentData && navigator.userAgentData.platform))) ||
+        "unknown",
+    },
+    update: {
+      status: updateInfo.status || "idle",
+      statusLabel: updateDiagnosticLabel(updateInfo.status),
+      detail: updateInfo.message || (updateInfo.status === "checking" ? "Checking GitHub Releases." : "Not checked yet."),
+    },
+    appData: {
+      available: appData.status !== "unavailable",
+      totalBytes: appData.totalBytes || 0,
+      fileCount: appData.fileCount || 0,
+      folderCount: appData.folderCount || 0,
+      detail: appDataDetail,
+    },
+    engines: {
+      openscad: { status: d.openscad.status || "idle", detail: d.openscad.detail || "" },
+      pptxgenjs: { status: d.pptxgenjs.status || "idle", detail: d.pptxgenjs.detail || "" },
+    },
+    backend: {
+      modeLabel:
+        backend.tone === "error" && backend.modeLabel && state.connection.mode !== "offline"
+          ? `${backend.modeLabel} (${backend.stateLabel.toLowerCase()})`
+          : backend.modeLabel,
+      latencyMs: backend.latencyMs,
+      version: backend.version,
+    },
+    providers,
+  };
+}
+
+async function copyDebugReport() {
+  const button = dom.systemCopyReport;
+  const label = "Copy Redacted Debug Report";
+  try {
+    if (state.diagnostics.appData.status === "idle" || state.diagnostics.appData.status === "checking") {
+      try {
+        await loadAppDataUsage();
+      } catch {
+        /* the report states that AppData usage is not measured */
+      }
+    }
+    const report = buildDebugReport(buildDiagnosticsSnapshot());
+    const ok = await copyText(report);
+    if (!ok) {
+      setActionStatus("Could not copy the debug report. Check clipboard permissions and try again.", "error");
+      return;
+    }
+    const lineCount = report.trimEnd().split("\n").length;
+    setActionStatus(
+      `Copied redacted debug report (${lineCount} lines). Keys, tokens, cookies, and personal paths are stripped.`,
+      "ok",
+    );
+    if (button) {
+      button.textContent = "Copied!";
+      if (state.diagnostics.copyTimer) clearTimeout(state.diagnostics.copyTimer);
+      state.diagnostics.copyTimer = setTimeout(() => {
+        button.textContent = label;
+        state.diagnostics.copyTimer = null;
+      }, 1800);
+    }
+  } catch (error) {
+    setActionStatus(`Could not build the debug report: ${safeDiagnosticDetail(diagnosticErrorText(error), 140)}`, "error");
+  }
+}
+
+function initSystemDiagnostics() {
+  if (dom.systemDiagnosticsRefresh) {
+    dom.systemDiagnosticsRefresh.addEventListener("click", () => {
+      manualSystemRefresh();
+    });
+  }
+  if (dom.systemClearCache) {
+    dom.systemClearCache.addEventListener("click", () => {
+      clearDiagnosticsCache();
+    });
+  }
+  if (dom.systemResetConnection) {
+    dom.systemResetConnection.addEventListener("click", () => {
+      resetFailedConnection();
+    });
+  }
+  if (dom.systemOpenAppdata) {
+    dom.systemOpenAppdata.addEventListener("click", () => {
+      openAppDataFolder();
+    });
+  }
+  if (dom.systemCopyReport) {
+    dom.systemCopyReport.addEventListener("click", () => {
+      copyDebugReport();
+    });
+  }
+  renderSystemDiagnostics();
 }
 
 /* ---- Boot ---------------------------------------------------------------- */
@@ -7176,6 +8140,7 @@ function init() {
     if (dom.offlineRetry && !dom.offlineRetry.disabled) dom.offlineRetry.textContent = "Retry";
   });
   initUpdater();
+  initSystemDiagnostics();
 }
 
 if (document.readyState === "loading") {

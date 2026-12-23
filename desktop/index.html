@@ -61,7 +61,7 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
-      <button type="button" class="settings-tab" role="tab" id="settings-tab-about" aria-selected="false" aria-controls="settings-pane-about" data-settings-tab="about" tabindex="-1">About / System</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-about" aria-selected="false" aria-controls="settings-pane-about" data-settings-tab="about" tabindex="-1">System</button>
     </div>
     <div class="backend-banner settings-banner" id="settings-backend-banner" role="alert" hidden>
       <div class="backend-banner-copy"><strong>Backend unreachable</strong><span id="settings-backend-message"></span></div>
@@ -232,23 +232,93 @@
     </div>
 
     <div class="settings-pane" id="settings-pane-about" role="tabpanel" aria-labelledby="settings-tab-about" hidden>
-      <div class="settings-inner">
-        <div class="settings-copy">
-          <p class="eyebrow">This device</p>
-          <h2>About / System</h2>
-          <p>Proxima Desktop checks GitHub Releases for signed updates at startup. Nothing installs until you choose <strong>Update &amp; Restart</strong>. Update checks fail quietly when you are offline.</p>
-        </div>
-        <div class="about-card">
-          <div class="about-row">
-            <span class="about-label">Current version</span>
-            <strong class="about-version" id="about-current-version">v1.3.0</strong>
+      <div class="settings-inner system-inner">
+        <div class="system-left">
+          <div class="settings-copy">
+            <p class="eyebrow">Settings → System · this device</p>
+            <h2>System Diagnostics &amp; Health Check</h2>
+            <p>Live status for the desktop app, local engines, the active host connection, and local AI sessions. Maintenance actions keep keys, provider sessions, and private skills intact.</p>
           </div>
-          <p class="about-hint">Updates download from the official GitHub Releases feed and are verified with the app's signing key before install.</p>
-          <div class="settings-actions">
-            <button type="button" class="btn btn-primary btn-small" id="about-check-updates">Check for Updates</button>
-            <span class="inline-status" id="about-update-status" role="status" aria-live="polite">Open this tab to check for a newer version.</span>
+          <div class="about-card system-about-card">
+            <div class="about-row">
+              <span class="about-label">Current version</span>
+              <strong class="about-version" id="about-current-version">v1.3.0</strong>
+            </div>
+            <p class="about-hint">Proxima Desktop checks GitHub Releases for signed updates at startup. Nothing installs until you choose <strong>Update &amp; Restart</strong>. Update checks fail quietly when you are offline.</p>
+            <div class="settings-actions">
+              <button type="button" class="btn btn-primary btn-small" id="about-check-updates">Check for Updates</button>
+              <span class="inline-status" id="about-update-status" role="status" aria-live="polite">Open this tab to check for a newer version.</span>
+            </div>
           </div>
         </div>
+        <section class="diag-panel" id="system-diagnostics" aria-label="System diagnostics and health check">
+          <div class="diag-panel-head">
+            <div class="diag-heading">
+              <p class="eyebrow">Health check</p>
+              <h3 class="diag-title">Live diagnostics</h3>
+              <p class="diag-subtitle">Refreshes every 5 seconds while this tab is open.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-small" id="system-diagnostics-refresh">Refresh</button>
+          </div>
+          <ul class="diag-list" id="diag-list">
+            <li class="diag-row" id="diag-version" data-state="idle">
+              <span class="diag-dot" aria-hidden="true"></span>
+              <div class="diag-body">
+                <div class="diag-row-head"><span class="diag-name">App version &amp; update check</span><span class="diag-state" id="diag-version-state">Not checked</span></div>
+                <p class="diag-value" id="diag-version-value">v1.3.0</p>
+                <p class="diag-detail" id="diag-version-detail">Startup update check runs when the desktop app opens.</p>
+              </div>
+            </li>
+            <li class="diag-row" id="diag-appdata" data-state="idle">
+              <span class="diag-dot" aria-hidden="true"></span>
+              <div class="diag-body">
+                <div class="diag-row-head"><span class="diag-name">Local AppData disk usage</span><span class="diag-state" id="diag-appdata-state">Not checked</span></div>
+                <p class="diag-value" id="diag-appdata-value">—</p>
+                <p class="diag-detail" id="diag-appdata-detail">Open this tab to measure AppData usage.</p>
+              </div>
+            </li>
+            <li class="diag-row" id="diag-openscad" data-state="idle">
+              <span class="diag-dot" aria-hidden="true"></span>
+              <div class="diag-body">
+                <div class="diag-row-head"><span class="diag-name">OpenSCAD WASM engine readiness</span><span class="diag-state" id="diag-openscad-state">Not checked</span></div>
+                <p class="diag-value" id="diag-openscad-value">OpenSCAD WASM</p>
+                <p class="diag-detail" id="diag-openscad-detail">Local compile probe runs when this tab opens.</p>
+              </div>
+            </li>
+            <li class="diag-row" id="diag-pptx" data-state="idle">
+              <span class="diag-dot" aria-hidden="true"></span>
+              <div class="diag-body">
+                <div class="diag-row-head"><span class="diag-name">PptxGenJS readiness</span><span class="diag-state" id="diag-pptx-state">Not checked</span></div>
+                <p class="diag-value" id="diag-pptx-value">PptxGenJS</p>
+                <p class="diag-detail" id="diag-pptx-detail">Local export probe runs when this tab opens.</p>
+              </div>
+            </li>
+            <li class="diag-row" id="diag-backend" data-state="idle">
+              <span class="diag-dot" aria-hidden="true"></span>
+              <div class="diag-body">
+                <div class="diag-row-head"><span class="diag-name">Active backend connection</span><span class="diag-state" id="diag-backend-state">Checking…</span></div>
+                <p class="diag-value" id="diag-backend-value">Latency —</p>
+                <p class="diag-detail" id="diag-backend-detail">Probing the Proxima host.</p>
+              </div>
+            </li>
+            <li class="diag-row" id="diag-providers" data-state="idle">
+              <span class="diag-dot" aria-hidden="true"></span>
+              <div class="diag-body">
+                <div class="diag-row-head"><span class="diag-name">Local AI sessions per provider</span><span class="diag-state" id="diag-providers-state">Checking…</span></div>
+                <p class="diag-value" id="diag-providers-value">—</p>
+                <p class="diag-detail" id="diag-providers-detail">Reading local session markers from AppData.</p>
+                <div class="diag-providers" id="diag-providers-list" role="list" aria-label="Local AI session status per provider"></div>
+              </div>
+            </li>
+          </ul>
+          <div class="diag-actions" role="group" aria-label="Maintenance actions">
+            <button type="button" class="btn btn-secondary btn-small" id="system-clear-cache">Clear Cache</button>
+            <button type="button" class="btn btn-secondary btn-small" id="system-reset-connection">Reset Failed Connection</button>
+            <button type="button" class="btn btn-secondary btn-small" id="system-open-appdata">Open AppData Folder</button>
+            <button type="button" class="btn btn-primary btn-small diag-copy-btn" id="system-copy-report">Copy Redacted Debug Report</button>
+          </div>
+          <p class="inline-status diag-status" id="system-action-status" role="status" aria-live="polite"></p>
+        </section>
       </div>
     </div>
     <div class="settings-pane" id="settings-pane-providers" role="tabpanel" aria-labelledby="settings-tab-providers" hidden>

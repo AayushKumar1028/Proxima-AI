@@ -3277,6 +3277,300 @@ select:focus-visible {
   color: #ff9d8a;
 }
 
+/* Settings -> System diagnostics and health check */
+.system-inner {
+  align-items: start;
+}
+.system-left {
+  display: grid;
+  gap: 0;
+  align-content: start;
+  min-width: 0;
+}
+.system-about-card {
+  margin-top: 18px;
+}
+.diag-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: #161616;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 16px 40px rgba(0, 0, 0, 0.28);
+}
+.diag-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.diag-heading {
+  min-width: 0;
+}
+.diag-heading .eyebrow {
+  margin: 0;
+}
+.diag-title {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.diag-subtitle {
+  margin-top: 2px;
+  color: #a39d97;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.diag-list {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.diag-row {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+.diag-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #7d8791;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.035);
+  flex: none;
+}
+.diag-row[data-state="ok"] .diag-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(127, 224, 165, 0.12);
+}
+.diag-row[data-state="update"] .diag-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.14);
+}
+.diag-row[data-state="warn"] .diag-dot {
+  background: var(--warn);
+}
+.diag-row[data-state="error"] .diag-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px rgba(255, 110, 85, 0.12);
+}
+.diag-row[data-state="working"] .diag-dot {
+  background: var(--accent);
+  animation: diag-pulse 1.2s ease-in-out infinite;
+}
+@keyframes diag-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.diag-body {
+  min-width: 0;
+}
+.diag-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.diag-name {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: #a39d97;
+}
+.diag-state {
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.diag-row[data-state="ok"] .diag-state {
+  color: #8fe3b0;
+  border-color: rgba(127, 224, 165, 0.34);
+  background: rgba(127, 224, 165, 0.08);
+}
+.diag-row[data-state="update"] .diag-state {
+  color: #ffb18f;
+  border-color: rgba(255, 106, 61, 0.46);
+  background: rgba(255, 106, 61, 0.1);
+}
+.diag-row[data-state="warn"] .diag-state {
+  color: #ffd08a;
+  border-color: rgba(255, 208, 138, 0.34);
+  background: rgba(255, 208, 138, 0.08);
+}
+.diag-row[data-state="error"] .diag-state {
+  color: #ff9d8a;
+  border-color: rgba(255, 110, 85, 0.38);
+  background: rgba(255, 110, 85, 0.1);
+}
+.diag-row[data-state="working"] .diag-state {
+  color: var(--accent-hi);
+  border-color: rgba(255, 106, 61, 0.42);
+}
+.diag-value {
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.diag-detail {
+  margin-top: 2px;
+  color: #a39d97;
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.diag-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+.diag-provider {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.022);
+}
+.diag-provider-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6f7880;
+  flex: none;
+}
+.diag-provider[data-tone="ok"] .diag-provider-dot {
+  background: var(--ok);
+}
+.diag-provider[data-tone="warn"] .diag-provider-dot {
+  background: var(--warn);
+}
+.diag-provider[data-tone="working"] .diag-provider-dot {
+  background: var(--accent);
+}
+.diag-provider-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+.diag-provider-state {
+  flex: none;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
+  color: #a39d97;
+}
+.diag-provider[data-tone="ok"] .diag-provider-state {
+  color: #8fe3b0;
+}
+.diag-provider[data-tone="warn"] .diag-provider-state {
+  color: #ffd08a;
+}
+.diag-provider[data-tone="working"] .diag-provider-state {
+  color: var(--accent-hi);
+}
+.diag-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.diag-actions .btn {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+.diag-actions .diag-copy-btn {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.diag-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.diag-status[data-state="ok"] {
+  color: #8fe3b0;
+}
+.diag-status[data-state="warn"] {
+  color: #ffd08a;
+}
+.diag-status[data-state="error"] {
+  color: #ff9d8a;
+}
+.diag-status[data-state="loading"] {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .diag-panel {
+    padding: 14px;
+  }
+  .diag-actions {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diag-row[data-state="working"] .diag-dot {
+    animation: none;
+  }
+}
+
 .update-toast {
   position: fixed;
   right: 20px;

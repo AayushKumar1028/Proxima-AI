@@ -7,9 +7,10 @@ backend/providers.json
 backend/settings.json
 *.local.json
 
-# Personal persistent memory stays on the host (see backend/MEMORY.example.md)
+# Personal persistent memory and templates stay on the host (see backend/MEMORY.example.md)
 backend/MEMORY.md
 MEMORY.md
+backend/templates.json
 
 # Python & Node/Rust build artifacts
 __pycache__/

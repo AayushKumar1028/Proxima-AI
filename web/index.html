@@ -680,6 +680,79 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .memory-input-single{min-height:0;height:42px;max-height:none;resize:none;padding:9px 12px}
 .field-hint{margin:8px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.03em;line-height:1.6;color:var(--faint)}
 
+/* Templates tab + composer templates */
+#settings-panel-templates{max-height:78vh;overflow-y:auto;scrollbar-width:thin}
+.tpl-toolbar{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+.tpl-search{flex:1;min-width:0;margin:0}
+.tpl-search input{height:36px}
+.tpl-toolbar .btn{flex:none;border-radius:7px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;min-height:36px}
+.tpl-editor{display:grid;gap:6px;padding:12px;margin:4px 0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.tpl-editor[hidden]{display:none}
+.tpl-editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tpl-builtin-note{color:var(--accent-text);letter-spacing:.06em}
+.tpl-body-label{margin-top:4px}
+.tpl-body-input{min-height:132px;max-height:30vh;font-size:11px;line-height:1.6}
+.tpl-var-preview,.tpl-card-vars{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:18px;font-family:var(--mono);font-size:9.5px;line-height:1.5;color:var(--faint)}
+.tpl-var-prefix{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-right:2px}
+.tpl-var-chip{padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-family:var(--mono);font-size:9.5px;color:var(--accent-text);white-space:nowrap}
+.tpl-var-none{font-style:italic}
+.tpl-list{display:grid;border-top:1px solid var(--line);max-height:44vh;overflow-y:auto;scrollbar-width:thin;padding-right:2px}
+.tpl-card{display:grid;gap:6px;padding:11px 0;border-bottom:1px solid var(--line)}
+.tpl-card:last-child{border-bottom:0}
+.tpl-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tpl-card-title-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.tpl-card-title{font-size:13px;font-weight:600;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.tpl-badge{padding:1px 5px;border:1px solid var(--line);border-radius:4px;font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;line-height:1.5;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tpl-badge-pin{border-color:var(--accent-border);color:var(--accent-text)}
+.tpl-pin-btn{width:30px;height:30px;border-radius:7px;flex:none;margin:-4px -4px 0 0}
+.tpl-pin-btn svg{width:15px;height:15px}
+.tpl-pin-btn.is-pinned{color:var(--accent-text);background:var(--accent-soft)}
+.tpl-card-body{margin:0;font-size:12px;line-height:1.6;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tpl-card-actions{display:flex;flex-wrap:wrap;gap:6px}
+.tpl-card-actions .btn{border-radius:6px;min-height:30px;padding:4px 9px;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase}
+.tpl-danger{color:var(--danger)}
+.tpl-danger:hover{border-color:var(--danger-border);background:var(--danger-soft)}
+.tpl-empty{padding:16px 2px;font-family:var(--mono);font-size:10.5px;line-height:1.6;color:var(--faint)}
+.template-menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:37;max-height:320px;overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);scrollbar-width:thin}
+.template-menu[hidden]{display:none}
+.tpl-menu-label{padding:7px 10px 4px;font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.tpl-menu-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:7px;text-align:left}
+.tpl-menu-item:hover,.tpl-menu-item.is-active{background:var(--hover)}
+.tpl-menu-item:focus-visible{background:var(--hover);outline:2px solid var(--accent-text);outline-offset:-2px}
+.tpl-menu-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tpl-menu-title{font-size:12.5px;font-weight:550;line-height:1.4;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl-menu-sub{font-family:var(--mono);font-size:9.5px;line-height:1.45;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl-menu-key{flex:none;padding:1px 5px;border:1px solid var(--line);border-radius:4px;font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.tpl-menu-foot{margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
+.tpl-menu-manage{color:var(--muted)}
+.template-fill{position:relative;z-index:30;display:grid;gap:8px;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface)}
+.template-fill[hidden]{display:none}
+.tpl-fill-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tpl-fill-title{display:flex;align-items:center;gap:7px;min-width:0;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tpl-fill-title strong{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl-fill-cancel{width:28px;height:28px;border-radius:6px;flex:none}
+.tpl-fill-cancel svg{width:14px;height:14px}
+.tpl-fill-fields{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.tpl-fill-field{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:130px}
+.tpl-fill-field label{font-family:var(--mono);font-size:9px;letter-spacing:.04em;color:var(--accent-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpl-fill-input{width:100%;height:34px;padding:6px 9px;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:11px;line-height:1.4;outline:none;-webkit-appearance:none;appearance:none}
+.tpl-fill-input::placeholder{color:var(--faint)}
+.tpl-fill-input:focus{border-color:var(--accent-border);outline:2px solid var(--accent-text);outline-offset:1px}
+.tpl-fill-hint{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:9px;letter-spacing:.04em;line-height:1.5;color:var(--faint)}
+@media (max-width:860px){
+  .tpl-pin-btn{width:44px;height:44px;margin:-8px -6px 0 0}
+  .tpl-card-actions .btn{min-height:38px}
+  .tpl-fill-input{height:44px;font-size:16px}
+}
+@media (max-width:560px){
+  .tpl-toolbar{flex-wrap:wrap}
+  .tpl-search{flex-basis:100%}
+  .template-btn span{display:none}
+  .tpl-fill-field{flex-basis:100%;min-width:0}
+  .tpl-menu-key{display:none}
+  .template-menu{max-height:52vh}
+}
+
 /* System tab */
 .system-metrics{display:grid;margin:10px 0 0;border-top:1px solid var(--line)}
 .system-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line)}
@@ -1203,6 +1276,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
           <button class="mode-option" type="button" role="option" data-mode="python" aria-selected="false"><span class="mode-option-name">Python</span><span class="mode-option-desc">Run a snippet in the local sandbox</span></button>
           <p class="mode-menu-note">Tip: type /pptx, /study, /cad, /research, /python, or /chat at the start of a message.</p>
         </div>
+        <div class="template-menu" id="template-menu" role="menu" aria-label="Prompt templates" hidden></div>
+        <div class="template-fill" id="template-fill" aria-label="Fill template variables" hidden></div>
         <form class="form composer" id="chat-form">
           <div class="composer-box" id="composer-box">
             <div class="attachment-chips" id="attachment-chips" aria-label="Attached files" aria-live="polite" hidden></div>
@@ -1220,6 +1295,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
                   <span id="mode-label">Auto</span>
                   <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <button class="attach-btn template-btn" id="template-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="template-menu" aria-label="Open prompt templates" title="Prompt templates">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Templates</span>
                 </button>
                 <button class="attach-btn" id="attach-button" type="button" aria-label="Attach files" aria-controls="attachment-input" title="Attach PDF, DOCX, TXT, MD, CSV, PY, or image files">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.2 8.2a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.6 3.6 0 0 1 5.1 5.1l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
@@ -1241,7 +1320,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
           <p class="voice-note" id="voice-note" role="status" aria-live="polite" hidden></p>
         </form>
         <div class="composer-meta">
-          <p class="form-note">Auto-routes to slides, study, CAD, research, Python, or chat. Drop files or press Attach. Press Voice to dictate.</p>
+          <p class="form-note">Auto-routes to slides, study, CAD, research, Python, or chat. Drop files or press Attach. Type / or /t for templates.</p>
           <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
         </div>
       </div>
@@ -1259,6 +1338,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   </div>
   <div class="dialog-tabs" role="tablist" aria-label="Settings sections">
     <button class="dialog-tab" role="tab" id="settings-tab-general" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general" type="button">General</button>
+    <button class="dialog-tab" role="tab" id="settings-tab-templates" aria-selected="false" aria-controls="settings-panel-templates" data-settings-tab="templates" type="button" tabindex="-1">Templates</button>
     <button class="dialog-tab" role="tab" id="settings-tab-memory" aria-selected="false" aria-controls="settings-panel-memory" data-settings-tab="memory" type="button" tabindex="-1">Memory</button>
     <button class="dialog-tab" role="tab" id="settings-tab-local" aria-selected="false" aria-controls="settings-panel-local" data-settings-tab="local" type="button" tabindex="-1">Local AI</button>
     <button class="dialog-tab" role="tab" id="settings-tab-system" aria-selected="false" aria-controls="settings-panel-system" data-settings-tab="system" type="button" tabindex="-1">System</button>
@@ -1275,6 +1355,30 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     <div class="setting-row"><span>Prompt context</span><strong>AGENTS.md + skill + MCP + memory</strong></div>
     <div class="setting-row"><span>Storage</span><strong>Browser history + MEMORY.md</strong></div>
     <p class="dialog-note">Proxima runs on your hardware and serves this page on your local network. Web mode asks free browser workers first (ChatGPT, Microsoft Copilot, Perplexity), then login providers with saved sessions (Gemini, Claude, GitHub Copilot), and local Ollama last. Chats and theme stay in local storage. Preferences in the Memory tab save to backend/MEMORY.md and join every prompt. Every backend call is relative to this page, so http://&lt;LAN-IP&gt;:8000 works from any device on your Wi-Fi.</p>
+  </div>
+  <div class="dialog-body" id="settings-panel-templates" role="tabpanel" aria-labelledby="settings-tab-templates" hidden>
+    <div class="tpl-toolbar">
+      <div class="history-search tpl-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="template-search" type="search" placeholder="Search templates…" aria-label="Search templates" autocomplete="off" spellcheck="false">
+      </div>
+      <button class="btn btn-primary btn-small" id="template-new" type="button">+ New template</button>
+    </div>
+    <p class="memory-note">Reusable prompts for chat and tools. Type <code>{{variable}}</code> to add a fill-in field. Templates sync to <code>backend/templates.json</code> and stay cached in this browser.</p>
+    <div class="tpl-editor" id="template-editor" hidden>
+      <div class="tpl-editor-head"><span id="template-editor-mode">New template</span><span class="tpl-builtin-note" id="template-editor-builtin" hidden>Built-in · edits sync everywhere</span></div>
+      <label class="field-label" for="template-title-input">Title</label>
+      <input id="template-title-input" class="memory-input memory-input-single" type="text" maxlength="80" placeholder="Template title" autocomplete="off">
+      <label class="field-label tpl-body-label" for="template-body-input">Prompt body</label>
+      <textarea id="template-body-input" class="memory-input tpl-body-input" rows="6" maxlength="4000" spellcheck="false" placeholder="Write the prompt. Add {{topic}} or {{error}} where a value should be filled in."></textarea>
+      <div class="tpl-var-preview" id="template-editor-vars" aria-live="polite"></div>
+      <div class="memory-actions">
+        <button class="btn btn-primary btn-small" id="template-save" type="button">Save template</button>
+        <button class="btn btn-secondary btn-small" id="template-cancel" type="button">Cancel</button>
+      </div>
+    </div>
+    <p class="memory-status" id="template-status" role="status" aria-live="polite"></p>
+    <div class="tpl-list" id="template-list" role="list"></div>
   </div>
   <div class="dialog-body" id="settings-panel-memory" role="tabpanel" aria-labelledby="settings-tab-memory" hidden>
     <p class="memory-note">Preferences saved to <code>backend/MEMORY.md</code>. Proxima adds this file to every chat, slide, study, CAD, and research prompt. Keep it short and skip private secrets.</p>
@@ -2034,7 +2138,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   var settingsOpen = $('settings-toggle');
   var settingsClose = $('settings-close');
   var settingsTabs = $$('.dialog-tab');
-  var settingsPanels = ['general', 'memory', 'local', 'system'];
+  var settingsPanels = ['general', 'templates', 'memory', 'local', 'system'];
   var settingsReturnFocus = null;
   function setSettingsTab(name) {
     var tab = settingsPanels.indexOf(name) === -1 ? 'general' : name;
@@ -2047,6 +2151,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       var panel = $('settings-panel-' + key);
       if (panel) panel.hidden = tab !== key;
     });
+    if (tab === 'templates' && typeof loadTemplates === 'function') loadTemplates(true);
     if (tab === 'memory' && typeof loadMemory === 'function') loadMemory(false);
     if (tab === 'local' && typeof loadOllama === 'function') loadOllama(false);
     if (tab === 'system') {
@@ -2839,27 +2944,54 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     slashItems.forEach(function (item, index) {
       var option = el('button', 'slash-item' + (index === slashIndex ? ' is-active' : ''));
       option.type = 'button';
-      option.id = 'slash-option-' + item.cmd;
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', index === slashIndex ? 'true' : 'false');
-      option.dataset.cmd = item.cmd;
-      option.appendChild(el('span', 'slash-cmd', '/' + item.cmd));
-      option.appendChild(el('span', 'slash-desc', item.desc));
-      option.appendChild(el('span', 'slash-key', 'Enter'));
-      option.addEventListener('mousedown', function (event) { event.preventDefault(); chooseSlash(item.cmd); });
-      option.addEventListener('click', function (event) { event.preventDefault(); chooseSlash(item.cmd); });
+      if (item.kind === 'template') {
+        var tpl = item.template;
+        var vars = templateVariables(tpl.body);
+        option.id = 'slash-option-tpl-' + tpl.id;
+        option.dataset.templateId = tpl.id;
+        option.appendChild(el('span', 'slash-cmd', '/t'));
+        var desc = tpl.title;
+        if (vars.length) desc += ' · ' + vars.map(function (name) { return '{{' + name + '}}'; }).join(' ');
+        option.appendChild(el('span', 'slash-desc', desc));
+        option.appendChild(el('span', 'slash-key', vars.length ? (vars.length + (vars.length === 1 ? ' var' : ' vars')) : 'Insert'));
+      } else {
+        option.id = 'slash-option-' + item.cmd;
+        option.dataset.cmd = item.cmd;
+        option.appendChild(el('span', 'slash-cmd', '/' + item.cmd));
+        option.appendChild(el('span', 'slash-desc', item.desc));
+        option.appendChild(el('span', 'slash-key', 'Enter'));
+      }
+      option.addEventListener('mousedown', function (event) { event.preventDefault(); chooseSlash(item); });
+      option.addEventListener('click', function (event) { event.preventDefault(); chooseSlash(item); });
       slashMenu.appendChild(option);
     });
   }
   function syncSlashMenu() {
     if (!chatInput || !slashMenu) return;
     var raw = chatInput.value;
-    var match = /^\/([a-z0-9]*)$/i.exec(raw);
-    if (!match) { closeSlashMenu(false); return; }
-    var prefix = match[1].toLowerCase();
-    var items = SLASH_COMMANDS.filter(function (item) { return item.cmd.indexOf(prefix) === 0; });
-    if (!items.length || (items.length === 1 && items[0].cmd === prefix)) { closeSlashMenu(false); return; }
+    var templateMatch = /^\/t(?:\s+([\s\S]*))?$/i.exec(raw);
+    var items = [];
+    if (templateMatch) {
+      items = getSlashTemplateItems(templateMatch[1] || '');
+      if (!items.length) { closeSlashMenu(false); return; }
+    } else {
+      var match = /^\/([a-z0-9]*)$/i.exec(raw);
+      if (!match) { closeSlashMenu(false); return; }
+      var prefix = match[1].toLowerCase();
+      var commandItems = SLASH_COMMANDS.filter(function (item) { return item.cmd.indexOf(prefix) === 0; }).map(function (item) {
+        return { kind: 'command', cmd: item.cmd, desc: item.desc };
+      });
+      if (prefix === '') {
+        items = commandItems.concat(getSlashTemplateItems(''));
+      } else {
+        items = commandItems;
+        if (!items.length || (items.length === 1 && items[0].cmd === prefix)) { closeSlashMenu(false); return; }
+      }
+    }
     if (menuOpen) closeModeMenu(false);
+    if (templateMenuOpen && typeof closeTemplateMenu === 'function') closeTemplateMenu(false);
     slashItems = items;
     if (slashIndex >= slashItems.length) slashIndex = 0;
     slashOpen = true;
@@ -2867,8 +2999,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     chatInput.setAttribute('aria-expanded', 'true');
     renderSlashMenu();
   }
-  function chooseSlash(cmd) {
+  function chooseSlash(item) {
     if (!chatInput) return;
+    if (item && item.kind === 'template') {
+      closeSlashMenu(false);
+      applyTemplate(item.template);
+      return;
+    }
+    var cmd = item && item.cmd ? item.cmd : item;
     chatInput.value = '/' + cmd + ' ';
     autoGrow();
     syncModePill();
@@ -2882,6 +3020,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       syncModePill();
       slashIndex = 0;
       syncSlashMenu();
+      if (templateMenuOpen && typeof closeTemplateMenu === 'function') closeTemplateMenu(false);
       if (composerError && !composerError.hidden) showComposerError('');
       if (voiceNoteEl && !voiceNoteEl.hidden) showVoiceNote('');
     });
@@ -2889,7 +3028,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       if (slashOpen && slashItems.length) {
         if (event.key === 'ArrowDown') { event.preventDefault(); slashIndex = (slashIndex + 1) % slashItems.length; highlightSlash(); return; }
         if (event.key === 'ArrowUp') { event.preventDefault(); slashIndex = (slashIndex - 1 + slashItems.length) % slashItems.length; highlightSlash(); return; }
-        if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); chooseSlash(slashItems[slashIndex].cmd); return; }
+        if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); chooseSlash(slashItems[slashIndex]); return; }
         if (event.key === 'Escape') { event.preventDefault(); closeSlashMenu(false); return; }
       }
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -5498,6 +5637,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     showComposerError('');
     closeModeMenu(false);
     closeSlashMenu(false);
+    closeTemplateFill();
     resetSpeechControls();
     var chat = ensureActiveChat();
     var now = Date.now();
@@ -6191,6 +6331,667 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   if (systemRefreshButton) systemRefreshButton.addEventListener('click', function () { loadSystem(false); });
   var systemClearButton = $('system-clear-jobs');
   if (systemClearButton) systemClearButton.addEventListener('click', clearFinishedJobs);
+
+  /* ---- Prompt templates: Settings tab, composer picker, slash /t, localStorage sync ---- */
+  var TEMPLATES_CACHE_KEY = 'proxima-templates';
+  var TEMPLATE_RECENT_KEY = 'proxima-template-recent';
+  var TEMPLATE_TITLE_MAX = 80;
+  var TEMPLATE_BODY_MAX = 4000;
+  var DEFAULT_TEMPLATES = [
+    { id: 'explain-simply', title: 'Explain Simply', body: 'Explain {{topic}} clearly for a high-school student using one concrete analogy and a 3-bullet summary.', builtIn: true, pinned: false },
+    { id: 'debug-traceback', title: 'Debug Traceback', body: 'Analyze this error traceback, identify the exact root cause, and give the minimal fix:\n\n```\n{{error}}\n```', builtIn: true, pinned: false },
+    { id: 'study-kit-from-notes', title: 'Study Kit from Notes', body: '/study Turn these notes into a concise summary, 8 flashcards, and a 5-question quiz:\n\n{{notes}}', builtIn: true, pinned: false },
+    { id: '3d-print-bracket', title: '3D Print Bracket', body: '/cad Design a parametric OpenSCAD part for {{part}} with wall thickness {{thickness}}mm and clean mounting holes.', builtIn: true, pinned: false },
+    { id: 'compare-options', title: 'Compare Options', body: '/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.', builtIn: true, pinned: false }
+  ];
+  var TEMPLATE_PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5z"/><path d="M12 14v6"/></svg>';
+  function cloneDefaultTemplates() {
+    return DEFAULT_TEMPLATES.map(function (item) {
+      return { id: item.id, title: item.title, body: item.body, builtIn: true, pinned: false };
+    });
+  }
+  function normalizeTemplate(entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    if (typeof entry.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(entry.id)) return null;
+    if (typeof entry.title !== 'string' || typeof entry.body !== 'string') return null;
+    var title = entry.title.trim();
+    var body = entry.body.split('\r\n').join('\n').split('\r').join('\n').trim();
+    if (!title || !body || title.length > TEMPLATE_TITLE_MAX || body.length > TEMPLATE_BODY_MAX) return null;
+    return { id: entry.id, title: title, body: body, builtIn: entry.builtIn === true, pinned: entry.pinned === true };
+  }
+  function loadCachedTemplates() {
+    try {
+      var raw = window.localStorage.getItem(TEMPLATES_CACHE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return null;
+      var clean = [];
+      parsed.forEach(function (item) {
+        var normalized = normalizeTemplate(item);
+        if (normalized) clean.push(normalized);
+      });
+      return clean;
+    } catch (error) { return null; }
+  }
+  function persistTemplateCache() {
+    try { window.localStorage.setItem(TEMPLATES_CACHE_KEY, JSON.stringify(templates)); } catch (error) { /* storage can be full or blocked */ }
+  }
+  function loadRecentTemplateIds() {
+    try {
+      var parsed = JSON.parse(window.localStorage.getItem(TEMPLATE_RECENT_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (id) { return typeof id === 'string'; }).slice(0, 8);
+    } catch (error) { return []; }
+  }
+  var templates = loadCachedTemplates() || cloneDefaultTemplates();
+  var templatesLoaded = false;
+  var templatesLoading = false;
+  var templateRequestSeq = 0;
+  var templateQuery = '';
+  var editingTemplateId = null;
+  var templateMenuOpen = false;
+  var templateButtonPointerDown = false;
+  var templateFillState = null;
+  var templateMenu = $('template-menu');
+  var templateButton = $('template-button');
+  var recentTemplateIds = loadRecentTemplateIds();
+
+  function templateVariables(body) {
+    var vars = [];
+    var seen = {};
+    var re = /[{][{]([A-Za-z0-9_-]+)[}][}]/g;
+    var match;
+    while ((match = re.exec(String(body || ''))) !== null) {
+      var name = match[1];
+      if (!seen[name]) { seen[name] = true; vars.push(name); }
+    }
+    return vars;
+  }
+  function renderTemplateVars(container, body, noneText, prefixText) {
+    if (!container) return;
+    clear(container);
+    var vars = templateVariables(body);
+    if (!vars.length) {
+      if (noneText) container.appendChild(el('span', 'tpl-var-none', noneText));
+      return;
+    }
+    if (prefixText) container.appendChild(el('span', 'tpl-var-prefix', prefixText));
+    vars.forEach(function (name) {
+      container.appendChild(el('code', 'tpl-var-chip', '{{' + name + '}}'));
+    });
+  }
+  function findTemplate(id) {
+    for (var i = 0; i < templates.length; i += 1) {
+      if (templates[i].id === id) return templates[i];
+    }
+    return null;
+  }
+  function sortedTemplatesForDisplay() {
+    return templates.map(function (item, index) { return { item: item, index: index }; }).sort(function (a, b) {
+      var pinDiff = (b.item.pinned ? 1 : 0) - (a.item.pinned ? 1 : 0);
+      return pinDiff || (a.index - b.index);
+    }).map(function (entry) { return entry.item; });
+  }
+  function recentTemplates() {
+    var out = [];
+    recentTemplateIds.forEach(function (id) {
+      var item = findTemplate(id);
+      if (item && out.indexOf(item) === -1) out.push(item);
+    });
+    return out;
+  }
+  function rememberTemplateUse(id) {
+    recentTemplateIds = [id].concat(recentTemplateIds.filter(function (value) { return value !== id; })).slice(0, 6);
+    try { window.localStorage.setItem(TEMPLATE_RECENT_KEY, JSON.stringify(recentTemplateIds)); } catch (error) { /* ignore */ }
+  }
+  function getSlashTemplateItems(query) {
+    var q = String(query || '').trim().toLowerCase();
+    var list = sortedTemplatesForDisplay();
+    if (q) {
+      list = list.filter(function (item) {
+        var haystack = (item.title + ' ' + item.body + ' ' + templateVariables(item.body).join(' ')).toLowerCase();
+        return haystack.indexOf(q) !== -1;
+      });
+    }
+    return list.map(function (item) { return { kind: 'template', template: item }; });
+  }
+  function setTemplateStatus(message, state) {
+    var node = $('template-status');
+    if (!node) return;
+    node.textContent = message || '';
+    if (state) node.dataset.state = state;
+    else delete node.dataset.state;
+  }
+  function applyTemplatesFromResponse(data) {
+    templateRequestSeq += 1;
+    if (data && Array.isArray(data.templates)) {
+      var clean = [];
+      data.templates.forEach(function (item) {
+        var normalized = normalizeTemplate(item);
+        if (normalized) clean.push(normalized);
+      });
+      templates = clean;
+      templatesLoaded = true;
+      persistTemplateCache();
+    }
+    renderTemplateList();
+    renderTemplateMenu();
+  }
+  async function loadTemplates(force) {
+    if (templatesLoading) return;
+    if (templatesLoaded && !force) return;
+    var requestId = templateRequestSeq + 1;
+    templateRequestSeq = requestId;
+    templatesLoading = true;
+    setTemplateStatus('Loading templates…', 'loading');
+    try {
+      var response = await apiFetch('/api/templates', { cache: 'no-store' });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      if (requestId !== templateRequestSeq) return;
+      var clean = [];
+      (Array.isArray(data.templates) ? data.templates : []).forEach(function (item) {
+        var normalized = normalizeTemplate(item);
+        if (normalized) clean.push(normalized);
+      });
+      templates = clean;
+      templatesLoaded = true;
+      persistTemplateCache();
+      renderTemplateList();
+      var focusedMenuId = templateMenuOpen && document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.templateId || '' : '';
+      var menuHadFocus = !!(templateMenuOpen && document.activeElement && templateMenu && templateMenu.contains(document.activeElement));
+      renderTemplateMenu();
+      if (templateMenuOpen) {
+        var focusTarget = focusedMenuId && templateMenu ? templateMenu.querySelector('[data-template-id="' + focusedMenuId + '"]') : null;
+        if (!focusTarget && templateMenu) focusTarget = templateMenu.querySelector('.tpl-menu-item');
+        if (focusTarget && (menuHadFocus || document.activeElement === document.body)) focusTarget.focus();
+      }
+      setTemplateStatus(clean.length + (clean.length === 1 ? ' template' : ' templates') + ' synced with backend/templates.json.', 'ok');
+    } catch (error) {
+      if (requestId !== templateRequestSeq) return;
+      renderTemplateList();
+      setTemplateStatus('Backend offline — showing local templates. ' + (error && error.message ? error.message : ''), 'error');
+    } finally {
+      templatesLoading = false;
+    }
+  }
+  function renderTemplateList() {
+    var listNode = $('template-list');
+    if (!listNode) return;
+    clear(listNode);
+    if (!templates.length) {
+      listNode.appendChild(el('p', 'tpl-empty', 'No templates yet. Press “+ New template” to add your first reusable prompt.'));
+      return;
+    }
+    var q = templateQuery.trim().toLowerCase();
+    var visible = sortedTemplatesForDisplay().filter(function (item) {
+      if (!q) return true;
+      var haystack = (item.title + ' ' + item.body + ' ' + templateVariables(item.body).join(' ')).toLowerCase();
+      return haystack.indexOf(q) !== -1;
+    });
+    if (!visible.length) {
+      listNode.appendChild(el('p', 'tpl-empty', 'No templates match “' + templateQuery.trim() + '”.'));
+      return;
+    }
+    visible.forEach(function (item) {
+      var card = el('article', 'tpl-card');
+      card.setAttribute('role', 'listitem');
+      card.dataset.templateId = item.id;
+      var head = el('div', 'tpl-card-head');
+      var titleWrap = el('div', 'tpl-card-title-wrap');
+      titleWrap.appendChild(el('h3', 'tpl-card-title', item.title));
+      if (item.builtIn) titleWrap.appendChild(el('span', 'tpl-badge', 'Built-in'));
+      if (item.pinned) titleWrap.appendChild(el('span', 'tpl-badge tpl-badge-pin', 'Pinned'));
+      head.appendChild(titleWrap);
+      var pinButton = el('button', 'icon-btn tpl-pin-btn' + (item.pinned ? ' is-pinned' : ''));
+      pinButton.type = 'button';
+      pinButton.innerHTML = TEMPLATE_PIN_SVG;
+      pinButton.setAttribute('aria-label', (item.pinned ? 'Unpin ' : 'Pin ') + item.title);
+      pinButton.setAttribute('aria-pressed', item.pinned ? 'true' : 'false');
+      pinButton.title = item.pinned ? 'Unpin template' : 'Pin template';
+      pinButton.addEventListener('click', function () { toggleTemplatePin(item.id); });
+      head.appendChild(pinButton);
+      card.appendChild(head);
+      var previewBody = item.body.length > 220 ? item.body.slice(0, 219).trim() + '…' : item.body;
+      card.appendChild(el('p', 'tpl-card-body', previewBody));
+      var varsWrap = el('div', 'tpl-card-vars');
+      renderTemplateVars(varsWrap, item.body, 'No variables — inserts as-is');
+      card.appendChild(varsWrap);
+      var actions = el('div', 'tpl-card-actions');
+      function addAction(label, className, handler) {
+        var button = el('button', 'btn ' + className, label);
+        button.type = 'button';
+        button.setAttribute('aria-label', label + ' template ' + item.title);
+        button.addEventListener('click', handler);
+        actions.appendChild(button);
+        return button;
+      }
+      addAction('Use', 'btn-primary', function () { useTemplateFromSettings(item); });
+      addAction('Edit', 'btn-secondary', function () { openTemplateEditor(item); });
+      addAction('Duplicate', 'btn-secondary', function () { duplicateTemplate(item.id); });
+      var deleteButton = addAction('Delete', 'btn-secondary tpl-danger', function () { deleteTemplate(item.id); });
+      if (item.builtIn) {
+        deleteButton.disabled = true;
+        deleteButton.title = 'Built-in templates can be edited or duplicated, but not deleted.';
+        deleteButton.setAttribute('aria-label', 'Built-in template ' + item.title + ' cannot be deleted');
+      }
+      card.appendChild(actions);
+      listNode.appendChild(card);
+    });
+  }
+  function useTemplateFromSettings(item) {
+    closeSettings();
+    window.setTimeout(function () { applyTemplate(item); }, 0);
+  }
+  function updateEditorVars() {
+    var bodyInput = $('template-body-input');
+    var preview = $('template-editor-vars');
+    if (!bodyInput || !preview) return;
+    renderTemplateVars(preview, bodyInput.value, 'No {{variables}} yet — add one like {{topic}}', 'Will prompt');
+  }
+  function openTemplateEditor(item) {
+    var editor = $('template-editor');
+    if (!editor) return;
+    editingTemplateId = item ? item.id : null;
+    var titleInput = $('template-title-input');
+    var bodyInput = $('template-body-input');
+    if (titleInput) titleInput.value = item ? item.title : '';
+    if (bodyInput) bodyInput.value = item ? item.body : '';
+    var modeNode = $('template-editor-mode');
+    if (modeNode) modeNode.textContent = item ? 'Edit template' : 'New template';
+    var builtinNode = $('template-editor-builtin');
+    if (builtinNode) builtinNode.hidden = !(item && item.builtIn);
+    updateEditorVars();
+    editor.hidden = false;
+    setTemplateStatus('', '');
+    if (titleInput) titleInput.focus();
+    if (editor.scrollIntoView) editor.scrollIntoView({ block: 'nearest' });
+  }
+  function closeTemplateEditor() {
+    editingTemplateId = null;
+    var editor = $('template-editor');
+    if (editor) editor.hidden = true;
+  }
+  async function saveTemplate() {
+    var titleInput = $('template-title-input');
+    var bodyInput = $('template-body-input');
+    if (!titleInput || !bodyInput) return;
+    var title = titleInput.value.trim();
+    var body = bodyInput.value.split('\r\n').join('\n').split('\r').join('\n').trim();
+    if (!title) { setTemplateStatus('Enter a template title.', 'error'); titleInput.focus(); return; }
+    if (!body) { setTemplateStatus('Enter a prompt body.', 'error'); bodyInput.focus(); return; }
+    if (title.length > TEMPLATE_TITLE_MAX) { setTemplateStatus('Title is too long. Keep it under ' + TEMPLATE_TITLE_MAX + ' characters.', 'error'); titleInput.focus(); return; }
+    if (body.length > TEMPLATE_BODY_MAX) { setTemplateStatus('Prompt body is too long. Keep it under ' + TEMPLATE_BODY_MAX + ' characters.', 'error'); bodyInput.focus(); return; }
+    var isNew = !editingTemplateId;
+    var editingId = editingTemplateId;
+    var saveButton = $('template-save');
+    if (saveButton) saveButton.disabled = true;
+    setTemplateStatus('Saving template…', 'loading');
+    try {
+      var payload = { title: title, body: body };
+      var url = '/api/templates';
+      var method = 'POST';
+      if (editingId) {
+        var current = findTemplate(editingId);
+        payload.pinned = current ? !!current.pinned : false;
+        url = '/api/templates/' + encodeURIComponent(editingId);
+        method = 'PUT';
+      }
+      var response = await apiFetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      applyTemplatesFromResponse(data);
+      closeTemplateEditor();
+      setTemplateStatus((isNew ? 'Created “' : 'Saved “') + title + '”.', 'ok');
+      announce(isNew ? 'Template created.' : 'Template saved.');
+    } catch (error) {
+      setTemplateStatus('Could not save template. ' + (error && error.message ? error.message : 'Check the backend and try again.'), 'error');
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
+  }
+  async function toggleTemplatePin(id) {
+    var item = findTemplate(id);
+    if (!item) return;
+    setTemplateStatus((item.pinned ? 'Unpinning “' : 'Pinning “') + item.title + '”…', 'loading');
+    try {
+      var response = await apiFetch('/api/templates/' + encodeURIComponent(id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: item.title, body: item.body, pinned: !item.pinned })
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      applyTemplatesFromResponse(data);
+      var updated = data && data.template ? data.template : null;
+      setTemplateStatus((updated && updated.pinned ? 'Pinned “' : 'Unpinned “') + item.title + '”.', 'ok');
+      announce(updated && updated.pinned ? 'Template pinned.' : 'Template unpinned.');
+    } catch (error) {
+      setTemplateStatus('Could not update pin. ' + (error && error.message ? error.message : ''), 'error');
+    }
+  }
+  async function duplicateTemplate(id) {
+    var item = findTemplate(id);
+    if (!item) return;
+    var title = (item.title + ' copy').slice(0, TEMPLATE_TITLE_MAX).trim();
+    setTemplateStatus('Duplicating “' + item.title + '”…', 'loading');
+    try {
+      var response = await apiFetch('/api/templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title, body: item.body, pinned: false })
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      applyTemplatesFromResponse(data);
+      setTemplateStatus('Duplicated as “' + title + '”.', 'ok');
+      announce('Template duplicated.');
+    } catch (error) {
+      setTemplateStatus('Could not duplicate template. ' + (error && error.message ? error.message : ''), 'error');
+    }
+  }
+  async function deleteTemplate(id) {
+    var item = findTemplate(id);
+    if (!item) return;
+    if (!window.confirm('Delete template “' + item.title + '”? This removes it for every device on this backend.')) return;
+    setTemplateStatus('Deleting “' + item.title + '”…', 'loading');
+    try {
+      var response = await apiFetch('/api/templates/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      applyTemplatesFromResponse(data);
+      if (editingTemplateId === id) closeTemplateEditor();
+      setTemplateStatus('Deleted “' + item.title + '”.', 'ok');
+      announce('Template deleted.');
+    } catch (error) {
+      setTemplateStatus('Could not delete template. ' + (error && error.message ? error.message : ''), 'error');
+    }
+  }
+  function renderTemplateMenu() {
+    if (!templateMenu) return;
+    clear(templateMenu);
+    var groups = [];
+    var pinned = sortedTemplatesForDisplay().filter(function (item) { return item.pinned; });
+    var recents = recentTemplates().filter(function (item) { return !item.pinned; });
+    if (!pinned.length && !recents.length) {
+      groups.push({ label: 'Templates', items: sortedTemplatesForDisplay() });
+    } else {
+      if (pinned.length) groups.push({ label: 'Pinned', items: pinned });
+      if (recents.length) groups.push({ label: 'Recent', items: recents });
+    }
+    if (!templates.length) {
+      templateMenu.appendChild(el('p', 'tpl-empty', 'No templates yet. Open Manage templates to create one.'));
+    } else {
+      groups.forEach(function (group) {
+        templateMenu.appendChild(el('p', 'tpl-menu-label', group.label));
+        group.items.forEach(function (item) {
+          var vars = templateVariables(item.body);
+          var option = el('button', 'tpl-menu-item');
+          option.type = 'button';
+          option.setAttribute('role', 'menuitem');
+          option.dataset.templateId = item.id;
+          var main = el('span', 'tpl-menu-main');
+          main.appendChild(el('span', 'tpl-menu-title', item.title));
+          var sub = vars.length ? vars.map(function (name) { return '{{' + name + '}}'; }).join(' · ') : clip(cleanText(item.body), 60);
+          main.appendChild(el('span', 'tpl-menu-sub', sub));
+          option.appendChild(main);
+          option.appendChild(el('span', 'tpl-menu-key', vars.length ? (vars.length + (vars.length === 1 ? ' field' : ' fields')) : 'Insert'));
+          option.addEventListener('click', function (event) {
+            event.preventDefault();
+            closeTemplateMenu(false);
+            applyTemplate(item);
+          });
+          templateMenu.appendChild(option);
+        });
+      });
+    }
+    var foot = el('div', 'tpl-menu-foot');
+    var manage = el('button', 'tpl-menu-item tpl-menu-manage');
+    manage.type = 'button';
+    manage.setAttribute('role', 'menuitem');
+    var manageMain = el('span', 'tpl-menu-main');
+    manageMain.appendChild(el('span', 'tpl-menu-title', 'Manage templates…'));
+    manageMain.appendChild(el('span', 'tpl-menu-sub', 'Create, edit, pin, duplicate, or delete'));
+    manage.appendChild(manageMain);
+    manage.addEventListener('click', function (event) {
+      event.preventDefault();
+      closeTemplateMenu(false);
+      if (templateButton) templateButton.focus();
+      openSettings();
+      setSettingsTab('templates');
+    });
+    foot.appendChild(manage);
+    templateMenu.appendChild(foot);
+  }
+  function closeTemplateMenu(restoreFocus) {
+    if (!templateMenuOpen) return;
+    templateMenuOpen = false;
+    if (templateMenu) templateMenu.hidden = true;
+    if (templateButton) templateButton.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && templateButton) templateButton.focus();
+  }
+  function openTemplateMenu() {
+    if (!templateMenu || !templateButton) return;
+    if (slashOpen) closeSlashMenu(false);
+    if (menuOpen) closeModeMenu(false);
+    renderTemplateMenu();
+    templateMenuOpen = true;
+    templateMenu.hidden = false;
+    templateButton.setAttribute('aria-expanded', 'true');
+    var first = templateMenu.querySelector('.tpl-menu-item');
+    if (first) first.focus();
+    if (!templatesLoading) loadTemplates(true);
+  }
+  function renderFilledTemplate(body, vars, values) {
+    var allowed = {};
+    vars.forEach(function (name) { allowed[name] = true; });
+    return String(body || '').replace(/[{][{]([A-Za-z0-9_-]+)[}][}]/g, function (token, name) {
+      if (Object.prototype.hasOwnProperty.call(allowed, name) && values[name] != null) return values[name];
+      return token;
+    });
+  }
+  function closeTemplateFill() {
+    templateFillState = null;
+    var bar = $('template-fill');
+    if (bar) { bar.hidden = true; clear(bar); }
+  }
+  function cancelTemplateFill() {
+    if (!templateFillState) return;
+    closeTemplateFill();
+    if (chatInput) chatInput.focus();
+  }
+  function submitTemplateFill() {
+    if (!templateFillState || !chatInput) return;
+    var item = templateFillState.template;
+    var values = {};
+    templateFillState.vars.forEach(function (name) {
+      values[name] = String(templateFillState.values[name] || '').trim();
+    });
+    var text = renderFilledTemplate(item.body, templateFillState.vars, values);
+    if (text.length > 20000) {
+      showComposerError('Filled prompt is too long. Keep it under 20,000 characters.');
+      announce('Filled prompt is too long.');
+      return;
+    }
+    closeTemplateFill();
+    chatInput.value = text;
+    autoGrow();
+    syncModePill();
+    closeSlashMenu(false);
+    chatInput.focus();
+    try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
+    showComposerError('');
+    announce('Template inserted: ' + item.title);
+  }
+  function openTemplateFill(item, vars) {
+    var bar = $('template-fill');
+    if (!bar) {
+      if (chatInput) { chatInput.value = item.body; autoGrow(); chatInput.focus(); }
+      return;
+    }
+    closeTemplateFill();
+    templateFillState = { template: item, vars: vars, values: {} };
+    clear(bar);
+    bar.hidden = false;
+    var head = el('div', 'tpl-fill-head');
+    var titleWrap = el('div', 'tpl-fill-title');
+    titleWrap.appendChild(el('span', null, 'Fill template'));
+    titleWrap.appendChild(el('strong', null, item.title));
+    head.appendChild(titleWrap);
+    var cancel = el('button', 'icon-btn tpl-fill-cancel');
+    cancel.type = 'button';
+    cancel.setAttribute('aria-label', 'Cancel template fill');
+    cancel.title = 'Cancel template fill';
+    cancel.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    cancel.addEventListener('click', cancelTemplateFill);
+    head.appendChild(cancel);
+    bar.appendChild(head);
+    var fields = el('div', 'tpl-fill-fields');
+    var inputs = [];
+    var hintText = null;
+    var countNode = null;
+    function updateFillHint(activeIndex) {
+      if (countNode) countNode.textContent = (activeIndex + 1) + ' / ' + vars.length;
+      if (hintText) hintText.textContent = vars.length === 1 ? 'Press Enter to insert into the composer' : (activeIndex === vars.length - 1 ? 'Final Enter inserts into the composer' : 'Enter moves to the next field');
+    }
+    vars.forEach(function (name, index) {
+      var field = el('div', 'tpl-fill-field');
+      var inputId = 'tpl-fill-input-' + index;
+      var label = el('label', null, '{{' + name + '}}');
+      label.setAttribute('for', inputId);
+      var input = el('input', 'tpl-fill-input');
+      input.type = 'text';
+      input.id = inputId;
+      input.name = name;
+      input.maxLength = 4000;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.placeholder = 'Value for ' + name;
+      input.setAttribute('aria-label', 'Value for ' + name);
+      input.value = templateFillState.values[name] || '';
+      input.addEventListener('input', function () {
+        if (templateFillState) templateFillState.values[name] = input.value;
+        if (composerError && !composerError.hidden) showComposerError('');
+      });
+      input.addEventListener('focus', function () { updateFillHint(index); });
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { event.preventDefault(); cancelTemplateFill(); return; }
+        if (event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          if (index < inputs.length - 1) { inputs[index + 1].focus(); inputs[index + 1].select(); }
+          else submitTemplateFill();
+        }
+      });
+      field.appendChild(label);
+      field.appendChild(input);
+      fields.appendChild(field);
+      inputs.push(input);
+    });
+    bar.appendChild(fields);
+    var hint = el('div', 'tpl-fill-hint');
+    hintText = el('span', null, '');
+    countNode = el('span', null, '1 / ' + vars.length);
+    hint.appendChild(hintText);
+    hint.appendChild(countNode);
+    bar.appendChild(hint);
+    updateFillHint(0);
+    if (inputs[0]) { inputs[0].focus(); inputs[0].select(); }
+  }
+  function applyTemplate(item) {
+    if (!item || !chatInput) return;
+    rememberTemplateUse(item.id);
+    closeTemplateMenu(false);
+    closeSlashMenu(false);
+    var vars = templateVariables(item.body);
+    if (vars.length) {
+      openTemplateFill(item, vars);
+      return;
+    }
+    closeTemplateFill();
+    chatInput.value = item.body;
+    autoGrow();
+    syncModePill();
+    showComposerError('');
+    chatInput.focus();
+    try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
+    announce('Template inserted: ' + item.title);
+  }
+  function initTemplateControls() {
+    var searchInput = $('template-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        templateQuery = searchInput.value || '';
+        renderTemplateList();
+      });
+    }
+    var newButton = $('template-new');
+    if (newButton) newButton.addEventListener('click', function () { openTemplateEditor(null); });
+    var cancelButton = $('template-cancel');
+    if (cancelButton) cancelButton.addEventListener('click', function () { closeTemplateEditor(); setTemplateStatus('', ''); });
+    var saveButton = $('template-save');
+    if (saveButton) saveButton.addEventListener('click', saveTemplate);
+    var titleInput = $('template-title-input');
+    if (titleInput) {
+      titleInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); var bodyInput = $('template-body-input'); if (bodyInput) bodyInput.focus(); }
+      });
+    }
+    var bodyInput = $('template-body-input');
+    if (bodyInput) {
+      bodyInput.addEventListener('input', updateEditorVars);
+      bodyInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) { event.preventDefault(); saveTemplate(); }
+      });
+    }
+    if (templateButton) {
+      templateButton.addEventListener('pointerdown', function () { templateButtonPointerDown = true; });
+      templateButton.addEventListener('click', function () {
+        templateButtonPointerDown = false;
+        if (templateMenuOpen) closeTemplateMenu(false);
+        else openTemplateMenu();
+      });
+    }
+    if (templateMenu) {
+      templateMenu.addEventListener('keydown', function (event) {
+        var items = $$('.tpl-menu-item', templateMenu);
+        if (!items.length) return;
+        var current = items.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown') { event.preventDefault(); items[(current + 1) % items.length].focus(); }
+        else if (event.key === 'ArrowUp') { event.preventDefault(); items[(current - 1 + items.length) % items.length].focus(); }
+        else if (event.key === 'Escape') { event.preventDefault(); closeTemplateMenu(true); }
+      });
+      templateMenu.addEventListener('focusout', function () {
+        window.setTimeout(function () {
+          if (!templateMenuOpen) return;
+          var active = document.activeElement;
+          if (templateMenu.contains(active)) return;
+          if (templateButton && templateButton.contains(active) && templateButtonPointerDown) return;
+          closeTemplateMenu(false);
+        }, 0);
+      });
+    }
+    document.addEventListener('pointerdown', function (event) {
+      if (!templateMenuOpen) return;
+      if (templateMenu && templateMenu.contains(event.target)) return;
+      if (templateButton && templateButton.contains(event.target)) return;
+      closeTemplateMenu(false);
+    });
+    document.addEventListener('pointerup', function () {
+      if (!templateButtonPointerDown) return;
+      window.setTimeout(function () { templateButtonPointerDown = false; }, 0);
+    }, true);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && templateMenuOpen) { event.preventDefault(); closeTemplateMenu(true); }
+    });
+  }
+  initTemplateControls();
+  renderTemplateList();
+  renderTemplateMenu();
+  loadTemplates(false);
 
   /* ---- Cinematic preloader fade-out ---- */
   var preloaderHidden = false;

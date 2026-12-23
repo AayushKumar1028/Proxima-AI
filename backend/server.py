@@ -40,7 +40,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, R
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError, field_validator, model_validator
 from starlette.background import BackgroundTask
 
 try:
@@ -71,6 +71,49 @@ STL_MIME = "model/stl"
 CHUNK_SIZE = 64 * 1024
 MEMORY_MAX_CHARS = 20000
 MEMORY_PROMPT_LIMIT = 6000
+TEMPLATES_FILE = BASE_DIR / "templates.json"
+TEMPLATE_TITLE_MAX = 80
+TEMPLATE_BODY_MAX = 4000
+TEMPLATE_ID_MAX = 64
+TEMPLATE_ID_PATTERN = rf"^[a-z0-9][a-z0-9-]{{0,{TEMPLATE_ID_MAX - 1}}}$"
+TEMPLATES_MAX = 100
+DEFAULT_TEMPLATES = (
+    {
+        "id": "explain-simply",
+        "title": "Explain Simply",
+        "body": "Explain {{topic}} clearly for a high-school student using one concrete analogy and a 3-bullet summary.",
+        "builtIn": True,
+        "pinned": False,
+    },
+    {
+        "id": "debug-traceback",
+        "title": "Debug Traceback",
+        "body": "Analyze this error traceback, identify the exact root cause, and give the minimal fix:\n\n```\n{{error}}\n```",
+        "builtIn": True,
+        "pinned": False,
+    },
+    {
+        "id": "study-kit-from-notes",
+        "title": "Study Kit from Notes",
+        "body": "/study Turn these notes into a concise summary, 8 flashcards, and a 5-question quiz:\n\n{{notes}}",
+        "builtIn": True,
+        "pinned": False,
+    },
+    {
+        "id": "3d-print-bracket",
+        "title": "3D Print Bracket",
+        "body": "/cad Design a parametric OpenSCAD part for {{part}} with wall thickness {{thickness}}mm and clean mounting holes.",
+        "builtIn": True,
+        "pinned": False,
+    },
+    {
+        "id": "compare-options",
+        "title": "Compare Options",
+        "body": "/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.",
+        "builtIn": True,
+        "pinned": False,
+    },
+)
 MAX_JSON_BODY_BYTES = 1 * 1024 * 1024
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 RATE_LIMITS = {
@@ -701,6 +744,7 @@ _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/routing/[^/]+$"), "/api/routing/{category}"),
     (re.compile(r"^/api/skills/[^/]+$"), "/api/skills/{name}"),
     (re.compile(r"^/api/mcp/[^/]+$"), "/api/mcp/{name}"),
+    (re.compile(r"^/api/templates/[^/]+$"), "/api/templates/{template_id}"),
 )
 
 _RATE_LOCK = threading.Lock()
@@ -1804,6 +1848,224 @@ async def api_memory_put(req: MemoryRequest) -> dict[str, Any]:
         LOG.warning("Could not save memory file: %s", exc)
         raise HTTPException(status_code=500, detail="Could not save MEMORY.md. Check folder permissions.") from exc
     return _memory_payload(req.content)
+
+
+# ---- Prompt templates (backend/templates.json) -----------------------------
+
+
+TemplateTitle = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=TEMPLATE_TITLE_MAX),
+]
+TemplateBody = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=TEMPLATE_BODY_MAX),
+]
+TemplatePathId = Annotated[str, StringConstraints(pattern=TEMPLATE_ID_PATTERN)]
+
+
+def _check_template_title(value: str) -> str:
+    if any(unicodedata.category(ch) == "Cc" for ch in value):
+        raise ValueError("Title cannot contain control characters or line breaks.")
+    return value
+
+
+def _check_template_body(value: str) -> str:
+    normalized = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        raise ValueError("Template body cannot be blank.")
+    if any(unicodedata.category(ch) == "Cc" and ch not in "\n\t" for ch in normalized):
+        raise ValueError("Template body contains unsupported control characters.")
+    return normalized
+
+
+class _TemplateFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: TemplateTitle
+    body: TemplateBody
+
+    @field_validator("title")
+    @classmethod
+    def valid_title(cls, value: str) -> str:
+        return _check_template_title(value)
+
+    @field_validator("body")
+    @classmethod
+    def valid_body(cls, value: str) -> str:
+        return _check_template_body(value)
+
+
+class TemplateCreate(_TemplateFields):
+    pinned: StrictBool = False
+
+
+class TemplateUpdate(_TemplateFields):
+    pinned: StrictBool | None = None
+
+
+_TEMPLATES_LOCK = threading.Lock()
+
+
+def _default_templates() -> list[dict[str, Any]]:
+    return [dict(item) for item in DEFAULT_TEMPLATES]
+
+
+def _clean_stored_template(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    template_id = raw.get("id")
+    title = raw.get("title")
+    body = raw.get("body")
+    if not isinstance(template_id, str) or not re.fullmatch(TEMPLATE_ID_PATTERN, template_id):
+        return None
+    if not isinstance(title, str) or not isinstance(body, str):
+        return None
+    title = title.strip()
+    body = body.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not title or len(title) > TEMPLATE_TITLE_MAX or not body or len(body) > TEMPLATE_BODY_MAX:
+        return None
+    try:
+        _check_template_title(title)
+        _check_template_body(body)
+    except ValueError:
+        return None
+    return {
+        "id": template_id,
+        "title": title,
+        "body": body,
+        "builtIn": raw.get("builtIn") is True,
+        "pinned": raw.get("pinned") is True,
+    }
+
+
+def _read_templates_unlocked() -> list[dict[str, Any]]:
+    if not TEMPLATES_FILE.is_file():
+        return _default_templates()
+    try:
+        raw = json.loads(TEMPLATES_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError) as exc:
+        LOG.warning("Could not read templates file: %s", exc)
+        return _default_templates()
+    if isinstance(raw, dict):
+        raw = raw.get("templates")
+    if not isinstance(raw, list):
+        LOG.warning("Templates file has an unsupported shape; using defaults.")
+        return _default_templates()
+    cleaned: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for entry in raw:
+        item = _clean_stored_template(entry)
+        if item is None or item["id"] in seen:
+            continue
+        cleaned.append(item)
+        seen.add(item["id"])
+        if len(cleaned) >= TEMPLATES_MAX:
+            break
+    return cleaned
+
+
+def _write_templates_unlocked(templates: list[dict[str, Any]]) -> None:
+    TEMPLATES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix="templates-", suffix=".json", dir=str(TEMPLATES_FILE.parent), text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump({"version": 1, "templates": templates}, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        os.replace(tmp_name, TEMPLATES_FILE)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+
+
+def _persist_templates(templates: list[dict[str, Any]]) -> None:
+    try:
+        _write_templates_unlocked(templates)
+    except OSError as exc:
+        LOG.warning("Could not save templates file: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save templates.json. Check folder permissions.") from exc
+
+
+def _new_template_id(existing_ids: set[str]) -> str:
+    for _ in range(20):
+        candidate = "tpl-" + uuid.uuid4().hex[:12]
+        if candidate not in existing_ids:
+            return candidate
+    raise HTTPException(status_code=500, detail="Could not allocate a template ID. Try again.")
+
+
+def _templates_payload(templates: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "templates": templates,
+        "count": len(templates),
+        "max_templates": TEMPLATES_MAX,
+        "max_title_length": TEMPLATE_TITLE_MAX,
+        "max_body_length": TEMPLATE_BODY_MAX,
+        "path": "backend/templates.json",
+    }
+
+
+@app.get("/api/templates")
+async def api_templates_get() -> dict[str, Any]:
+    """List saved templates, or the five built-in defaults before the first save."""
+    with _TEMPLATES_LOCK:
+        templates = _read_templates_unlocked()
+    return _templates_payload(templates)
+
+
+@app.post("/api/templates", status_code=201)
+async def api_templates_post(req: TemplateCreate) -> dict[str, Any]:
+    """Create a template with a server-generated, URL-safe ID."""
+    with _TEMPLATES_LOCK:
+        templates = _read_templates_unlocked()
+        if len(templates) >= TEMPLATES_MAX:
+            raise HTTPException(status_code=409, detail=f"Template limit reached ({TEMPLATES_MAX}). Delete one first.")
+        item = {
+            "id": _new_template_id({entry["id"] for entry in templates}),
+            "title": req.title,
+            "body": req.body,
+            "builtIn": False,
+            "pinned": req.pinned,
+        }
+        templates.append(item)
+        _persist_templates(templates)
+    return {"template": item, "templates": templates}
+
+
+@app.put("/api/templates/{template_id}")
+async def api_templates_put(template_id: TemplatePathId, req: TemplateUpdate) -> dict[str, Any]:
+    """Edit a template (built-in templates stay editable) or toggle its pin."""
+    with _TEMPLATES_LOCK:
+        templates = _read_templates_unlocked()
+        index = next((i for i, entry in enumerate(templates) if entry["id"] == template_id), None)
+        if index is None:
+            raise HTTPException(status_code=404, detail="Template not found.")
+        updated = dict(templates[index])
+        updated["title"] = req.title
+        updated["body"] = req.body
+        if req.pinned is not None:
+            updated["pinned"] = req.pinned
+        templates[index] = updated
+        _persist_templates(templates)
+    return {"template": updated, "templates": templates}
+
+
+@app.delete("/api/templates/{template_id}")
+async def api_templates_delete(template_id: TemplatePathId) -> dict[str, Any]:
+    """Delete a template and persist the remaining list."""
+    with _TEMPLATES_LOCK:
+        templates = _read_templates_unlocked()
+        target = next((entry for entry in templates if entry["id"] == template_id), None)
+        if target is None:
+            raise HTTPException(status_code=404, detail="Template not found.")
+        if target["builtIn"]:
+            raise HTTPException(
+                status_code=409,
+                detail="Built-in templates can be edited or duplicated, but not deleted.",
+            )
+        remaining = [entry for entry in templates if entry["id"] != template_id]
+        _persist_templates(remaining)
+    return {"deleted": template_id, "templates": remaining}
 
 
 # ---- Python sandbox (POST /api/run-python) ----------------------------------

@@ -58,6 +58,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 - **Research briefs:** structured Markdown briefs with a downloadable `.md` copy.
 - **Local Python:** run snippets inline; timed-out scripts return cleanly with `timed_out: true`.
 - **Persistent memory:** `GET/PUT /api/memory` backed by `backend/MEMORY.md`, injected into every AI prompt.
+- **Prompt templates:** Settings → Templates plus composer shortcuts (`+` menu and `/` / `/t ` autocomplete). Five built-in templates with `{{variable}}` placeholders; saved to `backend/templates.json` and cached in local storage so pinned and custom prompts follow you across LAN devices.
 - **Two clients, one backend:** any browser at `http://<LAN-IP>:8000`, or the Tauri v2 desktop app for native file read/write (including the Website rewriter), onboarding, and provider setup.
 
 ### Routes
@@ -130,6 +131,10 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | `POST` | `/api/run-python` | Body `{code, timeout?}` (`timeout` 1–10 s, default 10). Returns `{stdout, stderr, exit_code, timed_out, duration_ms, images, truncated}`. |
 | `GET` | `/api/memory` | Read `backend/MEMORY.md`; returns `{content, exists, path, updated_at, max_length}`. |
 | `PUT` | `/api/memory` | Body `{content}` (max 20,000 chars). Atomic write to `backend/MEMORY.md`. |
+| `GET` | `/api/templates` | List prompt templates; returns the five built-in defaults until `backend/templates.json` is first written. |
+| `POST` | `/api/templates` | Body `{title, body, pinned?}` (title max 80 chars, body max 4,000 chars). Creates a template with a server-generated ID and persists it. |
+| `PUT` | `/api/templates/{id}` | Body `{title, body, pinned?}`. Edits a built-in or custom template and keeps its `builtIn` flag. |
+| `DELETE` | `/api/templates/{id}` | Deletes a custom template and persists the list. Built-in templates return `409` (edit, pin, or duplicate them instead). IDs must match `^[a-z0-9][a-z0-9-]{0,63}$`; unsafe IDs return 422/404 and never touch the filesystem. |
 | `POST` | `/api/pptx`, `/api/study`, `/api/model`, `/api/research` | Mode-aware workers. `/api/pptx` accepts `{topic, slide_count?, theme?}` where `theme` is `editorial_light`, `midnight_tech`, `warm_academic`, `minimal_bold`, or `auto` (default: topic match); responses add `X-Proxima-Theme` and payloads include `theme`, `theme_name`, and `layouts`. `/api/study` payloads add `topic_key` (a readable slug plus a short hash of the normalized requested topic), `progress_key` (`proxima-study-progress-v1:<topic_key>`), and stable content-derived IDs on every flashcard (`id`) and quiz item (`id`). Web mode uses the worker pool with Ollama fallback. Desktop mode: `/api/pptx`, `/api/study`, and `/api/model` run locally with Ollama and their skill playbooks (no cloud calls, `qa.status = "skipped"`); `/api/research` uses the research route + Ollama QA. Attachment responses add `X-Proxima-Badge`. |
 | `GET` | `/api/research/{id}` | Existing research retrieval endpoint (includes `provider`, `badge`, `mode`). |
 | `GET` | `/vendor/three.module.min.js` | Local Three.js 0.170.0 module for the welcome scene and 3D CAD previews. |

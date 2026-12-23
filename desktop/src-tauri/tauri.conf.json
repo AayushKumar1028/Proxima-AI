@@ -21,6 +21,22 @@
         "resizable": true,
         "fullscreen": false,
         "center": true
+      },
+      {
+        "label": "quick-launch",
+        "title": "Proxima Quick-Launch",
+        "url": "quick.html",
+        "width": 720,
+        "height": 108,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "center": false,
+        "shadow": false
       }
     ],
     "security": {

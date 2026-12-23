@@ -303,7 +303,7 @@ def test_desktop_capabilities_remain_least_privilege():
     capability = json.loads(
         (DESKTOP_DIR / "src-tauri" / "capabilities" / "default.json").read_text(encoding="utf-8")
     )
-    assert capability["windows"] == ["main"]
+    assert capability["windows"] == ["main", "quick-launch"]
     permissions = capability["permissions"]
     assert "fs:default" not in permissions
     assert "http:allow-fetch" not in permissions
@@ -322,8 +322,9 @@ def test_desktop_capabilities_remain_least_privilege():
             paths = [item.get("path", "") for item in permission.get("allow", [])]
             assert paths and all(path.startswith("$APPDATA/proxima") for path in paths), paths
     description = capability["description"].lower()
-    assert "main window only" in description
-    assert "child windows are not listed" in description
+    assert "quick-launch" in description
+    assert "provider sign-in child windows are not listed" in description
+    assert "never receive ipc" in description
 
 
 def test_version_files_and_workflow_are_aligned_v13():

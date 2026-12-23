@@ -131,6 +131,7 @@ const state = {
   },
   desktop: {
     minimizeToTray: true,
+    quickShortcut: "Alt+Space",
   },
   files: [],
   activePath: null,
@@ -194,6 +195,11 @@ const DOM_IDS = {
   settingsPaneDesktop: "settings-pane-desktop",
   desktopMinimizeTray: "desktop-minimize-tray",
   desktopTrayStatus: "desktop-tray-status",
+  desktopQuickShortcut: "desktop-quick-shortcut",
+  desktopQuickShortcutSave: "desktop-quick-shortcut-save",
+  desktopQuickShortcutReset: "desktop-quick-shortcut-reset",
+  desktopQuickShortcutStatus: "desktop-quick-shortcut-status",
+  desktopQuickOpen: "desktop-quick-open",
   offlineBanner: "offline-banner",
   offlineRetry: "offline-retry",
   offlineWorkLocal: "offline-work-local",
@@ -3128,6 +3134,219 @@ function initNativeNotifications() {
   });
 }
 
+const QUICK_LAUNCH_DEFAULT_SHORTCUT = "Alt+Space";
+
+function quickShortcutLooksValid(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.length > 64) return false;
+  const parts = raw.split("+").map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return false;
+  const modifiers = ["alt", "ctrl", "control", "shift", "super", "meta", "cmd", "command", "option", "commandorcontrol", "cmdorctrl"];
+  const hasModifier = parts.slice(0, -1).some((part) => modifiers.includes(part.toLowerCase()));
+  return hasModifier && Boolean(parts[parts.length - 1]);
+}
+
+function applyQuickLaunchStatus(status) {
+  const shortcut =
+    status && typeof status.shortcut === "string" && status.shortcut ? status.shortcut : QUICK_LAUNCH_DEFAULT_SHORTCUT;
+  state.desktop.quickShortcut = shortcut;
+  if (dom.desktopQuickShortcut && document.activeElement !== dom.desktopQuickShortcut) {
+    dom.desktopQuickShortcut.value = shortcut;
+  }
+  if (!dom.desktopQuickShortcutStatus) return;
+  if (status && status.error) {
+    setStatus(dom.desktopQuickShortcutStatus, status.error, status.registered ? "info" : "error");
+  } else if (status && status.registered) {
+    setStatus(
+      dom.desktopQuickShortcutStatus,
+      `${shortcut} opens Quick-Launch on the active monitor. Enter asks, Tab expands the full chat, Esc or click away hides without losing your draft.`,
+      "ok",
+    );
+  } else {
+    setStatus(
+      dom.desktopQuickShortcutStatus,
+      `${shortcut} is saved. Quick-Launch registers when the desktop shell is available.`,
+      "info",
+    );
+  }
+}
+
+async function loadQuickLaunchStatus() {
+  if (!isTauriRuntime()) {
+    if (dom.desktopQuickShortcut) dom.desktopQuickShortcut.value = QUICK_LAUNCH_DEFAULT_SHORTCUT;
+    applyQuickLaunchStatus(null);
+    return;
+  }
+  try {
+    const status = await invoke("desktop_quick_launch_status");
+    applyQuickLaunchStatus(status);
+  } catch (error) {
+    setStatus(dom.desktopQuickShortcutStatus, `Could not read the Quick-Launch shortcut. ${errorText(error)}`, "error");
+  }
+}
+
+async function saveQuickLaunchShortcut(value) {
+  const cleaned = String(value || "").trim().replace(/\s*\+\s*/g, "+");
+  if (dom.desktopQuickShortcut) dom.desktopQuickShortcut.value = cleaned;
+  if (!quickShortcutLooksValid(cleaned)) {
+    setStatus(
+      dom.desktopQuickShortcutStatus,
+      "Use at least one modifier and a key, for example Alt+Space or Ctrl+Shift+Space.",
+      "error",
+    );
+    if (dom.desktopQuickShortcut) dom.desktopQuickShortcut.focus();
+    return;
+  }
+  if (!isTauriRuntime()) {
+    setStatus(dom.desktopQuickShortcutStatus, "Shortcut changes are available in the Proxima desktop app.", "info");
+    return;
+  }
+  if (dom.desktopQuickShortcutSave) dom.desktopQuickShortcutSave.disabled = true;
+  setStatus(dom.desktopQuickShortcutStatus, `Registering ${cleaned}…`, "loading", { spinner: true });
+  try {
+    const status = await invoke("desktop_set_quick_launch_shortcut", { shortcut: cleaned });
+    applyQuickLaunchStatus(status);
+  } catch (error) {
+    setStatus(dom.desktopQuickShortcutStatus, errorText(error), "error");
+  } finally {
+    if (dom.desktopQuickShortcutSave) dom.desktopQuickShortcutSave.disabled = false;
+  }
+}
+
+function initQuickLaunchSettings() {
+  loadQuickLaunchStatus();
+  if (dom.desktopQuickShortcutSave) {
+    dom.desktopQuickShortcutSave.addEventListener("click", () => {
+      saveQuickLaunchShortcut(dom.desktopQuickShortcut ? dom.desktopQuickShortcut.value : "");
+    });
+  }
+  if (dom.desktopQuickShortcut) {
+    dom.desktopQuickShortcut.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        saveQuickLaunchShortcut(dom.desktopQuickShortcut.value);
+      }
+    });
+  }
+  if (dom.desktopQuickShortcutReset) {
+    dom.desktopQuickShortcutReset.addEventListener("click", () => {
+      if (dom.desktopQuickShortcut) dom.desktopQuickShortcut.value = QUICK_LAUNCH_DEFAULT_SHORTCUT;
+      saveQuickLaunchShortcut(QUICK_LAUNCH_DEFAULT_SHORTCUT);
+      chatComposerStatus("Quick-Launch shortcut reset to Alt+Space.", "info", 3000);
+    });
+  }
+  if (dom.desktopQuickOpen) {
+    dom.desktopQuickOpen.addEventListener("click", () => {
+      if (!isTauriRuntime()) {
+        chatComposerStatus("Quick-Launch is available in the Proxima desktop app.", "info", 3000);
+        return;
+      }
+      invoke("desktop_quick_launch_show").catch((error) => {
+        setStatus(dom.desktopQuickShortcutStatus, errorText(error), "error");
+      });
+    });
+  }
+}
+
+function chatReplyFromResult(result) {
+  if (typeof result === "string") return result;
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    for (const key of ["markdown", "reply", "final", "text"]) {
+      if (typeof result[key] === "string" && result[key].trim()) return result[key];
+    }
+  }
+  return "";
+}
+
+function appendChatAssistantResult(done) {
+  const resultObj = done && done.result && typeof done.result === "object" ? done.result : {};
+  const reply =
+    chatReplyFromResult(done && done.result) || "Done. The task finished on the backend, but it returned no text.";
+  const scadSource =
+    (typeof resultObj.scad === "string" && resultObj.scad.trim()) ||
+    (typeof done.scad === "string" && done.scad.trim()) ||
+    extractScadFromText(reply) ||
+    "";
+  const deckData =
+    resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck) ? resultObj.deck : null;
+  state.chat.messages.push({
+    role: "assistant",
+    text: reply,
+    badge: done.route_badge || done.badge || resultObj.route_badge || "",
+    provider: done.provider || "",
+    artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
+    scad: scadSource || "",
+    deck: deckData,
+  });
+  persistChatCache();
+  renderChat();
+}
+
+function handleQuickLaunchExpand(payload = {}) {
+  const chatTab = dom.tabs.find((item) => item.dataset.tab === "chat");
+  if (chatTab) activateTab(chatTab);
+  const draft = typeof payload.draft === "string" ? payload.draft.slice(0, MAX_CHAT_INPUT_CHARS) : "";
+  const prompt =
+    typeof payload.prompt === "string" ? payload.prompt.trim().slice(0, MAX_CHAT_INPUT_CHARS) : "";
+  const answer = typeof payload.answer === "string" ? payload.answer : "";
+  const jobId = typeof payload.jobId === "string" ? payload.jobId.trim() : "";
+  if (prompt) {
+    const last = state.chat.messages[state.chat.messages.length - 1];
+    const alreadyThere = last && last.role === "user" && last.text === prompt;
+    if (!alreadyThere) state.chat.messages.push({ role: "user", text: prompt });
+  }
+  if (answer) {
+    state.chat.messages.push({
+      role: "assistant",
+      text: answer,
+      badge: payload.badge || "",
+      provider: payload.provider || "",
+      artifacts: [],
+      scad: "",
+      deck: null,
+    });
+    persistChatCache();
+    renderChat();
+  } else if (prompt && jobId) {
+    const ownsBusy = !state.chat.busy;
+    if (ownsBusy) {
+      state.chat.busy = true;
+      setBusy(dom.chatSend, true, "Finishing…");
+    }
+    persistChatCache();
+    renderChat();
+    pollChatJob(jobId)
+      .then((done) => {
+        appendChatAssistantResult(done);
+      })
+      .catch((error) => {
+        state.chat.messages.push({ role: "assistant", text: errorText(error), error: true });
+        persistChatCache();
+        renderChat();
+      })
+      .finally(() => {
+        if (!ownsBusy) return;
+        state.chat.busy = false;
+        setBusy(dom.chatSend, false);
+        renderChat();
+      });
+  } else if (prompt) {
+    persistChatCache();
+    renderChat();
+  }
+  if (draft && dom.chatInput) dom.chatInput.value = draft;
+  if (dom.chatInput) {
+    dom.chatInput.focus();
+    try {
+      const end = dom.chatInput.value.length;
+      dom.chatInput.setSelectionRange(end, end);
+    } catch {
+      /* Selection is optional. */
+    }
+  }
+  if (prompt || answer) chatComposerStatus("Opened from Quick-Launch.", "info", 3000);
+}
+
 function initDesktopSettings() {
   applyMinimizeToTray(readMinimizeToTray());
   if (dom.desktopMinimizeTray) {
@@ -3138,12 +3357,18 @@ function initDesktopSettings() {
       chatComposerStatus(enabled ? "Minimize to tray on close is on." : "Minimize to tray on close is off.", "info", 3000);
     });
   }
+  initQuickLaunchSettings();
   if (!isTauriRuntime()) return;
   initNativeNotifications();
   listen("proxima:new-chat", () => {
     startNewChat();
   }).catch(() => {
     /* The tray is only available in the desktop shell. */
+  });
+  listen("proxima:quick-launch-expand", (event) => {
+    handleQuickLaunchExpand(event && event.payload ? event.payload : {});
+  }).catch(() => {
+    /* Quick-Launch is only available in the desktop shell. */
   });
 }
 

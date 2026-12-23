@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Proxima Quick-Launch</title>
+  <link rel="stylesheet" href="/src/quick.css" />
+</head>
+<body class="quick-body">
+  <main class="quick-shell" id="quick-shell" data-state="idle" aria-label="Proxima Quick-Launch">
+    <form class="quick-bar" id="quick-form" role="search" autocomplete="off">
+      <span class="quick-mark" data-tauri-drag-region aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect width="28" height="28" rx="8" fill="#ff6a3d" fill-opacity=".16" />
+          <ellipse cx="14" cy="14" rx="9.5" ry="5.2" transform="rotate(-28 14 14)" stroke="#ff6a3d" stroke-width="1.7" />
+          <circle cx="21.4" cy="8.2" r="2.7" fill="#ff6a3d" />
+        </svg>
+      </span>
+      <label class="sr-only" for="quick-input">Ask Proxima anything</label>
+      <input
+        id="quick-input"
+        name="question"
+        type="text"
+        maxlength="2000"
+        autofocus
+        placeholder="Ask Proxima anything…"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-describedby="quick-hint"
+      />
+      <span class="quick-hint" id="quick-hint" aria-hidden="true">
+        <kbd>Enter</kbd><span>ask</span>
+        <kbd>Tab</kbd><span>chat</span>
+        <kbd>Esc</kbd><span>hide</span>
+      </span>
+      <button class="quick-send" id="quick-send" type="submit" aria-label="Ask Proxima" title="Ask Proxima (Enter)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 15.5V4.5" />
+          <path d="M5.5 9 10 4.5 14.5 9" />
+        </svg>
+      </button>
+    </form>
+
+    <section class="quick-answer" id="quick-answer" aria-live="polite" aria-label="Compact answer" hidden>
+      <header class="quick-answer-head">
+        <span class="quick-route" id="quick-route">ROUTED</span>
+        <span class="quick-status" id="quick-status" role="status">Thinking…</span>
+        <button class="quick-expand" id="quick-expand" type="button" title="Open this conversation in the full Proxima chat (Tab)">
+          Open chat <kbd>Tab</kbd>
+        </button>
+      </header>
+      <div class="quick-answer-body" id="quick-answer-body" hidden></div>
+    </section>
+  </main>
+  <script type="module" src="/src/quick.js"></script>
+</body>
+</html>

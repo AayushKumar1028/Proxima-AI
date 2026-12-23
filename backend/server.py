@@ -5110,6 +5110,124 @@ async def api_chat_status(job_id: str) -> dict[str, Any]:
     return job
 
 
+CHAT_SSE_CHUNK_SIZE = 32
+CHAT_SSE_CHUNK_DELAY = 0.012
+CHAT_SSE_POLL_INTERVAL = 0.12
+CHAT_SSE_KEEPALIVE_SECONDS = 12.0
+CHAT_SSE_TIMEOUT_SECONDS = 360.0
+
+
+def _chat_reply_text(result: Any) -> str:
+    """Return the display text from a finished chat job result."""
+    if isinstance(result, str):
+        return result
+    if isinstance(result, dict):
+        for key in ("markdown", "reply", "final", "text"):
+            value = result.get(key)
+            if isinstance(value, str) and value.strip():
+                return value
+    return ""
+
+
+def _sse_event(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def _stream_chat_job_events(job_id: str, request: Request):
+    """Stream compact chat job status and answer deltas as server-sent events."""
+    started = time.monotonic()
+    last_emit = started
+    last_status: str | None = None
+    last_snapshot: dict[str, Any] | None = None
+    while True:
+        if await request.is_disconnected():
+            return
+        snapshot = _get_chat_job(job_id)
+        if snapshot is None:
+            yield _sse_event("error", {"message": "Chat job not found."})
+            return
+        last_snapshot = snapshot
+        status = str(snapshot.get("status") or "queued")
+        if status != last_status:
+            last_status = status
+            last_emit = time.monotonic()
+            yield _sse_event(
+                "status",
+                {
+                    "job_id": job_id,
+                    "status": status,
+                    "route": snapshot.get("route"),
+                    "route_badge": snapshot.get("route_badge"),
+                    "elapsed_ms": snapshot.get("elapsed_ms", 0),
+                },
+            )
+        if status in ("done", "error", "cancelled"):
+            break
+        now = time.monotonic()
+        if now - started > CHAT_SSE_TIMEOUT_SECONDS:
+            yield _sse_event("error", {"message": "The question took too long. Open the full chat to check the backend log."})
+            return
+        if CHAT_SSE_KEEPALIVE_SECONDS > 0 and now - last_emit >= CHAT_SSE_KEEPALIVE_SECONDS:
+            # SSE comment frames keep proxies and the Quick-Launch idle watchdog
+            # from treating a long-running model job as a stalled connection.
+            last_emit = now
+            yield ": keepalive\n\n"
+        await asyncio.sleep(CHAT_SSE_POLL_INTERVAL)
+
+    assert last_snapshot is not None
+    if last_status == "error":
+        yield _sse_event("error", {"message": last_snapshot.get("error") or "The question failed on the backend."})
+        return
+    if last_status == "cancelled":
+        yield _sse_event("error", {"message": "The question was cancelled."})
+        return
+
+    result = last_snapshot.get("result")
+    reply = _chat_reply_text(result) or "Done. The task finished on the backend, but it returned no text."
+    meta = {
+        "job_id": job_id,
+        "route": last_snapshot.get("route"),
+        "route_badge": last_snapshot.get("route_badge") or last_snapshot.get("badge") or "",
+        "provider": last_snapshot.get("provider") or "",
+        "badge": last_snapshot.get("badge") or "",
+        "artifacts": [
+            {"name": item.get("name"), "url": item.get("url")}
+            for item in (last_snapshot.get("artifacts") or [])
+            if isinstance(item, dict) and item.get("name") and item.get("url")
+        ],
+        "characters": len(reply),
+    }
+    yield _sse_event("meta", meta)
+    for index in range(0, len(reply), CHAT_SSE_CHUNK_SIZE):
+        if await request.is_disconnected():
+            return
+        yield _sse_event("delta", {"text": reply[index : index + CHAT_SSE_CHUNK_SIZE]})
+        if CHAT_SSE_CHUNK_DELAY > 0:
+            await asyncio.sleep(CHAT_SSE_CHUNK_DELAY)
+    yield _sse_event("done", {"job_id": job_id, "characters": len(reply)})
+
+
+@app.get("/api/chat/{job_id}/stream")
+async def api_chat_stream(job_id: str, request: Request) -> StreamingResponse:
+    """Live SSE stream for the Quick-Launch floating input bar.
+
+    Emits status while the routed job runs, then meta, delta, and done events
+    with compact answer chunks. Unknown jobs return 404 before the stream opens.
+    """
+    if _get_chat_job(job_id) is None:
+        raise HTTPException(status_code=404, detail="Chat job not found.")
+    return StreamingResponse(
+        _stream_chat_job_events(job_id, request),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @app.post("/api/chat/{job_id}/cancel")
 async def api_chat_cancel(job_id: str) -> dict[str, Any]:
     job = _cancel_chat_job(job_id)

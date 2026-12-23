@@ -109,8 +109,8 @@
       <div class="settings-inner">
         <div class="settings-copy">
           <p class="eyebrow">Desktop</p>
-          <h2>Tray &amp; notifications</h2>
-          <p>Keep Proxima ready in the system tray. Close hides the window instead of stopping background work.</p>
+          <h2>Tray, notifications &amp; Quick-Launch</h2>
+          <p>Keep Proxima ready in the system tray, and open the Quick-Launch floating input bar from anywhere with your shortcut.</p>
         </div>
         <div class="about-card desktop-settings-card">
           <label class="desktop-toggle" for="desktop-minimize-tray">
@@ -121,6 +121,21 @@
             </span>
           </label>
           <p class="about-hint" id="desktop-tray-status" role="status" aria-live="polite">Long background jobs (<code>/pptx</code>, <code>/study</code>, <code>/cad</code>, <code>/research</code>) send a native notification when they finish while Proxima is hidden or unfocused.</p>
+          <div class="quick-launch-card" aria-labelledby="desktop-quick-title">
+            <div class="quick-launch-copy">
+              <strong id="desktop-quick-title">Quick-Launch Floating Input Bar</strong>
+              <small>Press your shortcut to open a tiny, frameless, always-on-top translucent bar centered on the active monitor. Type a question and press <kbd>Enter</kbd> for a routed, live compact answer. Press <kbd>Tab</kbd> to expand it into the full chat, or <kbd>Esc</kbd> / click away to hide it without losing your draft.</small>
+            </div>
+            <div class="quick-shortcut-row">
+              <label class="sr-only" for="desktop-quick-shortcut">Quick-Launch global shortcut</label>
+              <input id="desktop-quick-shortcut" type="text" value="Alt+Space" maxlength="64" spellcheck="false" autocomplete="off" placeholder="Alt+Space" aria-describedby="desktop-quick-shortcut-hint" />
+              <button type="button" class="btn btn-primary btn-small" id="desktop-quick-shortcut-save">Save shortcut</button>
+              <button type="button" class="btn btn-secondary btn-small" id="desktop-quick-shortcut-reset">Reset</button>
+              <button type="button" class="btn btn-secondary btn-small" id="desktop-quick-open">Open now</button>
+            </div>
+            <p class="about-hint" id="desktop-quick-shortcut-hint">Default: <code>Alt+Space</code> on Windows and Linux. Use a modifier plus a key, such as <code>Ctrl+Shift+Space</code>.</p>
+            <p class="inline-status" id="desktop-quick-shortcut-status" role="status" aria-live="polite">Alt+Space opens the Quick-Launch bar on the active monitor.</p>
+          </div>
         </div>
       </div>
     </div>

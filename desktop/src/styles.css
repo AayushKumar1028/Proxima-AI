@@ -3691,6 +3691,84 @@ select:focus-visible {
   font-size: 12px;
   line-height: 1.55;
 }
+.quick-launch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.quick-launch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.quick-launch-copy strong {
+  font-size: 13px;
+  font-weight: 620;
+}
+.quick-launch-copy small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.quick-launch-copy kbd,
+.quick-shortcut-row kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-bottom-color: var(--line-strong);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+}
+.quick-shortcut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.quick-shortcut-row input {
+  flex: 1 1 160px;
+  min-width: 140px;
+  max-width: 240px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.quick-shortcut-row input::placeholder {
+  color: var(--faint);
+}
+.quick-shortcut-row .btn {
+  min-height: 34px;
+}
+.quick-launch-card .inline-status {
+  margin: 0;
+}
+.quick-launch-card .about-hint code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink);
+}
+@media (max-width: 520px) {
+  .quick-shortcut-row input {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
 .chat-paste-status,
 .offline-banner {
   animation: none;

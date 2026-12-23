@@ -22,14 +22,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{mpsc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent, Wry,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Url, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent, Wry,
 };
+#[cfg(desktop)]
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 #[derive(Clone, Serialize)]
 struct ProviderSessionStatus {
@@ -58,6 +60,65 @@ struct TrayMenuState {
     connection_status: MenuItem<Wry>,
 }
 
+const QUICK_LAUNCH_WINDOW_LABEL: &str = "quick-launch";
+const QUICK_LAUNCH_DEFAULT_SHORTCUT: &str = "Alt+Space";
+const QUICK_LAUNCH_WIDTH: f64 = 720.0;
+const QUICK_LAUNCH_MIN_HEIGHT: f64 = 96.0;
+const QUICK_LAUNCH_MAX_HEIGHT: f64 = 460.0;
+const QUICK_LAUNCH_FOCUS_GRACE_MS: u64 = 280;
+const QUICK_LAUNCH_DEBOUNCE_MS: u64 = 180;
+
+#[derive(Debug, Serialize, Deserialize)]
+struct QuickLaunchConfig {
+    shortcut: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct QuickLaunchStatus {
+    shortcut: String,
+    default_shortcut: String,
+    registered: bool,
+    error: Option<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QuickLaunchExpandPayload {
+    #[serde(default)]
+    draft: String,
+    #[serde(default)]
+    prompt: Option<String>,
+    #[serde(default)]
+    answer: Option<String>,
+    #[serde(default)]
+    job_id: Option<String>,
+    #[serde(default)]
+    badge: Option<String>,
+    #[serde(default)]
+    provider: Option<String>,
+}
+
+struct QuickLaunchState {
+    shortcut: Mutex<String>,
+    registration_error: Mutex<Option<String>>,
+    last_trigger: Mutex<Option<Instant>>,
+    focus_grace_until: Mutex<Option<Instant>>,
+    registration_lock: Mutex<()>,
+}
+
+impl Default for QuickLaunchState {
+    fn default() -> Self {
+        Self {
+            shortcut: Mutex::new(QUICK_LAUNCH_DEFAULT_SHORTCUT.to_string()),
+            registration_error: Mutex::new(None),
+            last_trigger: Mutex::new(None),
+            focus_grace_until: Mutex::new(None),
+            registration_lock: Mutex::new(()),
+        }
+    }
+}
+
 fn tray_status_label(online: bool) -> &'static str {
     if online {
         "Connection: Connected"
@@ -79,6 +140,293 @@ fn show_main_window(app: &AppHandle) {
             let _ = window.set_always_on_top(false);
             let _ = window.set_focus();
         }
+    }
+}
+
+fn quick_launch_config_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not find the local AppData directory: {error}"))?;
+    Ok(base.join("proxima").join("quick-launch.json"))
+}
+
+fn normalize_quick_launch_shortcut(raw: &str) -> Result<String, String> {
+    let cleaned = raw.trim();
+    if cleaned.is_empty() || cleaned.len() > 64 {
+        return Err("Enter a shortcut between 1 and 64 characters, for example Alt+Space.".into());
+    }
+    let parts: Vec<&str> = cleaned
+        .split('+')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.len() < 2 {
+        return Err(
+            "Use at least one modifier and a key, for example Alt+Space or Ctrl+Shift+Space."
+                .into(),
+        );
+    }
+    let modifiers = [
+        "alt",
+        "ctrl",
+        "control",
+        "shift",
+        "super",
+        "meta",
+        "cmd",
+        "command",
+        "option",
+        "commandorcontrol",
+        "cmdorctrl",
+    ];
+    let has_modifier = parts[..parts.len() - 1]
+        .iter()
+        .any(|part| modifiers.contains(&part.to_ascii_lowercase().as_str()));
+    if !has_modifier {
+        return Err(
+            "Use a modifier such as Alt, Ctrl, Shift, or Super, for example Alt+Space.".into(),
+        );
+    }
+    let normalized = parts.join("+");
+    #[cfg(desktop)]
+    {
+        let _: Shortcut = normalized.parse().map_err(|_| {
+            format!("Could not understand \"{cleaned}\". Try Alt+Space or Ctrl+Shift+Space.")
+        })?;
+    }
+    Ok(normalized)
+}
+
+fn read_quick_launch_shortcut(app: &AppHandle) -> (String, Option<String>) {
+    let default = QUICK_LAUNCH_DEFAULT_SHORTCUT.to_string();
+    let path = match quick_launch_config_path(app) {
+        Ok(path) => path,
+        Err(error) => return (default, Some(error)),
+    };
+    let raw = match fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return (default, None),
+        Err(error) => {
+            return (
+                default,
+                Some(format!("Could not read the saved shortcut: {error}")),
+            )
+        }
+    };
+    match serde_json::from_str::<QuickLaunchConfig>(&raw) {
+        Ok(config) => match normalize_quick_launch_shortcut(&config.shortcut) {
+            Ok(shortcut) => (shortcut, None),
+            Err(error) => (
+                default,
+                Some(format!(
+                    "Saved shortcut was invalid ({error}). Using Alt+Space."
+                )),
+            ),
+        },
+        Err(error) => (
+            default,
+            Some(format!(
+                "Saved shortcut file was invalid ({error}). Using Alt+Space."
+            )),
+        ),
+    }
+}
+
+fn write_quick_launch_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
+    let path = quick_launch_config_path(app)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| {
+            format!("Could not create the Quick-Launch settings folder: {error}")
+        })?;
+    }
+    let body = serde_json::to_string_pretty(&QuickLaunchConfig {
+        shortcut: shortcut.to_string(),
+    })
+    .map_err(|error| format!("Could not encode the Quick-Launch shortcut: {error}"))?;
+    fs::write(&path, format!("{body}\n"))
+        .map_err(|error| format!("Could not save the Quick-Launch shortcut: {error}"))
+}
+
+#[cfg(desktop)]
+fn register_quick_launch_shortcut(app: &AppHandle, shortcut_text: &str) -> Result<(), String> {
+    let shortcut: Shortcut = shortcut_text
+        .parse()
+        .map_err(|_| format!("Could not understand the shortcut \"{shortcut_text}\". Try Alt+Space or Ctrl+Shift+Space."))?;
+    let manager = app.global_shortcut();
+    // Duplicate-safe: remove any registration owned by this plugin before registering
+    // again, so startup, settings saves, and reloads never crash on a duplicate hotkey.
+    if manager.is_registered(shortcut) {
+        let _ = manager.unregister(shortcut);
+    }
+    let _ = manager.unregister_all();
+    manager.register(shortcut).map_err(|error| {
+        format!("Could not register {shortcut_text}. Another app may already use it. {error}")
+    })
+}
+
+fn quick_launch_status_for(app: &AppHandle, state: &QuickLaunchState) -> QuickLaunchStatus {
+    let shortcut = state
+        .shortcut
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_else(|_| QUICK_LAUNCH_DEFAULT_SHORTCUT.to_string());
+    let error = state
+        .registration_error
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone());
+    #[cfg(desktop)]
+    let registered = shortcut
+        .parse::<Shortcut>()
+        .map(|parsed| app.global_shortcut().is_registered(parsed))
+        .unwrap_or(false);
+    #[cfg(not(desktop))]
+    let registered = {
+        let _ = app;
+        false
+    };
+    QuickLaunchStatus {
+        shortcut,
+        default_shortcut: QUICK_LAUNCH_DEFAULT_SHORTCUT.to_string(),
+        registered,
+        error,
+    }
+}
+
+fn position_quick_launch(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    height: Option<f64>,
+    use_cursor_monitor: bool,
+) -> Result<(), String> {
+    let logical_height = height.map(|value| {
+        if value.is_finite() {
+            value.clamp(QUICK_LAUNCH_MIN_HEIGHT, QUICK_LAUNCH_MAX_HEIGHT)
+        } else {
+            QUICK_LAUNCH_MIN_HEIGHT
+        }
+    });
+    if let Some(target_height) = logical_height {
+        window
+            .set_size(LogicalSize::new(QUICK_LAUNCH_WIDTH, target_height))
+            .map_err(|error| format!("Could not resize Quick-Launch: {error}"))?;
+    }
+    // Opening the bar follows the monitor under the cursor (the user's active
+    // monitor). Resizing an already-open bar stays on its current monitor so
+    // moving the mouse while an answer streams never teleports the bar.
+    let monitor = if use_cursor_monitor {
+        app.cursor_position()
+            .ok()
+            .and_then(|position| {
+                app.monitor_from_point(position.x, position.y)
+                    .ok()
+                    .flatten()
+            })
+            .or_else(|| app.primary_monitor().ok().flatten())
+            .or_else(|| {
+                app.available_monitors()
+                    .ok()
+                    .and_then(|monitors| monitors.into_iter().next())
+            })
+    } else {
+        window
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| app.primary_monitor().ok().flatten())
+            .or_else(|| {
+                app.available_monitors()
+                    .ok()
+                    .and_then(|monitors| monitors.into_iter().next())
+            })
+    };
+    let Some(monitor) = monitor else {
+        return Ok(());
+    };
+    let scale = monitor.scale_factor();
+    let (width, height) = match logical_height {
+        Some(target_height) => (
+            (QUICK_LAUNCH_WIDTH * scale).round().max(1.0) as u32,
+            (target_height * scale).round().max(1.0) as u32,
+        ),
+        None => {
+            let size = window
+                .outer_size()
+                .map_err(|error| format!("Could not measure Quick-Launch: {error}"))?;
+            (size.width, size.height)
+        }
+    };
+    let monitor_position = monitor.position();
+    let monitor_size = monitor.size();
+    let x = monitor_position.x + ((monitor_size.width as i32 - width as i32) / 2).max(0);
+    let y = monitor_position.y + ((monitor_size.height as i32 - height as i32) / 2).max(0);
+    window
+        .set_position(PhysicalPosition::new(x, y))
+        .map_err(|error| format!("Could not position Quick-Launch: {error}"))?;
+    Ok(())
+}
+
+fn show_quick_launch_window(app: &AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window(QUICK_LAUNCH_WINDOW_LABEL)
+        .ok_or_else(|| "The Quick-Launch window is not available.".to_string())?;
+    position_quick_launch(app, &window, None, true)?;
+    window
+        .show()
+        .map_err(|error| format!("Could not show Quick-Launch: {error}"))?;
+    let _ = window.set_always_on_top(true);
+    let _ = window.set_focus();
+    #[cfg(windows)]
+    {
+        // Windows may refuse foreground focus from a background process; a short
+        // always-on-top toggle brings the floating bar forward reliably.
+        let _ = window.set_always_on_top(false);
+        let _ = window.set_always_on_top(true);
+        let _ = window.set_focus();
+    }
+    let state = app.state::<QuickLaunchState>();
+    if let Ok(mut grace) = state.focus_grace_until.lock() {
+        *grace = Some(Instant::now() + Duration::from_millis(QUICK_LAUNCH_FOCUS_GRACE_MS));
+    }
+    let _ = window.emit("proxima:quick-launch-open", ());
+    Ok(())
+}
+
+fn hide_quick_launch_window(app: &AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(QUICK_LAUNCH_WINDOW_LABEL) {
+        window
+            .hide()
+            .map_err(|error| format!("Could not hide Quick-Launch: {error}"))?;
+    }
+    Ok(())
+}
+
+fn quick_launch_should_hide_on_blur(app: &AppHandle) -> bool {
+    let state = app.state::<QuickLaunchState>();
+    let in_grace = state
+        .focus_grace_until
+        .lock()
+        .ok()
+        .and_then(|grace| *grace)
+        .map(|until| Instant::now() < until)
+        .unwrap_or(false);
+    !in_grace
+}
+
+#[cfg(desktop)]
+fn handle_quick_launch_hotkey(app: &AppHandle) {
+    let state = app.state::<QuickLaunchState>();
+    if let Ok(mut last) = state.last_trigger.lock() {
+        if let Some(previous) = *last {
+            if previous.elapsed() < Duration::from_millis(QUICK_LAUNCH_DEBOUNCE_MS) {
+                return;
+            }
+        }
+        *last = Some(Instant::now());
+    }
+    if let Err(error) = show_quick_launch_window(app) {
+        eprintln!("Quick-Launch shortcut could not show the floating bar: {error}");
     }
 }
 
@@ -137,12 +485,17 @@ struct SessionMarker {
 
 fn normalize_provider(raw: &str) -> Result<&'static ProviderSpec, String> {
     let lowered = raw.trim().to_ascii_lowercase();
-    let key = if lowered == "openai" { "chatgpt" } else { lowered.as_str() };
+    let key = if lowered == "openai" {
+        "chatgpt"
+    } else {
+        lowered.as_str()
+    };
     PROVIDERS
         .iter()
         .find(|spec| spec.key == key)
         .ok_or_else(|| {
-            "Unsupported provider. Use gemini, claude, chatgpt, copilot, perplexity, or grok.".to_string()
+            "Unsupported provider. Use gemini, claude, chatgpt, copilot, perplexity, or grok."
+                .to_string()
         })
 }
 
@@ -190,7 +543,8 @@ fn read_marker(dir: &Path, provider: &str) -> Option<SessionMarker> {
 }
 
 fn write_marker(dir: &Path, provider: &str, status: &str) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|error| format!("Could not create the local session folder: {error}"))?;
+    fs::create_dir_all(dir)
+        .map_err(|error| format!("Could not create the local session folder: {error}"))?;
     let marker = SessionMarker {
         provider: provider.to_string(),
         status: status.to_string(),
@@ -219,7 +573,12 @@ fn build_provider_window(
         .visible(visible)
         .data_directory(webview_dir)
         .build()
-        .map_err(|error| format!("Could not open the local sign-in window for {}: {error}", spec.label))
+        .map_err(|error| {
+            format!(
+                "Could not open the local sign-in window for {}: {error}",
+                spec.label
+            )
+        })
 }
 
 async fn build_hidden_on_main(app: &AppHandle, spec: &'static ProviderSpec) -> Result<(), String> {
@@ -287,7 +646,8 @@ async fn cookie_summary(
     window: WebviewWindow,
     spec: &'static ProviderSpec,
 ) -> Result<(usize, bool), String> {
-    let url = Url::parse(spec.cookie_url).map_err(|error| format!("Invalid provider URL: {error}"))?;
+    let url =
+        Url::parse(spec.cookie_url).map_err(|error| format!("Invalid provider URL: {error}"))?;
     let provider = spec.key;
     tauri::async_runtime::spawn_blocking(move || {
         let cookies = window
@@ -320,7 +680,10 @@ fn provider_open_login(app: AppHandle, provider: String) -> Result<ProviderSessi
         return Ok(status_for(
             spec.key,
             "signing_in",
-            &format!("Sign in to {} in the local window, then press Done.", spec.label),
+            &format!(
+                "Sign in to {} in the local window, then press Done.",
+                spec.label
+            ),
         ));
     }
     let dir = session_dir(&app, spec.key)?;
@@ -338,12 +701,18 @@ fn provider_open_login(app: AppHandle, provider: String) -> Result<ProviderSessi
     Ok(status_for(
         spec.key,
         "signing_in",
-        &format!("Sign in to {} in the window on this device, then press Done.", spec.label),
+        &format!(
+            "Sign in to {} in the window on this device, then press Done.",
+            spec.label
+        ),
     ))
 }
 
 #[tauri::command]
-async fn provider_finish_login(app: AppHandle, provider: String) -> Result<ProviderSessionStatus, String> {
+async fn provider_finish_login(
+    app: AppHandle,
+    provider: String,
+) -> Result<ProviderSessionStatus, String> {
     let spec = normalize_provider(&provider)?;
     let dir = session_dir(&app, spec.key)?;
     if let Some(window) = app.get_webview_window(&window_label(spec.key)) {
@@ -366,7 +735,11 @@ async fn provider_finish_login(app: AppHandle, provider: String) -> Result<Provi
     }
     if let Some(marker) = read_marker(&dir, spec.key) {
         if marker.status == "connected" {
-            return Ok(status_for(spec.key, "connected", "Local session saved on this device."));
+            return Ok(status_for(
+                spec.key,
+                "connected",
+                "Local session saved on this device.",
+            ));
         }
         if marker.status == "session_expired" {
             return Ok(status_for(
@@ -392,7 +765,11 @@ fn provider_close_login(app: AppHandle, provider: String) -> Result<ProviderSess
     }
     if let Some(marker) = read_marker(&dir, spec.key) {
         if marker.status == "connected" {
-            return Ok(status_for(spec.key, "connected", "Local session kept on this device."));
+            return Ok(status_for(
+                spec.key,
+                "connected",
+                "Local session kept on this device.",
+            ));
         }
         if marker.status == "session_expired" {
             return Ok(status_for(
@@ -416,19 +793,29 @@ fn provider_close_login(app: AppHandle, provider: String) -> Result<ProviderSess
 }
 
 #[tauri::command]
-async fn provider_session_status(app: AppHandle, provider: String) -> Result<ProviderSessionStatus, String> {
+async fn provider_session_status(
+    app: AppHandle,
+    provider: String,
+) -> Result<ProviderSessionStatus, String> {
     let spec = normalize_provider(&provider)?;
     let dir = session_dir(&app, spec.key)?;
     if let Some(window) = app.get_webview_window(&window_label(spec.key)) {
         let (_, has_auth) = cookie_summary(window, spec).await?;
         if has_auth {
             let _ = write_marker(&dir, spec.key, "connected");
-            return Ok(status_for(spec.key, "connected", "Signed in locally on this device."));
+            return Ok(status_for(
+                spec.key,
+                "connected",
+                "Signed in locally on this device.",
+            ));
         }
         return Ok(status_for(
             spec.key,
             "signing_in",
-            &format!("Sign in to {} in the local window, then press Done.", spec.label),
+            &format!(
+                "Sign in to {} in the local window, then press Done.",
+                spec.label
+            ),
         ));
     }
     if let Some(marker) = read_marker(&dir, spec.key) {
@@ -439,14 +826,25 @@ async fn provider_session_status(app: AppHandle, provider: String) -> Result<Pro
                 "session_expired",
                 "Session expired. Sign in again on this device.",
             ),
-            _ => status_for(spec.key, "not_connected", "Not connected. Sign in on this device."),
+            _ => status_for(
+                spec.key,
+                "not_connected",
+                "Not connected. Sign in on this device.",
+            ),
         });
     }
-    Ok(status_for(spec.key, "not_connected", "Not connected. Sign in on this device."))
+    Ok(status_for(
+        spec.key,
+        "not_connected",
+        "Not connected. Sign in on this device.",
+    ))
 }
 
 #[tauri::command]
-async fn provider_test_session(app: AppHandle, provider: String) -> Result<ProviderSessionStatus, String> {
+async fn provider_test_session(
+    app: AppHandle,
+    provider: String,
+) -> Result<ProviderSessionStatus, String> {
     let spec = normalize_provider(&provider)?;
     let dir = session_dir(&app, spec.key)?;
     let label = window_label(spec.key);
@@ -455,7 +853,11 @@ async fn provider_test_session(app: AppHandle, provider: String) -> Result<Provi
         if has_auth {
             write_marker(&dir, spec.key, "connected")?;
             let _ = window.close();
-            return Ok(status_for(spec.key, "connected", "Local session is active on this device."));
+            return Ok(status_for(
+                spec.key,
+                "connected",
+                "Local session is active on this device.",
+            ));
         }
         return Ok(status_for(
             spec.key,
@@ -497,7 +899,11 @@ async fn provider_test_session(app: AppHandle, provider: String) -> Result<Provi
             match summary {
                 Ok((_, true)) => {
                     write_marker(&dir, spec.key, "connected")?;
-                    Ok(status_for(spec.key, "connected", "Local session is ready on this device."))
+                    Ok(status_for(
+                        spec.key,
+                        "connected",
+                        "Local session is ready on this device.",
+                    ))
                 }
                 Ok((_, false)) => {
                     write_marker(&dir, spec.key, "session_expired")?;
@@ -527,7 +933,10 @@ async fn provider_test_session(app: AppHandle, provider: String) -> Result<Provi
 }
 
 #[tauri::command]
-async fn provider_sign_out(app: AppHandle, provider: String) -> Result<ProviderSessionStatus, String> {
+async fn provider_sign_out(
+    app: AppHandle,
+    provider: String,
+) -> Result<ProviderSessionStatus, String> {
     let spec = normalize_provider(&provider)?;
     let dir = session_dir(&app, spec.key)?;
     let label = window_label(spec.key);
@@ -566,6 +975,129 @@ fn desktop_focus_main(app: AppHandle) {
     show_main_window(&app);
 }
 
+#[tauri::command]
+fn desktop_quick_launch_show(app: AppHandle) -> Result<(), String> {
+    show_quick_launch_window(&app)
+}
+
+#[tauri::command]
+fn desktop_quick_launch_hide(app: AppHandle) -> Result<(), String> {
+    hide_quick_launch_window(&app)
+}
+
+#[tauri::command]
+fn desktop_quick_launch_resize(app: AppHandle, height: f64) -> Result<(), String> {
+    if !height.is_finite() {
+        return Err("Quick-Launch height must be a number.".into());
+    }
+    let Some(window) = app.get_webview_window(QUICK_LAUNCH_WINDOW_LABEL) else {
+        return Ok(());
+    };
+    if !window.is_visible().unwrap_or(false) {
+        let clamped = height.clamp(QUICK_LAUNCH_MIN_HEIGHT, QUICK_LAUNCH_MAX_HEIGHT);
+        window
+            .set_size(LogicalSize::new(QUICK_LAUNCH_WIDTH, clamped))
+            .map_err(|error| format!("Could not resize Quick-Launch: {error}"))?;
+        return Ok(());
+    }
+    position_quick_launch(&app, &window, Some(height), false)
+}
+
+#[tauri::command]
+fn desktop_quick_launch_expand(
+    app: AppHandle,
+    payload: QuickLaunchExpandPayload,
+) -> Result<(), String> {
+    let clean = QuickLaunchExpandPayload {
+        draft: payload.draft.chars().take(20000).collect(),
+        prompt: payload
+            .prompt
+            .map(|value| value.chars().take(20000).collect()),
+        answer: payload
+            .answer
+            .map(|value| value.chars().take(200000).collect()),
+        job_id: payload.job_id.map(|value| value.chars().take(64).collect()),
+        badge: payload.badge.map(|value| value.chars().take(120).collect()),
+        provider: payload
+            .provider
+            .map(|value| value.chars().take(80).collect()),
+    };
+    hide_quick_launch_window(&app)?;
+    show_main_window(&app);
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The main Proxima window is not available.".to_string())?;
+    main.emit("proxima:quick-launch-expand", clean)
+        .map_err(|error| format!("Could not expand into the chat window: {error}"))?;
+    let _ = main.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+fn desktop_quick_launch_status(
+    app: AppHandle,
+    state: tauri::State<'_, QuickLaunchState>,
+) -> QuickLaunchStatus {
+    quick_launch_status_for(&app, &state)
+}
+
+#[tauri::command]
+fn desktop_set_quick_launch_shortcut(
+    app: AppHandle,
+    shortcut: String,
+    state: tauri::State<'_, QuickLaunchState>,
+) -> Result<QuickLaunchStatus, String> {
+    let normalized = normalize_quick_launch_shortcut(&shortcut)?;
+    let _guard = state
+        .registration_lock
+        .lock()
+        .map_err(|_| "The Quick-Launch shortcut lock was busy.".to_string())?;
+    let previous = state
+        .shortcut
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_else(|_| QUICK_LAUNCH_DEFAULT_SHORTCUT.to_string());
+    #[cfg(desktop)]
+    {
+        if let Err(error) = register_quick_launch_shortcut(&app, &normalized) {
+            let message = match register_quick_launch_shortcut(&app, &previous) {
+                Ok(()) => format!("{error} Kept {previous} active."),
+                Err(restore) => format!(
+                    "{error} Could not restore {previous} either ({restore}). Enter the shortcut again."
+                ),
+            };
+            if let Ok(mut state_error) = state.registration_error.lock() {
+                *state_error = Some(message.clone());
+            }
+            return Err(message);
+        }
+        if let Err(error) = write_quick_launch_shortcut(&app, &normalized) {
+            let message = match register_quick_launch_shortcut(&app, &previous) {
+                Ok(()) => format!("{error} Kept {previous} active."),
+                Err(restore) => format!(
+                    "{error} Could not restore {previous} either ({restore}). Enter the shortcut again."
+                ),
+            };
+            if let Ok(mut state_error) = state.registration_error.lock() {
+                *state_error = Some(message.clone());
+            }
+            return Err(message);
+        }
+        if let Ok(mut active) = state.shortcut.lock() {
+            *active = normalized;
+        }
+        if let Ok(mut state_error) = state.registration_error.lock() {
+            *state_error = None;
+        }
+        return Ok(quick_launch_status_for(&app, &state));
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (&app, normalized, previous);
+        Err("Quick-Launch is available in the desktop app.".to_string())
+    }
+}
+
 fn safe_download_filename(raw: &str) -> Result<String, String> {
     let base = raw.replace('\\', "/");
     let base = base.rsplit('/').next().unwrap_or("").trim();
@@ -579,7 +1111,9 @@ fn safe_download_filename(raw: &str) -> Result<String, String> {
         return Err("That file name is not allowed.".into());
     }
     let lower = base.to_ascii_lowercase();
-    let allowed = [".pptx", ".stl", ".scad", ".md", ".txt", ".png", ".svg", ".json"];
+    let allowed = [
+        ".pptx", ".stl", ".scad", ".md", ".txt", ".png", ".svg", ".json",
+    ];
     if !allowed.iter().any(|ext| lower.ends_with(ext)) {
         return Err("That file type cannot be saved to Downloads.".into());
     }
@@ -587,7 +1121,11 @@ fn safe_download_filename(raw: &str) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn desktop_save_download(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+fn desktop_save_download(
+    app: AppHandle,
+    filename: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
     let name = safe_download_filename(&filename)?;
     if bytes.is_empty() {
         return Err("The file is empty.".into());
@@ -626,7 +1164,9 @@ fn desktop_open_download(app: AppHandle, filename: String) -> Result<(), String>
     let spawned = Command::new("open").arg(&target).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
     let spawned = Command::new("xdg-open").arg(&target).spawn();
-    spawned.map(|_| ()).map_err(|error| format!("Could not open {name}: {error}"))
+    spawned
+        .map(|_| ())
+        .map_err(|error| format!("Could not open {name}: {error}"))
 }
 
 #[tauri::command]
@@ -647,6 +1187,7 @@ fn desktop_set_tray_status(
 pub fn run() {
     tauri::Builder::default()
         .manage(DesktopShellState::default())
+        .manage(QuickLaunchState::default())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
@@ -658,10 +1199,42 @@ pub fn run() {
             {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
-                let open_item =
-                    MenuItem::with_id(app, "open", "Open Proxima", true, None::<&str>)?;
+                app.handle().plugin(
+                    tauri_plugin_global_shortcut::Builder::new()
+                        .with_handler(|app, _shortcut, event| {
+                            if event.state == ShortcutState::Pressed {
+                                handle_quick_launch_hotkey(app);
+                            }
+                        })
+                        .build(),
+                )?;
+                let (initial_shortcut, config_error) = read_quick_launch_shortcut(app.handle());
+                let combined_error = match (
+                    config_error,
+                    register_quick_launch_shortcut(app.handle(), &initial_shortcut).err(),
+                ) {
+                    (Some(config), Some(register)) => Some(format!("{config} {register}")),
+                    (Some(config), None) => Some(config),
+                    (None, Some(register)) => Some(register),
+                    (None, None) => None,
+                };
+                {
+                    let state = app.state::<QuickLaunchState>();
+                    if let Ok(mut shortcut) = state.shortcut.lock() {
+                        *shortcut = initial_shortcut;
+                    }
+                    if let Ok(mut error) = state.registration_error.lock() {
+                        *error = combined_error.clone();
+                    }
+                    if let Some(message) = combined_error {
+                        eprintln!("Quick-Launch shortcut notice: {message}");
+                    }
+                }
+                let open_item = MenuItem::with_id(app, "open", "Open Proxima", true, None::<&str>)?;
                 let new_chat_item =
                     MenuItem::with_id(app, "new_chat", "New Chat", true, None::<&str>)?;
+                let quick_launch_item =
+                    MenuItem::with_id(app, "quick_launch", "Quick-Launch", true, None::<&str>)?;
                 let connection_item = MenuItem::with_id(
                     app,
                     "connection_status",
@@ -670,13 +1243,13 @@ pub fn run() {
                     None::<&str>,
                 )?;
                 let separator = PredefinedMenuItem::separator(app)?;
-                let quit_item =
-                    MenuItem::with_id(app, "quit", "Quit Proxima", true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(app, "quit", "Quit Proxima", true, None::<&str>)?;
                 let tray_menu = Menu::with_items(
                     app,
                     &[
                         &open_item,
                         &new_chat_item,
+                        &quick_launch_item,
                         &connection_item,
                         &separator,
                         &quit_item,
@@ -694,6 +1267,9 @@ pub fn run() {
                         "new_chat" => {
                             show_main_window(app);
                             let _ = app.emit("proxima:new-chat", ());
+                        }
+                        "quick_launch" => {
+                            let _ = show_quick_launch_window(app);
                         }
                         "quit" => {
                             app.state::<DesktopShellState>()
@@ -721,6 +1297,21 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == QUICK_LAUNCH_WINDOW_LABEL {
+                // Alt+F4 or a platform close request must hide the reusable bar,
+                // never destroy it: the next shortcut still needs the window.
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    return;
+                }
+                if let WindowEvent::Focused(false) = event {
+                    if quick_launch_should_hide_on_blur(window.app_handle()) {
+                        let _ = window.hide();
+                    }
+                }
+                return;
+            }
             if window.label() != "main" {
                 return;
             }
@@ -743,6 +1334,12 @@ pub fn run() {
             provider_sign_out,
             desktop_set_minimize_to_tray,
             desktop_focus_main,
+            desktop_quick_launch_show,
+            desktop_quick_launch_hide,
+            desktop_quick_launch_resize,
+            desktop_quick_launch_expand,
+            desktop_quick_launch_status,
+            desktop_set_quick_launch_shortcut,
             desktop_set_tray_status,
             desktop_save_download,
             desktop_open_download

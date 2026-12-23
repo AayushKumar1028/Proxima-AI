@@ -568,7 +568,7 @@ def test_desktop_signed_updater_wiring_and_release_workflow():
     capability = json.loads(
         (ROOT / "desktop" / "src-tauri" / "capabilities" / "default.json").read_text(encoding="utf-8")
     )
-    assert capability["windows"] == ["main"]
+    assert capability["windows"] == ["main", "quick-launch"]
     for permission in (
         "updater:default",
         "updater:allow-check",
@@ -672,7 +672,7 @@ def test_desktop_uses_local_appdata_login_and_host_library_markers():
         assert marker in rust, marker
     assert "browser_profile" not in rust
     capability = json.loads((ROOT / "desktop" / "src-tauri" / "capabilities" / "default.json").read_text(encoding="utf-8"))
-    assert capability["windows"] == ["main"]
+    assert capability["windows"] == ["main", "quick-launch"]
     for permission in capability["permissions"]:
         if isinstance(permission, dict) and str(permission.get("identifier", "")).startswith("fs:"):
             paths = [item.get("path", "") for item in permission.get("allow", [])]

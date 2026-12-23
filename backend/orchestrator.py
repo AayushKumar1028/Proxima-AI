@@ -850,6 +850,7 @@ async def orchestrate(
     skill: str | None = None,
     context_message: str | None = None,
     memory_block: str = "",
+    extra_context: str = "",
     expect_json: bool = False,
     validate: Callable[[str], Any] | None = None,
 ) -> OrchestrationResult:
@@ -886,7 +887,9 @@ async def orchestrate(
         "research": "research",
     }.get(resolved_category, route if route in ("chat", "research", "model", "study", "pptx") else "chat")
     skill_name = skill or CATEGORY_META[resolved_category].get("skill")
-    context = ai_context.build_context(message, route=resolved_route, skill=skill_name, memory_block=memory_block)
+    context = ai_context.build_context(
+        message, route=resolved_route, skill=skill_name, memory_block=memory_block, extra_context=extra_context
+    )
     meta = CATEGORY_META[resolved_category]
 
     if meta["local"]:

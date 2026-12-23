@@ -48,7 +48,17 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
+    </div>
+    <div class="backend-banner settings-banner" id="settings-backend-banner" role="alert" hidden>
+      <div class="backend-banner-copy"><strong>Backend unreachable</strong><span id="settings-backend-message"></span></div>
+      <div class="backend-banner-row">
+        <label class="sr-only" for="settings-backend-url">Backend URL</label>
+        <input id="settings-backend-url" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="http://&lt;LAN-IP&gt;:8000" />
+        <button type="button" class="btn btn-primary btn-small" id="settings-backend-retry">Save &amp; Retry</button>
+      </div>
+      <p class="inline-status" id="settings-backend-status" role="status" aria-live="polite" hidden></p>
     </div>
     <div class="settings-pane" id="settings-pane-connection" role="tabpanel" aria-labelledby="settings-tab-connection">
       <div class="settings-inner">
@@ -82,7 +92,7 @@
     <div class="settings-pane" id="settings-pane-routing" role="tabpanel" aria-labelledby="settings-tab-routing" hidden>
       <div class="settings-inner routing-inner">
         <div class="settings-copy">
-          <p class="eyebrow">Desktop mode · intent router</p>
+          <p class="eyebrow">Settings → Routing · desktop mode</p>
           <h2>Category routing</h2>
           <p>Slash commands and keywords classify first. Ambiguous prompts ask local Ollama for one strict category. Swap the primary worker or reorder fallbacks for any row; Ollama is always added as the last resort. CAD, study, and slides stay local and never call a cloud provider.</p>
           <div class="routing-legend" aria-hidden="true">
@@ -101,12 +111,69 @@
         </div>
       </div>
     </div>
+    <div class="settings-pane" id="settings-pane-skills" role="tabpanel" aria-labelledby="settings-tab-skills" hidden>
+      <div class="settings-inner providers-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Private to this device</p>
+          <h2>Skills &amp; MCP</h2>
+          <p>My Skills and My MCP live in this computer's AppData. They work offline and never change the host. The Host Library is optional and read-only; it needs a reachable backend.</p>
+          <div class="routing-card" id="settings-plugin-summary" aria-live="polite">Loading private skills and MCP plugins…</div>
+        </div>
+        <div class="providers-pane">
+          <div class="plugin-tabs" role="tablist" aria-label="Settings skills and MCP library" data-plugin-tabs="settings">
+            <button type="button" class="plugin-tab is-active" role="tab" aria-selected="true" data-plugin-tab="my-skills" data-plugin-scope="settings" id="settings-plugin-tab-my-skills">My Skills</button>
+            <button type="button" class="plugin-tab" role="tab" aria-selected="false" tabindex="-1" data-plugin-tab="my-mcp" data-plugin-scope="settings" id="settings-plugin-tab-my-mcp">My MCP</button>
+            <button type="button" class="plugin-tab" role="tab" aria-selected="false" tabindex="-1" data-plugin-tab="host" data-plugin-scope="settings" id="settings-plugin-tab-host">Host Library <span class="plugin-tab-opt">(Optional)</span></button>
+          </div>
+          <div class="plugin-panel" data-plugin-panel="my-skills" data-plugin-scope="settings">
+            <div class="wizard-manager-head">
+              <div>
+                <h3>My Skills</h3>
+                <p id="settings-skills-meta">Saved only on this device · AppData/proxima/skills · works offline</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small" id="settings-add-skill">Add Skill</button>
+            </div>
+            <p class="inline-status" id="settings-skills-status" role="status" aria-live="polite" hidden></p>
+            <div class="wizard-list" id="settings-skills-list"></div>
+          </div>
+          <div class="plugin-panel" data-plugin-panel="my-mcp" data-plugin-scope="settings" hidden>
+            <div class="wizard-manager-head">
+              <div>
+                <h3>My MCP</h3>
+                <p id="settings-mcp-meta">Saved only on this device · AppData/proxima/mcp.json · works offline</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small" id="settings-add-mcp">Add MCP Plugin</button>
+            </div>
+            <p class="inline-status" id="settings-mcp-status" role="status" aria-live="polite" hidden></p>
+            <div class="wizard-list" id="settings-mcp-list"></div>
+          </div>
+          <div class="plugin-panel" data-plugin-panel="host" data-plugin-scope="settings" hidden>
+            <div class="wizard-manager-head">
+              <div>
+                <h3>Host Library <span class="badge-soft">Read-only</span></h3>
+                <p>Browse what the connected LAN host offers. Import copies one item into your local AppData. It needs a reachable backend.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small" id="settings-host-refresh">Refresh Host Library</button>
+            </div>
+            <p class="inline-status" id="settings-host-status" role="status" aria-live="polite">Open this tab to load the host library.</p>
+            <div class="host-section">
+              <h4>Host Skills</h4>
+              <div class="wizard-list" id="settings-host-skills"></div>
+            </div>
+            <div class="host-section">
+              <h4>Host MCP</h4>
+              <div class="wizard-list" id="settings-host-mcp"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="settings-pane" id="settings-pane-onboarding" role="tabpanel" aria-labelledby="settings-tab-onboarding" hidden>
       <div class="settings-inner">
         <div class="settings-copy">
           <p class="eyebrow">First-launch setup</p>
           <h2>Setup wizard</h2>
-          <p>Run the three-step setup again to change your name and tone, reconnect AI accounts, or manage skills and MCP plugins. Your answers save to this app and the backend's local settings.</p>
+          <p>Run the three-step setup again to change your name and tone, sign in to AI accounts on this device, or manage private skills and MCP plugins. Your answers save in this app on this computer.</p>
         </div>
         <div class="settings-actions">
           <button type="button" class="btn btn-primary" id="settings-onboarding">Re-open setup wizard</button>
@@ -118,7 +185,7 @@
         <div class="settings-copy">
           <p class="eyebrow">Desktop mode · multi-AI router</p>
           <h2>Providers / Setup</h2>
-          <p>Enable the cloud providers this desktop app may use. Prompts classify into strict categories, then go to the worker or provider in the Routing table (edit it under Settings → Routing). Cloud drafts still get a local Ollama QA pass. Keys stay on the backend machine in <code>~/.proxima/providers.json</code> (owner-only file, never in Git) and are never sent back to this app.</p>
+          <p>Sign in to each AI service <strong>on this device</strong>. The login window opens only on this computer, and its cookie session stays in your local AppData. No API key is needed. Open <strong>Advanced: Use API Key instead</strong> if you prefer a backend key; those keys stay on the host in <code>~/.proxima/providers.json</code>.</p>
           <div class="routing-card" id="provider-routing" aria-live="polite"></div>
         </div>
         <div class="providers-pane">
@@ -462,74 +529,69 @@
         <section class="wizard-pane" data-wizard-pane="2" hidden>
           <p class="eyebrow">Step 2 of 3</p>
           <h2>Connect your AI accounts</h2>
-          <p class="wizard-lede">Add an API key or save a browser login for the AI accounts you use. Each card shows live status. You can skip now and connect more later in Settings.</p>
+          <p class="wizard-lede">Sign in to each AI service on this device. The login window opens only on this computer, and the session stays in your local AppData. No API key is needed.</p>
           <p class="inline-status" id="onboarding-provider-status" role="status" aria-live="polite" hidden></p>
           <div class="wizard-providers" id="onboarding-providers"></div>
-          <p class="wizard-note">Status dots update from the backend. Keys stay on the backend machine in <code>~/.proxima/providers.json</code>. Browser sessions stay in <code>browser_profile/</code> and are never committed.</p>
+          <p class="wizard-note">Local sessions never go to the LAN host. If you prefer a key, open <strong>Advanced: Use API Key instead</strong> on a card. Backend keys stay on the host in <code>~/.proxima/providers.json</code>.</p>
         </section>
 
         <section class="wizard-pane" data-wizard-pane="3" hidden>
           <p class="eyebrow">Step 3 of 3</p>
           <h2>Skills &amp; MCP plugins</h2>
-          <p class="wizard-lede">Switch skills from <code>.agents/skills/</code> on or off, add a new <code>SKILL.md</code>, and wire MCP tool servers into <code>.agents/mcp.json</code>.</p>
-          <div class="wizard-managers">
-            <section class="wizard-manager" aria-labelledby="wizard-skills-title">
-              <div class="wizard-manager-head">
-                <div>
-                  <h3 id="wizard-skills-title">Skills</h3>
-                  <p id="onboarding-skills-meta">Detected from .agents/skills/</p>
-                </div>
-                <button type="button" class="btn btn-secondary btn-small" id="onboarding-add-skill" aria-expanded="false" aria-controls="onboarding-skill-form">Add Skill</button>
+          <p class="wizard-lede">My Skills and My MCP stay private in this computer's AppData and work offline. Host Library is optional, read-only, and needs a reachable backend.</p>
+          <div class="backend-banner" id="onboarding-backend-banner" role="alert" hidden>
+            <div class="backend-banner-copy"><strong>Backend unreachable</strong><span id="onboarding-backend-message"></span></div>
+            <div class="backend-banner-row">
+              <label class="sr-only" for="onboarding-backend-url">Backend URL</label>
+              <input id="onboarding-backend-url" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="http://&lt;LAN-IP&gt;:8000" />
+              <button type="button" class="btn btn-primary btn-small" id="onboarding-backend-retry">Save &amp; Retry</button>
+            </div>
+            <p class="inline-status" id="onboarding-backend-status" role="status" aria-live="polite" hidden></p>
+          </div>
+          <div class="plugin-tabs" role="tablist" aria-label="Skills and MCP library" data-plugin-tabs="wizard">
+            <button type="button" class="plugin-tab is-active" role="tab" aria-selected="true" data-plugin-tab="my-skills" data-plugin-scope="wizard">My Skills</button>
+            <button type="button" class="plugin-tab" role="tab" aria-selected="false" tabindex="-1" data-plugin-tab="my-mcp" data-plugin-scope="wizard">My MCP</button>
+            <button type="button" class="plugin-tab" role="tab" aria-selected="false" tabindex="-1" data-plugin-tab="host" data-plugin-scope="wizard">Host Library <span class="plugin-tab-opt">(Optional)</span></button>
+          </div>
+          <div class="plugin-panel" data-plugin-panel="my-skills" data-plugin-scope="wizard">
+            <div class="wizard-manager-head">
+              <div>
+                <h3 id="wizard-skills-title">My Skills</h3>
+                <p id="onboarding-skills-meta">Saved only on this device · AppData/proxima/skills · works offline</p>
               </div>
-              <p class="inline-status" id="onboarding-skills-status" role="status" aria-live="polite" hidden></p>
-              <form class="wizard-add-form" id="onboarding-skill-form" hidden>
-                <label class="field" for="onboarding-skill-name">
-                  <span>Skill name <em class="field-opt">(optional if SKILL.md has a name)</em></span>
-                  <input id="onboarding-skill-name" type="text" maxlength="64" placeholder="my-skill" autocomplete="off" />
-                </label>
-                <label class="field" for="onboarding-skill-content">
-                  <span>SKILL.md</span>
-                  <textarea id="onboarding-skill-content" rows="5" maxlength="60000" spellcheck="false" placeholder="Paste SKILL.md here, or pick a file or folder below."></textarea>
-                </label>
-                <div class="button-row">
-                  <button type="button" class="btn btn-secondary btn-small" id="onboarding-skill-file">Pick SKILL.md…</button>
-                  <button type="button" class="btn btn-secondary btn-small" id="onboarding-skill-folder">Pick from folder…</button>
-                  <button type="submit" class="btn btn-primary btn-small" id="onboarding-skill-save">Save skill</button>
-                </div>
-                <label class="wizard-check" for="onboarding-skill-overwrite"><input id="onboarding-skill-overwrite" type="checkbox" /><span>Overwrite if this skill already exists</span></label>
-              </form>
-              <div class="wizard-list" id="onboarding-skills"></div>
-            </section>
-
-            <section class="wizard-manager" aria-labelledby="wizard-mcp-title">
-              <div class="wizard-manager-head">
-                <div>
-                  <h3 id="wizard-mcp-title">MCP plugins</h3>
-                  <p id="onboarding-mcp-meta">Saved to .agents/mcp.json</p>
-                </div>
-                <button type="button" class="btn btn-secondary btn-small" id="onboarding-add-mcp" aria-expanded="false" aria-controls="onboarding-mcp-form">Add MCP Plugin</button>
+              <button type="button" class="btn btn-secondary btn-small" id="onboarding-add-skill">Add Skill</button>
+            </div>
+            <p class="inline-status" id="onboarding-skills-status" role="status" aria-live="polite" hidden></p>
+            <div class="wizard-list" id="onboarding-skills"></div>
+          </div>
+          <div class="plugin-panel" data-plugin-panel="my-mcp" data-plugin-scope="wizard" hidden>
+            <div class="wizard-manager-head">
+              <div>
+                <h3 id="wizard-mcp-title">My MCP</h3>
+                <p id="onboarding-mcp-meta">Saved only on this device · AppData/proxima/mcp.json · works offline</p>
               </div>
-              <p class="inline-status" id="onboarding-mcp-status" role="status" aria-live="polite" hidden></p>
-              <form class="wizard-add-form" id="onboarding-mcp-form" hidden>
-                <label class="field" for="onboarding-mcp-name">
-                  <span>Plugin name</span>
-                  <input id="onboarding-mcp-name" type="text" maxlength="48" placeholder="docs or fetch" autocomplete="off" />
-                </label>
-                <label class="field" for="onboarding-mcp-target">
-                  <span>Command or URL</span>
-                  <input id="onboarding-mcp-target" type="text" maxlength="500" placeholder="npx or https://example.com/mcp" autocomplete="off" spellcheck="false" />
-                </label>
-                <label class="field" for="onboarding-mcp-args">
-                  <span>Args <em class="field-opt">(command plugins only)</em></span>
-                  <input id="onboarding-mcp-args" type="text" maxlength="600" placeholder="-y @playwright/mcp@latest" autocomplete="off" spellcheck="false" />
-                </label>
-                <label class="wizard-check" for="onboarding-mcp-enabled"><input id="onboarding-mcp-enabled" type="checkbox" checked /><span>Enabled</span></label>
-                <div class="button-row">
-                  <button type="submit" class="btn btn-primary btn-small" id="onboarding-mcp-save">Save MCP plugin</button>
-                </div>
-              </form>
-              <div class="wizard-list" id="onboarding-mcp"></div>
-            </section>
+              <button type="button" class="btn btn-secondary btn-small" id="onboarding-add-mcp">Add MCP Plugin</button>
+            </div>
+            <p class="inline-status" id="onboarding-mcp-status" role="status" aria-live="polite" hidden></p>
+            <div class="wizard-list" id="onboarding-mcp"></div>
+          </div>
+          <div class="plugin-panel" data-plugin-panel="host" data-plugin-scope="wizard" hidden>
+            <div class="wizard-manager-head">
+              <div>
+                <h3 id="wizard-host-title">Host Library <span class="badge-soft">Read-only</span></h3>
+                <p>Browse what the connected LAN host offers. Import copies one item into your local AppData. It needs a reachable backend.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small" id="onboarding-host-refresh">Refresh Host Library</button>
+            </div>
+            <p class="inline-status" id="onboarding-host-status" role="status" aria-live="polite">Open this tab to load the host library.</p>
+            <div class="host-section">
+              <h4>Host Skills</h4>
+              <div class="wizard-list" id="onboarding-host-skills"></div>
+            </div>
+            <div class="host-section">
+              <h4>Host MCP</h4>
+              <div class="wizard-list" id="onboarding-host-mcp"></div>
+            </div>
           </div>
         </section>
       </div>
@@ -541,6 +603,118 @@
           <button type="button" class="btn btn-primary" id="onboarding-finish" hidden>Finish Setup</button>
         </div>
       </footer>
+    </section>
+  </div>
+
+
+  <div class="modal-backdrop" id="skill-modal" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="skill-modal-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow" id="skill-modal-eyebrow">Private to this device</p>
+          <h2 id="skill-modal-title">Add Skill</h2>
+        </div>
+        <button type="button" class="modal-close" id="skill-modal-close" aria-label="Close Add Skill">×</button>
+      </header>
+      <div class="modal-tabs" role="tablist" aria-label="Add skill method">
+        <button type="button" class="modal-tab is-active" role="tab" aria-selected="true" data-skill-tab="link" id="skill-tab-link">By Link</button>
+        <button type="button" class="modal-tab" role="tab" aria-selected="false" tabindex="-1" data-skill-tab="upload" id="skill-tab-upload">Upload SKILL.md</button>
+        <button type="button" class="modal-tab" role="tab" aria-selected="false" tabindex="-1" data-skill-tab="paste" id="skill-tab-paste">Paste Markdown</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-panel" data-skill-panel="link">
+          <label class="field" for="skill-link-url">
+            <span>Skill link (HTTPS)</span>
+            <input id="skill-link-url" type="text" maxlength="1000" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://raw.githubusercontent.com/owner/repo/main/SKILL.md" />
+          </label>
+          <p class="field-hint">Direct raw <code>SKILL.md</code>, GitHub blob, or GitHub repo/tree link. HTTPS only, max 512 KB. Saved only in <code>AppData/proxima/skills/</code>.</p>
+          <label class="field" for="skill-link-name">
+            <span>Skill name <em class="field-opt">(optional if front matter or heading has a name)</em></span>
+            <input id="skill-link-name" type="text" maxlength="64" placeholder="my-skill" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="wizard-check" for="skill-link-overwrite"><input id="skill-link-overwrite" type="checkbox" /><span>Replace if this skill already exists on this device</span></label>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" id="skill-link-fetch">Fetch &amp; Install Skill</button>
+          </div>
+          <p class="inline-status" id="skill-link-status" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div class="modal-panel" data-skill-panel="upload" hidden>
+          <p class="field-hint">Pick a local <code>SKILL.md</code> file. It is read on this computer and stays in your AppData.</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="skill-upload-pick">Choose SKILL.md…</button>
+          </div>
+          <p class="inline-status" id="skill-upload-status" role="status" aria-live="polite">No file picked yet.</p>
+          <label class="field" for="skill-upload-name">
+            <span>Skill name <em class="field-opt">(optional if SKILL.md has a name)</em></span>
+            <input id="skill-upload-name" type="text" maxlength="64" placeholder="my-skill" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field" for="skill-upload-preview">
+            <span>SKILL.md preview</span>
+            <textarea id="skill-upload-preview" rows="7" maxlength="524288" readonly spellcheck="false" placeholder="Choose a file to preview it here."></textarea>
+          </label>
+          <label class="wizard-check" for="skill-upload-overwrite"><input id="skill-upload-overwrite" type="checkbox" /><span>Overwrite if this skill already exists on this device</span></label>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" id="skill-upload-save" disabled>Save Skill to This Device</button>
+          </div>
+          <p class="inline-status" id="skill-upload-error" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div class="modal-panel" data-skill-panel="paste" hidden>
+          <label class="field" for="skill-paste-name">
+            <span>Skill name <em class="field-opt">(optional if front matter or heading has a name)</em></span>
+            <input id="skill-paste-name" type="text" maxlength="64" placeholder="my-skill" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field" for="skill-paste-content">
+            <span>SKILL.md</span>
+            <textarea id="skill-paste-content" rows="10" maxlength="524288" spellcheck="false" placeholder="# My Skill&#10;&#10;Steps for Proxima to follow."></textarea>
+          </label>
+          <label class="wizard-check" for="skill-paste-overwrite"><input id="skill-paste-overwrite" type="checkbox" /><span>Overwrite if this skill already exists on this device</span></label>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" id="skill-paste-save">Save Skill to This Device</button>
+          </div>
+          <p class="inline-status" id="skill-paste-status" role="status" aria-live="polite" hidden></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="mcp-modal" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mcp-modal-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Private to this device</p>
+          <h2 id="mcp-modal-title">Add MCP Plugin</h2>
+        </div>
+        <button type="button" class="modal-close" id="mcp-modal-close" aria-label="Close Add MCP Plugin">×</button>
+      </header>
+      <div class="modal-body">
+        <label class="field" for="mcp-form-name">
+          <span>Plugin name</span>
+          <input id="mcp-form-name" type="text" maxlength="48" placeholder="docs or fetch" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field" for="mcp-form-source">
+          <span>Remote MCP server URL or GitHub/npm package link</span>
+          <input id="mcp-form-source" type="text" maxlength="700" placeholder="https://mcp.example.com/sse · https://github.com/owner/repo · https://www.npmjs.com/package/@scope/name" autocomplete="off" spellcheck="false" />
+        </label>
+        <p class="field-hint">Use an HTTPS SSE / Streamable HTTP endpoint, a GitHub/npm package link, an npm package name, or a command such as <code>npx</code>. Saved only in <code>AppData/proxima/mcp.json</code>.</p>
+        <label class="field" for="mcp-form-description">
+          <span>Description <em class="field-opt">(optional)</em></span>
+          <input id="mcp-form-description" type="text" maxlength="200" placeholder="Docs search server" autocomplete="off" />
+        </label>
+        <label class="field" for="mcp-form-args">
+          <span>Custom args <em class="field-opt">(package and command plugins)</em></span>
+          <input id="mcp-form-args" type="text" maxlength="600" placeholder="-y @playwright/mcp@latest" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field" for="mcp-form-headers">
+          <span>Custom headers <em class="field-opt">(remote URL plugins, one Key: Value per line)</em></span>
+          <textarea id="mcp-form-headers" rows="3" maxlength="2000" spellcheck="false" placeholder="Authorization: Bearer …&#10;X-API-Key: …"></textarea>
+        </label>
+        <label class="wizard-check" for="mcp-form-enabled"><input id="mcp-form-enabled" type="checkbox" checked /><span>Enabled on this device</span></label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="mcp-form-test">Test Connection</button>
+          <button type="button" class="btn btn-primary" id="mcp-form-save">Save MCP Plugin</button>
+        </div>
+        <p class="inline-status" id="mcp-form-status" role="status" aria-live="polite" hidden></p>
+      </div>
     </section>
   </div>
 

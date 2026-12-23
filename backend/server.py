@@ -860,6 +860,7 @@ _HEAVY_PATHS = frozenset(
 _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/chat/[^/]+/cancel$"), "/api/chat/{job_id}/cancel"),
     (re.compile(r"^/api/providers/[^/]+/test$"), "/api/providers/{provider_id}/test"),
+    (re.compile(r"^/api/providers/[^/]+/login$"), "/api/providers/{provider_id}/login"),
     (re.compile(r"^/api/workers/[^/]+/login$"), "/api/workers/{provider_id}/login"),
     (re.compile(r"^/api/providers/[^/]+$"), "/api/providers/{provider_id}"),
     (re.compile(r"^/api/routing/[^/]+$"), "/api/routing/{category}"),
@@ -905,7 +906,11 @@ def _rate_limit_bucket(method: str, path: str) -> tuple[str, str] | None:
         return "upload", "/api/attachments"
     if normalized in _HEAVY_PATHS:
         return "heavy", normalized
-    if normalized in ("/api/providers/{provider_id}/test", "/api/workers/{provider_id}/login"):
+    if normalized in (
+        "/api/providers/{provider_id}/test",
+        "/api/providers/{provider_id}/login",
+        "/api/workers/{provider_id}/login",
+    ):
         return "auth", normalized
     # Unknown API paths all share one bucket per method class so a client cannot
     # create unbounded live rate-limit keys by probing random URLs.
@@ -2145,6 +2150,69 @@ def _require_desktop_dependency(request: Request) -> str:
     return _require_desktop(request)
 
 
+_LOCAL_CLIENT_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient", "::ffff:127.0.0.1"})
+
+
+def _is_local_request(request: Request) -> bool:
+    """True only for loopback clients (or Starlette's in-process test transport)."""
+    host = ""
+    if request.client is not None and request.client.host:
+        host = str(request.client.host).strip().lower()
+    return host in _LOCAL_CLIENT_HOSTS
+
+
+def _require_local_login(request: Request) -> None:
+    if _is_local_request(request):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail=(
+            "Browser sign-in opens only from localhost on the backend host. "
+            "Desktop clients on the LAN must use \"Sign In on This Device\" so the session "
+            "stays in their own local AppData and never touches the host."
+        ),
+    )
+
+
+def _require_local_host_write(request: Request) -> None:
+    if _is_local_request(request):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail=(
+            "Host skills and MCP settings are read-only from remote devices. "
+            "Use My Skills and My MCP on this device, or import read-only items from the Host Library."
+        ),
+    )
+
+
+_ONBOARDING_LOCAL_DETAIL = "Onboarding answers stay on this device. Desktop clients keep their profile in local storage."
+
+
+def _require_local_host_write_dependency(request: Request) -> None:
+    """Dependency form: runs before body validation so remote writes always get 403."""
+    _require_local_host_write(request)
+
+
+def _require_local_onboarding(request: Request) -> None:
+    """Onboarding profiles are private to the host or local desktop storage."""
+    if _is_local_request(request):
+        return
+    raise HTTPException(status_code=403, detail=_ONBOARDING_LOCAL_DETAIL)
+
+
+_LOGIN_WORKER_ALIASES: dict[str, str] = {
+    "openai": "chatgpt",
+    "chatgpt": "chatgpt",
+    "gemini": "gemini",
+    "claude": "claude",
+    "copilot": "github_copilot",
+    "github_copilot": "github_copilot",
+    "ms_copilot": "ms_copilot",
+    "perplexity": "perplexity",
+}
+
+
 class OllamaModelRequest(BaseModel):
     model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -2242,6 +2310,30 @@ async def api_providers_test(provider_id: str, request: Request) -> dict[str, An
         LOG.warning("Could not save provider test result: %s", exc)
         raise HTTPException(status_code=500, detail="Could not save provider settings. Check folder permissions.") from exc
     result["config"] = providers.public_config()
+    return result
+
+
+@app.post("/api/providers/{provider_id}/login")
+async def api_provider_login(provider_id: str, request: Request) -> dict[str, Any]:
+    """Open a headed Playwright window ONLY for a localhost caller.
+
+    Remote LAN desktops must open their own local login window and keep
+    cookies in their own AppData. This endpoint never accepts remote logins.
+    """
+    _require_local_login(request)
+    _require_desktop(request)
+    normalized = str(provider_id or "").strip().lower()
+    worker_id = _LOGIN_WORKER_ALIASES.get(normalized)
+    if worker_id is None:
+        if normalized in providers.PROVIDER_IDS:
+            raise HTTPException(
+                status_code=404,
+                detail=f"{normalized} uses local on-device sign-in only. Sign in from the desktop app on this device.",
+            )
+        raise HTTPException(status_code=404, detail=f"Unknown provider: {normalized}.")
+    result = await playwright_pool.login_and_save_session(worker_id)
+    result["provider"] = normalized
+    result["status"] = playwright_pool.worker_status()
     return result
 
 
@@ -2544,10 +2636,10 @@ async def api_workers() -> dict[str, Any]:
 
 
 @app.post("/api/workers/{provider_id}/login")
-async def api_worker_login(
-    provider_id: str, _: str = Depends(_require_desktop_dependency)
-) -> dict[str, Any]:
-    """Open a browser window on the backend host and save that provider's login profile."""
+async def api_worker_login(provider_id: str, request: Request) -> dict[str, Any]:
+    """Open a local browser only from localhost; LAN clients use local sign-in."""
+    _require_local_login(request)
+    _require_desktop(request)
     if provider_id not in playwright_pool.TARGETS_BY_ID:
         raise HTTPException(status_code=404, detail=f"Unknown browser worker: {provider_id}.")
     result = await playwright_pool.login_and_save_session(provider_id)
@@ -2605,19 +2697,39 @@ class McpCreate(BaseModel):
 
 
 @app.get("/api/onboarding")
-async def api_onboarding_get(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+async def api_onboarding_get(
+    _local: None = Depends(_require_local_onboarding),
+    _: str = Depends(_require_desktop_dependency),
+) -> dict[str, Any]:
     return setup_config.get_onboarding()
 
 
 @app.put("/api/onboarding")
 async def api_onboarding_put(
-    req: OnboardingUpdate, _: str = Depends(_require_desktop_dependency)
+    req: OnboardingUpdate,
+    _local: None = Depends(_require_local_onboarding),
+    _: str = Depends(_require_desktop_dependency),
 ) -> dict[str, Any]:
     try:
         return setup_config.save_onboarding(req.model_dump(exclude_unset=True))
     except (setup_config.SetupError, OSError) as exc:
         _raise_setup_error(exc)
         raise  # pragma: no cover
+
+
+@app.get("/api/skills/library")
+async def api_skills_library_get() -> dict[str, Any]:
+    """Read-only host skill shelf for remote desktop clients."""
+    return setup_config.skill_library()
+
+
+@app.get("/api/skills/library/{name}")
+async def api_skills_library_item(name: str) -> dict[str, Any]:
+    """Read-only full SKILL.md content for copying into a client's own AppData."""
+    try:
+        return setup_config.skill_library_item(name)
+    except setup_config.SetupError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
 @app.get("/api/skills")
@@ -2627,7 +2739,9 @@ async def api_skills_get(_: str = Depends(_require_desktop_dependency)) -> dict[
 
 @app.post("/api/skills", status_code=201)
 async def api_skills_post(
-    req: SkillCreate, _: str = Depends(_require_desktop_dependency)
+    req: SkillCreate,
+    _local: None = Depends(_require_local_host_write_dependency),
+    _: str = Depends(_require_desktop_dependency),
 ) -> dict[str, Any]:
     try:
         skill = setup_config.add_skill(req.name, req.content, overwrite=req.overwrite)
@@ -2639,7 +2753,10 @@ async def api_skills_post(
 
 @app.put("/api/skills/{name}")
 async def api_skills_put(
-    name: str, req: ToggleUpdate, _: str = Depends(_require_desktop_dependency)
+    name: str,
+    req: ToggleUpdate,
+    _local: None = Depends(_require_local_host_write_dependency),
+    _: str = Depends(_require_desktop_dependency),
 ) -> dict[str, Any]:
     try:
         skill = setup_config.set_skill_enabled(name, req.enabled)
@@ -2649,13 +2766,23 @@ async def api_skills_put(
     return {"skill": skill, "skills": setup_config.list_skills()["skills"]}
 
 
+@app.get("/api/mcp/library")
+async def api_mcp_library_get() -> dict[str, Any]:
+    """Read-only host MCP shelf with env vars and API keys removed."""
+    return setup_config.mcp_library()
+
+
 @app.get("/api/mcp")
 async def api_mcp_get(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
     return setup_config.list_mcp()
 
 
 @app.post("/api/mcp", status_code=201)
-async def api_mcp_post(req: McpCreate, _: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+async def api_mcp_post(
+    req: McpCreate,
+    _local: None = Depends(_require_local_host_write_dependency),
+    _: str = Depends(_require_desktop_dependency),
+) -> dict[str, Any]:
     try:
         plugin = setup_config.add_mcp(
             name=req.name,
@@ -2674,7 +2801,10 @@ async def api_mcp_post(req: McpCreate, _: str = Depends(_require_desktop_depende
 
 @app.put("/api/mcp/{name}")
 async def api_mcp_put(
-    name: str, req: ToggleUpdate, _: str = Depends(_require_desktop_dependency)
+    name: str,
+    req: ToggleUpdate,
+    _local: None = Depends(_require_local_host_write_dependency),
+    _: str = Depends(_require_desktop_dependency),
 ) -> dict[str, Any]:
     try:
         plugin = setup_config.set_mcp_enabled(name, req.enabled)
@@ -3788,6 +3918,15 @@ class ChatAttachment(BaseModel):
     extracted_text: Annotated[str, StringConstraints(max_length=MAX_CHAT_ATTACHMENT_TEXT_CHARS)] | None = None
 
 
+class LocalSkillContext(BaseModel):
+    """One enabled skill from the desktop user's private AppData folder."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+    content: Annotated[str, StringConstraints(min_length=1, max_length=60000)]
+
+
 class ChatRequest(BaseModel):
     # 20,100 chars leaves room for the "/python " prefix plus a 20,000-char script.
     message: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20100)] = ""
@@ -3797,6 +3936,7 @@ class ChatRequest(BaseModel):
     attachments: list[ChatAttachment] = Field(default_factory=list)
     files: list[ChatAttachment] = Field(default_factory=list)
     attachment_ids: list[Annotated[str, StringConstraints(max_length=120)]] = Field(default_factory=list)
+    local_skills: list[LocalSkillContext] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -4216,6 +4356,30 @@ def _plan_chat(
     }
 
 
+MAX_LOCAL_SKILLS_PER_MESSAGE = 12
+LOCAL_SKILL_PROMPT_CHARS = 5000
+
+
+def _format_local_skills_context(items: list[LocalSkillContext]) -> str:
+    """Build the private per-user skill block sent with one chat request."""
+    blocks: list[str] = []
+    total = 0
+    skill_name_re = getattr(setup_config, "SKILL_NAME_RE", None)
+    for item in items[:MAX_LOCAL_SKILLS_PER_MESSAGE]:
+        name = str(item.name or "").strip()
+        if not name or (skill_name_re is not None and not skill_name_re.fullmatch(name)):
+            continue
+        content = str(item.content or "").strip()
+        if not content:
+            continue
+        block = f'<skill name="{name}">\n{content[:LOCAL_SKILL_PROMPT_CHARS]}\n</skill>'
+        if total + len(block) > ai_context.LOCAL_SKILLS_LIMIT:
+            break
+        blocks.append(block)
+        total += len(block)
+    return "\n".join(blocks)
+
+
 def _chat_prompt(message: str) -> str:
     return (
         "Answer the user's message directly. Use clean Markdown with short paragraphs, lists, and fenced code "
@@ -4237,9 +4401,13 @@ class RouteOutcome:
     route_badge: str = ""
 
 
-def _context_system(message: str, *, route: str | None, skill: str | None) -> str:
-    """AGENTS.md + matching skill + MCP context + memory, for the system prompt."""
-    return ai_context.build_context(message, route=route, skill=skill, memory_block=_memory_block()).system
+def _context_system(
+    message: str, *, route: str | None, skill: str | None, extra_context: str = ""
+) -> str:
+    """AGENTS.md + matching skill + MCP context + memory + local skills, for the system prompt."""
+    return ai_context.build_context(
+        message, route=route, skill=skill, memory_block=_memory_block(), extra_context=extra_context
+    ).system
 
 
 def _local_badge(provider: str) -> str:
@@ -4253,25 +4421,37 @@ async def _web_generate(
     route: str,
     skill: str | None,
     expect_json: bool = False,
+    extra_context: str = "",
 ) -> AIResult:
     """Run one web-mode prompt on the browser worker pool, then local Ollama."""
-    system = _context_system(message, route=route, skill=skill)
+    system = _context_system(message, route=route, skill=skill, extra_context=extra_context)
     return await ask_detailed(prompt, skill, expect_json=expect_json, system=system)
 
 
 async def _execute_chat(
-    message: str, mode: str, category: str | None = None, attachment_context: str = ""
+    message: str,
+    mode: str,
+    category: str | None = None,
+    attachment_context: str = "",
+    local_skills_context: str = "",
 ) -> RouteOutcome:
     effective_message = _with_attachment_context(message, attachment_context)
     if mode == "desktop":
         resolved_category = await orchestrator.classify_category(message, route="chat", category=category)
         if resolved_category == "cad":
             # Ambiguous chat prompt classified as CAD -> compile on the local OpenSCAD worker.
-            return await _execute_model(message, mode, attachment_context=attachment_context)
+            return await _execute_model(
+                message, mode, attachment_context=attachment_context, local_skills_context=local_skills_context
+            )
         if resolved_category == "study":
             params = _study_params(message)
             return await _execute_study(
-                params["topic"], params["notes"], params["count"], mode, attachment_context=attachment_context
+                params["topic"],
+                params["notes"],
+                params["count"],
+                mode,
+                attachment_context=attachment_context,
+                local_skills_context=local_skills_context,
             )
         if resolved_category == "pptx":
             params = _pptx_params(message)
@@ -4281,14 +4461,18 @@ async def _execute_chat(
                 mode,
                 params.get("theme"),
                 attachment_context=attachment_context,
+                local_skills_context=local_skills_context,
             )
         if resolved_category == "research":
-            return await _execute_research_brief(message, mode, attachment_context=attachment_context)
+            return await _execute_research_brief(
+                message, mode, attachment_context=attachment_context, local_skills_context=local_skills_context
+            )
         orch = await orchestrator.orchestrate(
             effective_message,
             route="chat",
             category=resolved_category,
             memory_block=_memory_block(),
+            extra_context=local_skills_context,
         )
         payload = {
             "markdown": orch.final,
@@ -4306,7 +4490,9 @@ async def _execute_chat(
         }
         return RouteOutcome(payload, [], orch.provider, orch.badge, orch.route_badge)
     prompt = _chat_prompt(effective_message)
-    result = await _web_generate(prompt, message=message, route="chat", skill=None)
+    result = await _web_generate(
+        prompt, message=message, route="chat", skill=None, extra_context=local_skills_context
+    )
     badge = _local_badge(result.provider)
     payload = {
         "markdown": result.text,
@@ -4318,7 +4504,9 @@ async def _execute_chat(
     return RouteOutcome(payload, [], result.provider, badge)
 
 
-async def _execute_research_brief(query: str, mode: str, attachment_context: str = "") -> RouteOutcome:
+async def _execute_research_brief(
+    query: str, mode: str, attachment_context: str = "", local_skills_context: str = ""
+) -> RouteOutcome:
     prompt = _research_prompt(query)
     if attachment_context:
         prompt = f"{prompt}\n\nUse the attached source material when it fits the request:\n{attachment_context}"
@@ -4331,6 +4519,7 @@ async def _execute_research_brief(query: str, mode: str, attachment_context: str
             skill=RESEARCH_SKILL,
             context_message=query,
             memory_block=_memory_block(),
+            extra_context=local_skills_context,
         )
         markdown = orch.final
         payload = {
@@ -4349,7 +4538,9 @@ async def _execute_research_brief(query: str, mode: str, attachment_context: str
         }
         artifact = (filename, "text/markdown; charset=utf-8", markdown.encode("utf-8"))
         return RouteOutcome(payload, [artifact], orch.provider, orch.badge, orch.route_badge)
-    result = await _web_generate(prompt, message=query, route="research", skill=RESEARCH_SKILL)
+    result = await _web_generate(
+        prompt, message=query, route="research", skill=RESEARCH_SKILL, extra_context=local_skills_context
+    )
     badge = _local_badge(result.provider)
     payload = {
         "markdown": result.text,
@@ -4374,7 +4565,12 @@ def _local_builder_qa(model: str, notes: str) -> dict[str, Any]:
 
 
 async def _execute_pptx(
-    topic: str, count: int, mode: str, theme: str | None = None, attachment_context: str = ""
+    topic: str,
+    count: int,
+    mode: str,
+    theme: str | None = None,
+    attachment_context: str = "",
+    local_skills_context: str = "",
 ) -> RouteOutcome:
     theme_key = pptx_design.select_theme(topic, theme)
     prompt = _pptx_prompt(topic, count, theme_key)
@@ -4384,7 +4580,7 @@ async def _execute_pptx(
     extra: dict[str, Any]
     if mode == "desktop":
         # PPTX is a strict local category: local deck builder + local Ollama only.
-        system = _context_system(topic, route="pptx", skill=PP_SKILL)
+        system = _context_system(topic, route="pptx", skill=PP_SKILL, extra_context=local_skills_context)
         result = await local_ai.ask_detailed(prompt, None, expect_json=True, system=system)
         target = orchestrator.primary_target("pptx")
         provider = target if target in ("pptx", "ollama") else "pptx"
@@ -4401,7 +4597,9 @@ async def _execute_pptx(
             "mode": "desktop",
         }
     else:
-        result = await _web_generate(prompt, message=topic, route="pptx", skill=PP_SKILL, expect_json=True)
+        result = await _web_generate(
+            prompt, message=topic, route="pptx", skill=PP_SKILL, expect_json=True, extra_context=local_skills_context
+        )
         provider = result.provider
         badge = _local_badge(provider)
         deck = _normalize_deck(extract_json(result.text), topic, count)
@@ -4426,7 +4624,12 @@ async def _execute_pptx(
 
 
 async def _execute_study(
-    topic: str, notes: str, count: int, mode: str, attachment_context: str = ""
+    topic: str,
+    notes: str,
+    count: int,
+    mode: str,
+    attachment_context: str = "",
+    local_skills_context: str = "",
 ) -> RouteOutcome:
     prompt_notes = notes
     if attachment_context:
@@ -4436,7 +4639,7 @@ async def _execute_study(
 
     if mode == "desktop":
         # Study is a strict local category: local /api/study builder + local Ollama only.
-        system = _context_system(topic, route="study", skill=STUDY_SKILL)
+        system = _context_system(topic, route="study", skill=STUDY_SKILL, extra_context=local_skills_context)
         result = await local_ai.ask_detailed(prompt, None, expect_json=True, system=system)
         target = orchestrator.primary_target("study")
         provider = target if target in ("study", "ollama") else "study"
@@ -4452,7 +4655,9 @@ async def _execute_study(
             "provider": provider,
         }
     else:
-        result = await _web_generate(prompt, message=topic, route="study", skill=STUDY_SKILL, expect_json=True)
+        result = await _web_generate(
+            prompt, message=topic, route="study", skill=STUDY_SKILL, expect_json=True, extra_context=local_skills_context
+        )
         provider = result.provider
         badge = _local_badge(provider)
         spec = _normalize_study(extract_json(result.text), topic, notes, count)
@@ -4476,7 +4681,9 @@ async def _execute_study(
     return RouteOutcome(kit, [artifact], provider, badge, str(extra.get("route_badge") or ""))
 
 
-async def _execute_model(prompt_text: str, mode: str, attachment_context: str = "") -> RouteOutcome:
+async def _execute_model(
+    prompt_text: str, mode: str, attachment_context: str = "", local_skills_context: str = ""
+) -> RouteOutcome:
     task_prompt = _model_prompt(prompt_text)
     if attachment_context:
         task_prompt = f"{task_prompt}\n\nUse the attached source material when it fits the request:\n{attachment_context}"
@@ -4487,7 +4694,7 @@ async def _execute_model(prompt_text: str, mode: str, attachment_context: str = 
     extra: dict[str, Any]
     if mode == "desktop":
         # CAD is a strict local category: local OpenSCAD worker + local Ollama, never Gemini.
-        system = _context_system(prompt_text, route="model", skill=CAD_SKILL)
+        system = _context_system(prompt_text, route="model", skill=CAD_SKILL, extra_context=local_skills_context)
         result = await local_ai.ask_detailed(task_prompt, None, expect_json=True, system=system)
         target = orchestrator.primary_target("cad")
         provider = target if target in ("open", "ollama") else "open"
@@ -4503,7 +4710,14 @@ async def _execute_model(prompt_text: str, mode: str, attachment_context: str = 
             "mode": "desktop",
         }
     else:
-        result = await _web_generate(task_prompt, message=prompt_text, route="model", skill=CAD_SKILL, expect_json=True)
+        result = await _web_generate(
+            task_prompt,
+            message=prompt_text,
+            route="model",
+            skill=CAD_SKILL,
+            expect_json=True,
+            extra_context=local_skills_context,
+        )
         provider = result.provider
         badge = _local_badge(provider)
         scad_source = validate_scad_source(ScadSpec.model_validate(extract_json(result.text)).scad)
@@ -4566,6 +4780,7 @@ def _create_chat_job(
     *,
     attachments: list[dict[str, Any]] | None = None,
     attachment_context: str = "",
+    local_skills_context: str = "",
 ) -> dict[str, Any]:
     job_id = uuid.uuid4().hex[:12]
     now = _now()
@@ -4588,6 +4803,7 @@ def _create_chat_job(
         "_finished": None,
         "_plan": plan,
         "_attachment_context": attachment_context,
+        "_local_skills_context": local_skills_context,
         "_cancel": False,
     }
     with _CHAT_LOCK:
@@ -4652,15 +4868,26 @@ def _artifact_list(job_id: str, items: list[tuple[str, str, bytes]]) -> tuple[li
     return descriptors, stored
 
 
-async def _execute_chat_route(plan: dict[str, Any], mode: str = "web", attachment_context: str = "") -> RouteOutcome:
+async def _execute_chat_route(
+    plan: dict[str, Any],
+    mode: str = "web",
+    attachment_context: str = "",
+    local_skills_context: str = "",
+) -> RouteOutcome:
     route = plan["route"]
     params = plan["params"]
     if route == "chat":
         return await _execute_chat(
-            params["message"], mode, plan.get("category"), attachment_context=attachment_context
+            params["message"],
+            mode,
+            plan.get("category"),
+            attachment_context=attachment_context,
+            local_skills_context=local_skills_context,
         )
     if route == "research":
-        return await _execute_research_brief(params["query"], mode, attachment_context=attachment_context)
+        return await _execute_research_brief(
+            params["query"], mode, attachment_context=attachment_context, local_skills_context=local_skills_context
+        )
     if route == "pptx":
         return await _execute_pptx(
             params["topic"],
@@ -4668,13 +4895,21 @@ async def _execute_chat_route(plan: dict[str, Any], mode: str = "web", attachmen
             mode,
             params.get("theme"),
             attachment_context=attachment_context,
+            local_skills_context=local_skills_context,
         )
     if route == "study":
         return await _execute_study(
-            params["topic"], params["notes"], params["count"], mode, attachment_context=attachment_context
+            params["topic"],
+            params["notes"],
+            params["count"],
+            mode,
+            attachment_context=attachment_context,
+            local_skills_context=local_skills_context,
         )
     if route == "model":
-        return await _execute_model(params["prompt"], mode, attachment_context=attachment_context)
+        return await _execute_model(
+            params["prompt"], mode, attachment_context=attachment_context, local_skills_context=local_skills_context
+        )
     if route == "python":
         run = await _run_python_code(params["code"], min(10.0, max(1.0, float(params.get("timeout", 10.0)))))
         artifact = ("snippet.py", "text/x-python; charset=utf-8", params["code"].encode("utf-8"))
@@ -4699,9 +4934,15 @@ async def _run_chat_job(job_id: str) -> None:
             plan = job["_plan"]
             mode = job.get("mode") or "web"
             attachment_context = job.get("_attachment_context", "")
+            local_skills_context = job.get("_local_skills_context", "")
             attachments = copy.deepcopy(job.get("attachments", []))
         try:
-            outcome = await _execute_chat_route(plan, mode, attachment_context=attachment_context)
+            outcome = await _execute_chat_route(
+                plan,
+                mode,
+                attachment_context=attachment_context,
+                local_skills_context=local_skills_context,
+            )
             result, artifacts, provider, badge = outcome.result, outcome.artifacts, outcome.provider, outcome.badge
             route_badge = outcome.route_badge
             if isinstance(result, dict) and attachments:
@@ -4755,6 +4996,12 @@ async def _run_chat_job(job_id: str) -> None:
 async def api_chat(req: ChatRequest, request: Request) -> dict[str, Any]:
     mode = _resolve_mode(request, req.mode)
     route = req.route if req.route and req.route != "auto" else None
+    if len(req.local_skills) > MAX_LOCAL_SKILLS_PER_MESSAGE:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Send up to {MAX_LOCAL_SKILLS_PER_MESSAGE} local skills per message.",
+        )
+    local_skills_context = _format_local_skills_context(req.local_skills)
     attachment_items, public_attachments = _resolve_chat_attachments(
         list(req.attachments) + list(req.files), req.attachment_ids
     )
@@ -4768,6 +5015,7 @@ async def api_chat(req: ChatRequest, request: Request) -> dict[str, Any]:
         mode,
         attachments=public_attachments,
         attachment_context=attachment_context,
+        local_skills_context=local_skills_context,
     )
     task = asyncio.create_task(_run_chat_job(job["job_id"]))
     with _CHAT_LOCK:

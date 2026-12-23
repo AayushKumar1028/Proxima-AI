@@ -15,9 +15,11 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import ai_context
 import local_ai
+import remote_links
 
 log = logging.getLogger("proxima.setup_config")
 
@@ -376,3 +378,182 @@ def set_mcp_enabled(name: str, enabled: bool) -> dict[str, Any]:
     servers[plugin_name] = updated
     _write_mcp_doc(doc)
     return _public_mcp_entry(plugin_name, updated)
+
+
+# ---- Read-only Host Library (for LAN desktop clients) -----------------------
+
+LIBRARY_SKILL_PREVIEW_CHARS = 512
+_SAFE_KEY_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+_SECRET_ARG_FLAGS = frozenset(
+    {
+        "--token", "--api-key", "--apikey", "--api_key", "--secret", "--password",
+        "--auth-token", "--access-token", "--key", "-token", "--header", "--headers",
+        "-H", "-h", "--env", "--environment", "-e", "--cookie", "--authorization", "--bearer",
+        "--oauth-client-secret", "--client-secret", "--refresh-token", "--access-key",
+        "--session-token",
+    }
+)
+_SECRET_ARG_FLAG_RE = re.compile(
+    r"(?i)^--?[a-z0-9_-]*(?:token|secret|password|passwd|api[-_]?key|apikey|auth|credential|cookie|header|env|key)[a-z0-9_-]*$"
+)
+_SECRET_ASSIGN_RE = re.compile(
+    r"(?i)^(-*[a-z0-9_.-]*(?:token|secret|password|passwd|api[-_]?key|apikey|auth|credential|cookie|header|env|key)[a-z0-9_.-]*)(\s*[:=]\s*)(.+)$"
+)
+
+
+def _library_skill_entry(skill_name: str, info: ai_context.SkillInfo) -> dict[str, Any] | None:
+    root = local_ai.get_config().skills_dir.resolve()
+    safe = ai_context._safe_skill_file(root, root / skill_name)
+    if safe is None:
+        return None
+    try:
+        raw = safe.read_text(encoding="utf-8", errors="replace")
+        size = safe.stat().st_size
+    except OSError:
+        return None
+    return {
+        "name": info.name,
+        "description": info.description,
+        "size": size,
+        "preview": raw[:LIBRARY_SKILL_PREVIEW_CHARS],
+    }
+
+
+def skill_library() -> dict[str, Any]:
+    """List host skills with a short read-only raw content preview."""
+    skills: list[dict[str, Any]] = []
+    for info in ai_context.skill_index(include_disabled=True):
+        entry = _library_skill_entry(info.name, info)
+        if entry is not None:
+            skills.append(entry)
+    return {"skills": skills, "count": len(skills), "read_only": True}
+
+
+def skill_library_item(name: str) -> dict[str, Any]:
+    """Return one host skill's full read-only SKILL.md for a client to import."""
+    skill_name = str(name or "").strip()
+    if not SKILL_NAME_RE.fullmatch(skill_name):
+        raise SetupError("Use lowercase letters, digits, and hyphens for the skill name.")
+    info = next(
+        (item for item in ai_context.skill_index(include_disabled=True) if item.name == skill_name),
+        None,
+    )
+    if info is None:
+        raise SetupError(f"Unknown host skill: {skill_name}.", 404)
+    root = local_ai.get_config().skills_dir.resolve()
+    safe = ai_context._safe_skill_file(root, root / skill_name)
+    if safe is None:
+        raise SetupError(f"Unknown host skill: {skill_name}.", 404)
+    try:
+        raw = safe.read_text(encoding="utf-8", errors="replace")
+        size = safe.stat().st_size
+    except OSError as exc:
+        raise SetupError("Could not read that host skill.", 500) from exc
+    return {
+        "name": info.name,
+        "description": info.description,
+        "size": size,
+        "content": raw,
+        "read_only": True,
+    }
+
+
+def _is_secret_arg_flag(text: str) -> bool:
+    stripped = text.strip()
+    if stripped.lower() in _SECRET_ARG_FLAGS:
+        return True
+    return bool(_SECRET_ARG_FLAG_RE.fullmatch(stripped))
+
+
+def _redacted_args(args: Any) -> list[str]:
+    if not isinstance(args, list):
+        return []
+    cleaned: list[str] = []
+    hide_next = False
+    for item in args[:24]:
+        text = remote_links.redact_secret_text(str(item))
+        if hide_next:
+            cleaned.append("[redacted]")
+            hide_next = False
+            continue
+        if _is_secret_arg_flag(text):
+            cleaned.append(text)
+            hide_next = True
+            continue
+        match = _SECRET_ASSIGN_RE.match(text)
+        if match:
+            cleaned.append(match.group(1) + match.group(2) + "[redacted]")
+            continue
+        cleaned.append(text)
+    return cleaned
+
+
+def _redacted_mcp_url(raw: Any) -> str | None:
+    text = remote_links.redact_secret_text(str(raw or "")).strip()
+    if not text:
+        return None
+    try:
+        parsed = urlsplit(text)
+    except ValueError:
+        return "[redacted]"
+    if not parsed.scheme or not parsed.netloc:
+        return text
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return "[redacted]"
+    netloc = f"{host}:{parsed.port}" if parsed.port else host
+    # Query strings and fragments often carry API keys or presigned tokens.
+    return urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
+
+
+def _redacted_key_names(mapping: Any) -> list[str]:
+    if not isinstance(mapping, dict):
+        return []
+    names: list[str] = []
+    for key in sorted(mapping.keys(), key=str):
+        text = str(key)
+        names.append(text if _SAFE_KEY_NAME_RE.fullmatch(text) else "redacted")
+    return names[:40]
+
+
+def _library_mcp_entry(name: str, entry: dict[str, Any]) -> dict[str, Any]:
+    command = str(entry.get("command") or "").strip()
+    description = str(entry.get("description") or "").strip()[:200]
+    transport = str(entry.get("transport") or "").strip().lower()
+    item: dict[str, Any] = {
+        "name": name,
+        "command": remote_links.redact_secret_text(command)[:260] or None,
+        "url": _redacted_mcp_url(entry.get("url")),
+        "args": _redacted_args(entry.get("args")),
+        "description": remote_links.redact_secret_text(description) or None,
+    }
+    if transport in {"sse", "http", "streamable-http", "stdio"}:
+        item["transport"] = transport
+    env_keys = _redacted_key_names(entry.get("env"))
+    header_keys = _redacted_key_names(entry.get("headers"))
+    if env_keys:
+        item["env_keys"] = env_keys
+    if header_keys:
+        item["header_keys"] = header_keys
+    raw_url = str(entry.get("url") or "")
+    url_redacted = bool(raw_url and any(mark in raw_url for mark in ("?", "#", "@")))
+    args_redacted = any("[redacted]" in value for value in item["args"])
+    # Values from env, headers, apiKey, token, URL secrets, and unknown fields are never returned.
+    item["secrets_redacted"] = bool(env_keys or header_keys or url_redacted or args_redacted)
+    return item
+
+
+def mcp_library() -> dict[str, Any]:
+    """List host MCP definitions with secret environment values removed."""
+    servers = _read_mcp_doc().get("mcpServers", {})
+    items = [
+        _library_mcp_entry(str(name), entry)
+        for name, entry in sorted(servers.items())
+        if isinstance(entry, dict) and MCP_NAME_RE.fullmatch(str(name))
+    ]
+    return {
+        "servers": items,
+        "plugins": items,
+        "count": len(items),
+        "read_only": True,
+    }

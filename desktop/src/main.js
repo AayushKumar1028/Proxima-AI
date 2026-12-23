@@ -1,5 +1,15 @@
+import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { readDir, readTextFile, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import {
+  BaseDirectory,
+  exists,
+  mkdir,
+  readDir,
+  readTextFile,
+  remove,
+  writeFile,
+  writeTextFile,
+} from "@tauri-apps/plugin-fs";
 import { fetch as httpFetch } from "@tauri-apps/plugin-http";
 
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
@@ -14,6 +24,44 @@ const WIZARD_PROVIDERS = [
   { key: "grok", provider: "grok", worker: null, label: "Grok", fallback: "General reasoning, drafting, and fallback code." },
 ];
 const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const MCP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
+const NPM_PACKAGE_RE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@[A-Za-z0-9._-]+)?$/;
+const COMMAND_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,120}$/;
+const HEADER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+const LOCAL_ROOT = "proxima";
+const LOCAL_SKILLS_DIR = "proxima/skills";
+const LOCAL_MCP_FILE = "proxima/mcp.json";
+const LOCAL_SKILL_META_FILE = "proxima/skills-meta.json";
+const MAX_LOCAL_SKILL_BYTES = 512 * 1024;
+const MAX_LOCAL_SKILLS = 100;
+const MAX_LOCAL_MCP = 100;
+const MAX_LOCAL_MCP_HEADERS = 20;
+const MAX_LOCAL_MCP_ARGS = 24;
+const MAX_CHAT_LOCAL_SKILL_CHARS = 60000;
+const LOCAL_LOGIN_PROVIDERS = [
+  { key: "gemini", label: "Gemini", url: "https://gemini.google.com/app" },
+  { key: "claude", label: "Claude", url: "https://claude.ai/login" },
+  { key: "chatgpt", label: "ChatGPT", url: "https://chatgpt.com/auth/login" },
+  { key: "copilot", label: "GitHub Copilot", url: "https://github.com/login?return_to=%2Fcopilot" },
+  { key: "perplexity", label: "Perplexity", url: "https://www.perplexity.ai/signin" },
+  { key: "grok", label: "Grok", url: "https://grok.com/" },
+];
+const LOCAL_LOGIN_KEYS = new Set(LOCAL_LOGIN_PROVIDERS.map((item) => item.key));
+const LOCAL_PROVIDER_BY_ID = {
+  gemini: "gemini",
+  claude: "claude",
+  openai: "chatgpt",
+  chatgpt: "chatgpt",
+  copilot: "copilot",
+  perplexity: "perplexity",
+  grok: "grok",
+};
+const SESSION_LABELS = {
+  not_connected: "Not connected",
+  signing_in: "Signing in locally…",
+  connected: "Connected",
+  session_expired: "Session expired",
+};
 const MAX_LOCAL_FILES = 30;
 const MAX_REWRITE_CODE_CHARS = 60000;
 const WEBSITE_EXTENSIONS = [
@@ -44,6 +92,26 @@ const state = {
   workers: null,
   skills: null,
   mcp: null,
+  localSkills: [],
+  localMcp: [],
+  localPluginsLoaded: false,
+  hostSkills: [],
+  hostMcp: [],
+  hostLoaded: false,
+  hostLoading: false,
+  hostError: "",
+  providerSessions: {},
+  providerLocalMessages: {},
+  pluginScope: { wizard: "my-skills", settings: "my-skills" },
+  pluginMessages: {
+    skills: { wizard: null, settings: null },
+    mcp: { wizard: null, settings: null },
+    host: { wizard: null, settings: null },
+  },
+  editingSkill: null,
+  editingMcp: null,
+  uploadSkill: null,
+  backendBannerMessage: "",
   wizardMessages: {},
   onboarding: { completed: false, name: "", tone: "", role: "", completed_at: null },
   onboardingReopen: false,
@@ -67,6 +135,34 @@ const DOM_IDS = {
   settingsPaneProviders: "settings-pane-providers",
   settingsPaneRouting: "settings-pane-routing",
   settingsPaneOnboarding: "settings-pane-onboarding",
+  settingsPaneSkills: "settings-pane-skills",
+  settingsPluginSummary: "settings-plugin-summary",
+  settingsSkillsMeta: "settings-skills-meta",
+  settingsSkillsStatus: "settings-skills-status",
+  settingsSkillsList: "settings-skills-list",
+  settingsAddSkill: "settings-add-skill",
+  settingsMcpMeta: "settings-mcp-meta",
+  settingsMcpStatus: "settings-mcp-status",
+  settingsMcpList: "settings-mcp-list",
+  settingsAddMcp: "settings-add-mcp",
+  settingsHostRefresh: "settings-host-refresh",
+  settingsHostStatus: "settings-host-status",
+  settingsHostSkills: "settings-host-skills",
+  settingsHostMcp: "settings-host-mcp",
+  settingsBackendBanner: "settings-backend-banner",
+  settingsBackendMessage: "settings-backend-message",
+  settingsBackendUrl: "settings-backend-url",
+  settingsBackendRetry: "settings-backend-retry",
+  settingsBackendStatus: "settings-backend-status",
+  onboardingBackendBanner: "onboarding-backend-banner",
+  onboardingBackendMessage: "onboarding-backend-message",
+  onboardingBackendUrl: "onboarding-backend-url",
+  onboardingBackendRetry: "onboarding-backend-retry",
+  onboardingBackendStatus: "onboarding-backend-status",
+  onboardingHostRefresh: "onboarding-host-refresh",
+  onboardingHostStatus: "onboarding-host-status",
+  onboardingHostSkills: "onboarding-host-skills",
+  onboardingHostMcp: "onboarding-host-mcp",
   routingTable: "routing-table",
   routingStatus: "routing-status",
   routingReset: "routing-reset",
@@ -93,27 +189,47 @@ const DOM_IDS = {
   onboardingSkillsStatus: "onboarding-skills-status",
   onboardingSkills: "onboarding-skills",
   onboardingAddSkill: "onboarding-add-skill",
-  onboardingSkillForm: "onboarding-skill-form",
-  onboardingSkillName: "onboarding-skill-name",
-  onboardingSkillContent: "onboarding-skill-content",
-  onboardingSkillFile: "onboarding-skill-file",
-  onboardingSkillFolder: "onboarding-skill-folder",
-  onboardingSkillSave: "onboarding-skill-save",
-  onboardingSkillOverwrite: "onboarding-skill-overwrite",
   onboardingMcpMeta: "onboarding-mcp-meta",
   onboardingMcpStatus: "onboarding-mcp-status",
   onboardingMcp: "onboarding-mcp",
   onboardingAddMcp: "onboarding-add-mcp",
-  onboardingMcpForm: "onboarding-mcp-form",
-  onboardingMcpName: "onboarding-mcp-name",
-  onboardingMcpTarget: "onboarding-mcp-target",
-  onboardingMcpArgs: "onboarding-mcp-args",
-  onboardingMcpEnabled: "onboarding-mcp-enabled",
-  onboardingMcpSave: "onboarding-mcp-save",
   onboardingSkip: "onboarding-skip",
   onboardingBack: "onboarding-back",
   onboardingNext: "onboarding-next",
   onboardingFinish: "onboarding-finish",
+  skillModal: "skill-modal",
+  skillModalTitle: "skill-modal-title",
+  skillModalEyebrow: "skill-modal-eyebrow",
+  skillModalClose: "skill-modal-close",
+  skillLinkUrl: "skill-link-url",
+  skillLinkName: "skill-link-name",
+  skillLinkOverwrite: "skill-link-overwrite",
+  skillLinkFetch: "skill-link-fetch",
+  skillLinkStatus: "skill-link-status",
+  skillUploadPick: "skill-upload-pick",
+  skillUploadStatus: "skill-upload-status",
+  skillUploadName: "skill-upload-name",
+  skillUploadPreview: "skill-upload-preview",
+  skillUploadSave: "skill-upload-save",
+  skillUploadOverwrite: "skill-upload-overwrite",
+  skillUploadError: "skill-upload-error",
+  skillPasteName: "skill-paste-name",
+  skillPasteContent: "skill-paste-content",
+  skillPasteOverwrite: "skill-paste-overwrite",
+  skillPasteSave: "skill-paste-save",
+  skillPasteStatus: "skill-paste-status",
+  mcpModal: "mcp-modal",
+  mcpModalTitle: "mcp-modal-title",
+  mcpModalClose: "mcp-modal-close",
+  mcpFormName: "mcp-form-name",
+  mcpFormSource: "mcp-form-source",
+  mcpFormDescription: "mcp-form-description",
+  mcpFormArgs: "mcp-form-args",
+  mcpFormHeaders: "mcp-form-headers",
+  mcpFormEnabled: "mcp-form-enabled",
+  mcpFormTest: "mcp-form-test",
+  mcpFormSave: "mcp-form-save",
+  mcpFormStatus: "mcp-form-status",
   providersStatus: "providers-status",
   providersList: "providers-list",
   providerRouting: "provider-routing",
@@ -448,6 +564,8 @@ function setBackendHealth(health) {
 function applyBackendUrl(url) {
   state.backendUrl = url;
   dom.backendUrl.value = url;
+  if (dom.onboardingBackendUrl) dom.onboardingBackendUrl.value = url;
+  if (dom.settingsBackendUrl) dom.settingsBackendUrl.value = url;
   dom.backendChipUrl.textContent = url;
   dom.backendChip.title = `Backend: ${url}`;
   dom.rewriteBackendEcho.textContent = url;
@@ -455,12 +573,105 @@ function applyBackendUrl(url) {
   state.providersLoaded = false;
   state.providerMessages = {};
   state.wizardMessages = {};
+  state.hostLoaded = false;
+  state.hostSkills = [];
+  state.hostMcp = [];
+  state.hostError = "";
   if (dom.providersList) dom.providersList.replaceChildren();
   if (dom.providerRouting) dom.providerRouting.replaceChildren();
   if (dom.providersStatus) {
     dom.providersStatus.hidden = true;
     delete dom.providersStatus.dataset.state;
   }
+}
+
+function setBannerStatus(node, text, kind = "info") {
+  if (!node) return;
+  setStatus(node, text, kind);
+}
+
+function showBackendBanner(message) {
+  state.backendBannerMessage = String(message || "Cannot reach the backend.");
+  for (const [banner, textNode, input, statusNode] of [
+    [dom.onboardingBackendBanner, dom.onboardingBackendMessage, dom.onboardingBackendUrl, dom.onboardingBackendStatus],
+    [dom.settingsBackendBanner, dom.settingsBackendMessage, dom.settingsBackendUrl, dom.settingsBackendStatus],
+  ]) {
+    if (!banner) continue;
+    banner.hidden = false;
+    if (textNode) textNode.textContent = state.backendBannerMessage;
+    if (input && document.activeElement !== input) input.value = state.backendUrl;
+    if (statusNode) statusNode.hidden = true;
+  }
+}
+
+function hideBackendBanner() {
+  state.backendBannerMessage = "";
+  for (const [banner, statusNode] of [
+    [dom.onboardingBackendBanner, dom.onboardingBackendStatus],
+    [dom.settingsBackendBanner, dom.settingsBackendStatus],
+  ]) {
+    if (banner) banner.hidden = true;
+    if (statusNode) statusNode.hidden = true;
+  }
+}
+
+async function retryBackendFromBanner(rawUrl, statusNode, button) {
+  const checked = validateBackendUrl(rawUrl);
+  if (!checked.ok) {
+    setBannerStatus(statusNode, checked.message, "error");
+    return false;
+  }
+  const url = checked.url;
+  if (button) setActionBusy(button, true, "Retrying…");
+  setBannerStatus(statusNode, `Checking ${url}…`, "loading");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
+  let ok = false;
+  let label = "Proxima backend";
+  let message = "";
+  try {
+    const response = await httpFetch(`${url}/api/health`, {
+      method: "GET",
+      cache: "no-store",
+      headers: { "X-Proxima-Mode": "desktop" },
+      signal: controller.signal,
+    });
+    if (response.ok) {
+      const health = await readJsonSafe(response);
+      if (health && (health.service === "proxima" || health.status === "ok")) {
+        ok = true;
+        label = `Proxima${typeof health.version === "string" && health.version ? ` v${health.version}` : ""}`;
+      }
+    }
+    if (!ok) {
+      message = `The server at ${url} answered HTTP ${response.status}. Check that it is Proxima on port 8000.`;
+    }
+  } catch {
+    message = controller.signal.aborted
+      ? `No answer from ${url} within 6 seconds. Check the LAN IP and that the host runs ./start.sh.`
+      : `Cannot reach ${url}. Find the host LAN IP with hostname -I and use http://<LAN-IP>:8000.`;
+  } finally {
+    clearTimeout(timer);
+    if (button) setActionBusy(button, false);
+  }
+  if (!ok) {
+    showBackendBanner(message);
+    setBannerStatus(statusNode, message, "error");
+    return false;
+  }
+  saveBackendUrl(url);
+  hideBackendBanner();
+  setBackendHealth("ok");
+  const success = `Connected to ${label} at ${url}.`;
+  setBannerStatus(statusNode, success, "ok");
+  if (dom.settingsStatus) setStatus(dom.settingsStatus, success, "ok");
+  await refreshAfterBackendChange();
+  return true;
+}
+
+async function refreshAfterBackendChange() {
+  await Promise.allSettled([loadProviders(true), loadHostLibrary(true)]);
+  loadRouting(true).catch(() => {});
 }
 
 function saveBackendUrl(url) {
@@ -510,14 +721,19 @@ async function apiFetch(path, options = {}, timeoutMs = 420000) {
     response = await httpFetch(url, { ...options, headers, signal: controller.signal });
   } catch {
     if (controller.signal.aborted) {
-      throw new Error("The backend took too long to answer. Check the backend host and try again.");
+      const message = `The backend took too long to answer at ${state.backendUrl}. Check the backend host and try again.`;
+      showBackendBanner(message);
+      throw new Error(message);
     }
     setBackendHealth("error");
-    throw new Error(`Cannot reach the backend at ${state.backendUrl}. ${UNREACHABLE_HELP} Check the URL in Settings.`);
+    const message = `Cannot reach the backend at ${state.backendUrl}. ${UNREACHABLE_HELP} Check the URL in Settings or use Save & Retry below.`;
+    showBackendBanner(message);
+    throw new Error(message);
   } finally {
     clearTimeout(timer);
   }
   setBackendHealth("ok");
+  hideBackendBanner();
   if (!response.ok) {
     const detail = await readErrorDetail(response);
     throw new Error(`The backend answered HTTP ${response.status}${detail ? `: ${detail}` : "."}`);
@@ -634,6 +850,887 @@ async function testConnection() {
 }
 
 /* ---- Settings and tabs --------------------------------------------------- */
+
+
+/* ---- Private local AppData store (skills, MCP, sessions) ----------------- */
+
+const FALLBACK_APPDATA_KEY = "proxima.desktop.appdata.v1";
+
+function isTauriRuntime() {
+  return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
+}
+
+function fallbackStoreRead() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(FALLBACK_APPDATA_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function fallbackStoreWrite(store) {
+  try {
+    localStorage.setItem(FALLBACK_APPDATA_KEY, JSON.stringify(store));
+  } catch {
+    /* Keep data in memory when browser storage is blocked. */
+  }
+}
+
+function assertLocalRelativePath(relPath) {
+  const value = String(relPath ?? "");
+  if (!value || value.length > 400) throw new Error("Invalid local AppData path.");
+  if (value.startsWith("/") || value.includes("\\") || value.includes("\0") || /^[A-Za-z]:/.test(value)) {
+    throw new Error("Local AppData paths must be relative.");
+  }
+  const parts = value.split("/");
+  for (const part of parts) {
+    if (!part) throw new Error("Local AppData paths cannot contain empty segments.");
+    let decoded = part;
+    try {
+      decoded = decodeURIComponent(part);
+    } catch {
+      throw new Error("Local AppData paths contain an invalid encoded segment.");
+    }
+    if (decoded === "." || decoded === ".." || decoded.includes("/") || decoded.includes("\\") || decoded.includes("\0")) {
+      throw new Error("Local AppData paths cannot escape the Proxima folder.");
+    }
+  }
+  if (parts[0] !== LOCAL_ROOT) throw new Error("Local AppData paths must stay inside proxima/.");
+  return parts.join("/");
+}
+
+function localSkillDir(name) {
+  const skillName = String(name ?? "");
+  if (!SKILL_NAME_RE.test(skillName)) throw new Error("Use lowercase letters, digits, and hyphens for the skill name (max 64 characters).");
+  return assertLocalRelativePath(`${LOCAL_SKILLS_DIR}/${skillName}`);
+}
+
+function localSkillFile(name) {
+  return assertLocalRelativePath(`${localSkillDir(name)}/SKILL.md`);
+}
+
+function localMcpFilePath() {
+  return assertLocalRelativePath(LOCAL_MCP_FILE);
+}
+
+function localParentPath(relPath) {
+  const parts = assertLocalRelativePath(relPath).split("/");
+  return parts.slice(0, -1).join("/");
+}
+
+async function appDataExists(relPath) {
+  const path = assertLocalRelativePath(relPath);
+  if (isTauriRuntime()) {
+    return await exists(path, { baseDir: BaseDirectory.AppData });
+  }
+  const store = fallbackStoreRead();
+  if (Object.prototype.hasOwnProperty.call(store, path)) return true;
+  const prefix = `${path}/`;
+  return Object.keys(store).some((key) => key.startsWith(prefix));
+}
+
+async function appDataMkdir(relPath) {
+  const path = assertLocalRelativePath(relPath);
+  if (isTauriRuntime()) {
+    await mkdir(path, { baseDir: BaseDirectory.AppData, recursive: true });
+  }
+}
+
+async function appDataReadText(relPath) {
+  const path = assertLocalRelativePath(relPath);
+  if (isTauriRuntime()) {
+    try {
+      if (!(await exists(path, { baseDir: BaseDirectory.AppData }))) return null;
+      return await readTextFile(path, { baseDir: BaseDirectory.AppData });
+    } catch {
+      return null;
+    }
+  }
+  const store = fallbackStoreRead();
+  return typeof store[path] === "string" ? store[path] : null;
+}
+
+async function appDataWriteText(relPath, text) {
+  const path = assertLocalRelativePath(relPath);
+  if (isTauriRuntime()) {
+    const parent = localParentPath(path);
+    if (parent) await appDataMkdir(parent);
+    await writeTextFile(path, String(text), { baseDir: BaseDirectory.AppData });
+    return;
+  }
+  const store = fallbackStoreRead();
+  store[path] = String(text);
+  fallbackStoreWrite(store);
+}
+
+async function appDataRemove(relPath, recursive = true) {
+  const path = assertLocalRelativePath(relPath);
+  if (isTauriRuntime()) {
+    if (await exists(path, { baseDir: BaseDirectory.AppData })) {
+      await remove(path, { baseDir: BaseDirectory.AppData, recursive });
+    }
+    return;
+  }
+  const store = fallbackStoreRead();
+  const prefix = `${path}/`;
+  for (const key of Object.keys(store)) {
+    if (key === path || key.startsWith(prefix)) delete store[key];
+  }
+  fallbackStoreWrite(store);
+}
+
+async function appDataList(relPath) {
+  const path = assertLocalRelativePath(relPath);
+  if (isTauriRuntime()) {
+    if (!(await exists(path, { baseDir: BaseDirectory.AppData }))) return [];
+    const entries = await readDir(path, { baseDir: BaseDirectory.AppData });
+    return entries.map((entry) => ({
+      name: String(entry.name || ""),
+      isDirectory: Boolean(entry.isDirectory),
+      isFile: Boolean(entry.isFile),
+    }));
+  }
+  const store = fallbackStoreRead();
+  const prefix = `${path}/`;
+  const names = new Map();
+  for (const key of Object.keys(store)) {
+    if (!key.startsWith(prefix)) continue;
+    const rest = key.slice(prefix.length).split("/");
+    if (!rest[0]) continue;
+    if (rest.length === 1) names.set(rest[0], false);
+    else if (!names.has(rest[0])) names.set(rest[0], true);
+  }
+  return [...names.entries()].map(([name, isDir]) => ({ name, isDirectory: isDir, isFile: !isDir }));
+}
+
+function utf8Size(text) {
+  return new TextEncoder().encode(String(text)).length;
+}
+
+function parseSkillFrontMatter(content) {
+  const match = /^---\s*\n([\s\S]*?)\n---/.exec(String(content || ""));
+  if (!match) return {};
+  const result = {};
+  match[1].split(/\r?\n/).forEach((line) => {
+    const item = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line.trim());
+    if (!item) return;
+    result[item[1].toLowerCase()] = item[2].trim().replace(/^["']|["']$/g, "");
+  });
+  return result;
+}
+
+function skillDescriptionFromContent(content) {
+  const front = parseSkillFrontMatter(content);
+  if (front.description) return front.description.slice(0, 200);
+  const body = String(content || "").replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, "");
+  const lines = body.split(/\r?\n/).map((line) => line.trim());
+  const paragraph = lines.find((line) => line && !line.startsWith("#") && !line.startsWith("```"));
+  return paragraph ? paragraph.replace(/[*_`>#-]/g, "").slice(0, 200) : "No description yet.";
+}
+
+function slugifySkillName(text) {
+  return String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/g, "");
+}
+
+function inferLocalSkillName(content, explicit) {
+  if (explicit && String(explicit).trim()) {
+    const raw = String(explicit).trim().toLowerCase();
+    if (!SKILL_NAME_RE.test(raw)) throw new Error("Use lowercase letters, digits, and hyphens for the skill name (max 64 characters).");
+    return raw;
+  }
+  const front = parseSkillFrontMatter(content);
+  const fromFront = slugifySkillName(front.name || "");
+  if (fromFront && SKILL_NAME_RE.test(fromFront)) return fromFront;
+  const heading = /^#\s+(.+)$/m.exec(String(content || ""));
+  const fromHeading = slugifySkillName(heading ? heading[1] : String(content || "").slice(0, 200));
+  if (fromHeading && SKILL_NAME_RE.test(fromHeading)) return fromHeading;
+  throw new Error("Add a skill name using lowercase letters, digits, and hyphens.");
+}
+
+function validateLocalSkillContent(content) {
+  const raw = String(content ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+  if (!raw) throw new Error("Paste or upload a SKILL.md file with instructions.");
+  if (utf8Size(raw) > MAX_LOCAL_SKILL_BYTES) throw new Error("SKILL.md must be under 512 KB.");
+  if (raw.includes("\0")) throw new Error("SKILL.md contains binary data.");
+  const head = raw.slice(0, 300).trim().toLowerCase();
+  if (head.startsWith("<!doctype html") || head.startsWith("<html")) {
+    throw new Error("That file looks like a web page, not a raw SKILL.md file.");
+  }
+  return `${raw}\n`;
+}
+
+async function readLocalSkillMeta() {
+  const raw = await appDataReadText(LOCAL_SKILL_META_FILE);
+  if (!raw) return { disabledSkills: [] };
+  try {
+    const data = JSON.parse(raw);
+    const disabled = Array.isArray(data && data.disabledSkills)
+      ? data.disabledSkills.filter((name) => typeof name === "string" && SKILL_NAME_RE.test(name))
+      : [];
+    return { disabledSkills: [...new Set(disabled)] };
+  } catch {
+    return { disabledSkills: [] };
+  }
+}
+
+async function loadLocalSkills() {
+  try {
+    await appDataMkdir(LOCAL_SKILLS_DIR);
+    const entries = await appDataList(LOCAL_SKILLS_DIR);
+    const meta = await readLocalSkillMeta();
+    const disabled = new Set(meta.disabledSkills);
+    const skills = [];
+    for (const entry of entries) {
+      const name = String(entry.name || "");
+      if (!SKILL_NAME_RE.test(name)) continue;
+      if (entry.isFile) continue;
+      const content = await appDataReadText(localSkillFile(name));
+      if (content == null) continue;
+      const normalized = content.replace(/\r\n/g, "\n").trim();
+      if (!normalized) continue;
+      skills.push({
+        name,
+        description: skillDescriptionFromContent(normalized),
+        content: normalized,
+        enabled: !disabled.has(name),
+        path: localSkillFile(name),
+        size: utf8Size(normalized),
+      });
+    }
+    skills.sort((a, b) => a.name.localeCompare(b.name));
+    state.localSkills = skills.slice(0, MAX_LOCAL_SKILLS);
+  } catch (error) {
+    state.localSkills = [];
+    setPluginMessage("skills", null, `Could not read private skills from AppData. ${errorText(error)}`, "error");
+  }
+  state.localPluginsLoaded = true;
+  renderLocalPlugins();
+}
+
+async function writeLocalSkillMeta(disabledSkills) {
+  const clean = [...new Set(disabledSkills.filter((name) => SKILL_NAME_RE.test(name)))].slice(0, MAX_LOCAL_SKILLS);
+  await appDataWriteText(LOCAL_SKILL_META_FILE, `${JSON.stringify({ disabledSkills: clean }, null, 2)}\n`);
+}
+
+async function saveLocalSkill({ name: explicitName, content, overwrite = false }) {
+  const body = validateLocalSkillContent(content);
+  const skillName = inferLocalSkillName(body, explicitName);
+  const folder = localSkillDir(skillName);
+  const file = localSkillFile(skillName);
+  const existsAlready = state.localSkills.some((item) => item.name === skillName) || (await appDataExists(file));
+  if (existsAlready && !overwrite) {
+    throw new Error(`Skill '${skillName}' already exists on this device. Enable overwrite or edit the existing skill.`);
+  }
+  if (!existsAlready && state.localSkills.length >= MAX_LOCAL_SKILLS) {
+    throw new Error(`Keep up to ${MAX_LOCAL_SKILLS} local skills on this device.`);
+  }
+  await appDataMkdir(folder);
+  await appDataWriteText(file, body);
+  const meta = await readLocalSkillMeta();
+  await writeLocalSkillMeta(meta.disabledSkills.filter((item) => item !== skillName));
+  const skill = {
+    name: skillName,
+    description: skillDescriptionFromContent(body),
+    content: body.trim(),
+    enabled: true,
+    path: file,
+    size: utf8Size(body),
+  };
+  const remaining = state.localSkills.filter((item) => item.name !== skillName);
+  remaining.push(skill);
+  remaining.sort((a, b) => a.name.localeCompare(b.name));
+  state.localSkills = remaining;
+  renderLocalPlugins();
+  return skill;
+}
+
+async function toggleLocalSkill(name) {
+  const skill = state.localSkills.find((item) => item.name === name);
+  if (!skill) return;
+  skill.enabled = !skill.enabled;
+  const meta = await readLocalSkillMeta();
+  const nextDisabled = new Set(meta.disabledSkills);
+  if (skill.enabled) nextDisabled.delete(name);
+  else nextDisabled.add(name);
+  try {
+    await writeLocalSkillMeta([...nextDisabled]);
+    setPluginMessage("skills", null, `Skill ${name} ${skill.enabled ? "on" : "off"} for this device only.`, "ok");
+  } catch (error) {
+    skill.enabled = !skill.enabled;
+    setPluginMessage("skills", null, errorText(error), "error");
+  }
+  renderLocalPlugins();
+}
+
+async function deleteLocalSkill(name) {
+  if (!SKILL_NAME_RE.test(name)) return;
+  try {
+    await appDataRemove(localSkillDir(name));
+    const meta = await readLocalSkillMeta();
+    await writeLocalSkillMeta(meta.disabledSkills.filter((item) => item !== name));
+    state.localSkills = state.localSkills.filter((item) => item.name !== name);
+    setPluginMessage("skills", null, `Removed ${name} from this device. The host was not changed.`, "ok");
+  } catch (error) {
+    setPluginMessage("skills", null, errorText(error), "error");
+  }
+  renderLocalPlugins();
+}
+
+function localSkillsForChat() {
+  return state.localSkills
+    .filter((skill) => skill.enabled && skill.content)
+    .slice(0, 12)
+    .map((skill) => ({ name: skill.name, content: skill.content.slice(0, MAX_CHAT_LOCAL_SKILL_CHARS) }));
+}
+
+/* ---- Safe links, local skill download, and MCP helpers ------------------- */
+
+function isBlockedHost(host) {
+  const lowered = String(host || "").toLowerCase().replace(/\.$/, "");
+  if (!lowered) return true;
+  if (lowered === "localhost" || lowered === "localhost.localdomain" || lowered.endsWith(".local") || lowered.endsWith(".internal")) return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(lowered)) {
+    const parts = lowered.split(".").map(Number);
+    if (parts.some((part) => part > 255)) return true;
+    const [a, b] = parts;
+    return (
+      a === 0 || a === 10 || a === 127 || a === 169 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
+  }
+  if (lowered.includes(":")) {
+    return lowered === "::1" || lowered === "::" || lowered.startsWith("fc") || lowered.startsWith("fd") || lowered.startsWith("fe80");
+  }
+  return !lowered.includes(".");
+}
+
+function safeUrlSegments(pathname) {
+  const raw = String(pathname || "");
+  if (raw.includes("\\") || raw.includes("\0")) throw new Error("The link path contains forbidden characters.");
+  let parts = raw.split("/");
+  if (parts[0] === "") parts.shift();
+  const segments = [];
+  for (const part of parts) {
+    if (!part) continue;
+    let decoded;
+    try {
+      decoded = decodeURIComponent(part);
+    } catch {
+      throw new Error("The link has an invalid encoded path.");
+    }
+    if (!decoded || decoded === "." || decoded === "..") throw new Error("The link path contains a traversal segment.");
+    if (decoded.includes("/") || decoded.includes("\\") || decoded.includes("\0")) {
+      throw new Error("The link path contains an encoded separator.");
+    }
+    if (/[\u0000-\u001f\u007f]/.test(decoded)) throw new Error("The link path contains control characters.");
+    segments.push(decoded);
+  }
+  if (!segments.length) throw new Error("The link needs a file path.");
+  return segments;
+}
+
+function validGithubName(value) {
+  return /^[A-Za-z0-9_.-]{1,100}$/.test(value) && !value.startsWith(".") && !value.endsWith(".") && !value.includes("..");
+}
+
+function validGithubRef(value) {
+  return /^[A-Za-z0-9._/-]{1,200}$/.test(value) && !value.startsWith("/") && !value.endsWith("/") &&
+    !value.split("/").some((part) => !part || part === "." || part === "..");
+}
+
+function rawGithubUrl(owner, repo, ref, pathParts) {
+  if (!validGithubName(owner) || !validGithubName(repo)) throw new Error("The GitHub owner or repository name is not valid.");
+  if (!validGithubRef(ref)) throw new Error("The GitHub branch or tag name is not valid.");
+  if (!pathParts.length || pathParts.some((part) => !part || part === "." || part === "..")) {
+    throw new Error("The GitHub file path is not valid.");
+  }
+  const rawParts = [...ref.split("/"), ...pathParts];
+  return `https://raw.githubusercontent.com/${owner}/${repo}/${rawParts.map(encodeURIComponent).join("/")}`;
+}
+
+function normalizeSkillSourceUrl(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) throw new Error("Paste a link to a SKILL.md file.");
+  if (text.length > 1000) throw new Error("That link is too long.");
+  if (/[\u0000-\u001f\u007f]/.test(text)) throw new Error("Remove control characters from the link.");
+  if (text.includes("\\") || /%(?:2f|5c)/i.test(text) || /(?:^|\/)(?:\.{2}|%2e%2e|%2e\.|\.%2e)(?:\/|$)/i.test(text)) {
+    throw new Error("The link contains a path traversal attempt.");
+  }
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) throw new Error("Use a full https:// link.");
+  let parsed;
+  try {
+    parsed = new URL(text);
+  } catch {
+    throw new Error("That is not a valid link.");
+  }
+  if (parsed.protocol !== "https:") throw new Error("Use an https:// link. Plain http:// links are not allowed.");
+  if (parsed.username || parsed.password) throw new Error("Remove usernames and passwords from the link.");
+  if (parsed.search || parsed.hash) throw new Error("Remove the ?query and #fragment parts from the link.");
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host) throw new Error("The link needs a host name.");
+  if (parsed.port && parsed.port !== "443") throw new Error("Use the standard HTTPS port.");
+  if (isBlockedHost(host)) throw new Error("Use a public https:// host, not a local or private address.");
+  const segments = safeUrlSegments(parsed.pathname);
+  if (host === "github.com" || host === "www.github.com") {
+    if (segments.length < 2) throw new Error("Use a GitHub repository, blob, or tree link.");
+    const [owner, repo] = segments;
+    if (segments.length === 2) return rawGithubUrl(owner, repo, "HEAD", ["SKILL.md"]);
+    if (segments.length >= 4 && segments[2] === "blob") {
+      const ref = segments[3];
+      const path = segments.slice(4);
+      if (!path.length || !/\.(md|markdown)$/i.test(path[path.length - 1])) {
+        throw new Error("The GitHub link must point to a Markdown SKILL.md file.");
+      }
+      return rawGithubUrl(owner, repo, ref, path);
+    }
+    if (segments.length >= 4 && segments[2] === "tree") {
+      return rawGithubUrl(owner, repo, segments[3], [...segments.slice(4), "SKILL.md"]);
+    }
+    throw new Error("Use a GitHub blob, tree, or repository link.");
+  }
+  if (!/\.(md|markdown)$/i.test(segments[segments.length - 1])) {
+    throw new Error("The link must point directly to a raw SKILL.md or .md file.");
+  }
+  return `https://${host}/${segments.map(encodeURIComponent).join("/")}`;
+}
+
+async function readCappedResponse(response, maxBytes) {
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          /* Ignore stream cancel errors. */
+        }
+        throw new Error("SKILL.md must be under 512 KB.");
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return merged;
+  }
+  const buffer = new Uint8Array(await response.arrayBuffer());
+  if (buffer.byteLength > maxBytes) throw new Error("SKILL.md must be under 512 KB.");
+  return buffer;
+}
+
+async function fetchSkillFromLink(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    let response;
+    try {
+      response = await httpFetch(url, {
+        method: "GET",
+        cache: "no-store",
+        headers: { Accept: "text/markdown, text/plain;q=0.9, */*;q=0.1" },
+        signal: controller.signal,
+      });
+    } catch {
+      throw new Error(controller.signal.aborted ? "The link took too long to answer." : "Could not download that link. Check the URL and connection.");
+    }
+    if (!response.ok) throw new Error(`The server answered HTTP ${response.status}.`);
+    const finalUrl = String(response.url || url || "").trim();
+    if (finalUrl && finalUrl !== url) {
+      try {
+        normalizeSkillSourceUrl(finalUrl);
+      } catch {
+        throw new Error("The link redirected to an unsafe or unsupported address.");
+      }
+    }
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    if (contentType.includes("text/html")) throw new Error("That link returned a web page, not a raw SKILL.md file.");
+    const declared = response.headers.get("content-length");
+    if (declared && Number(declared) > MAX_LOCAL_SKILL_BYTES) throw new Error("SKILL.md must be under 512 KB.");
+    const buffer = await readCappedResponse(response, MAX_LOCAL_SKILL_BYTES);
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+      throw new Error("SKILL.md must be UTF-8 text.");
+    }
+    return validateLocalSkillContent(text);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseMcpHeaders(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return {};
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length > MAX_LOCAL_MCP_HEADERS) throw new Error(`Use up to ${MAX_LOCAL_MCP_HEADERS} custom headers.`);
+  const headers = {};
+  for (const line of lines) {
+    const index = line.indexOf(":");
+    if (index <= 0) throw new Error("Write each custom header as Key: Value on its own line.");
+    const name = line.slice(0, index).trim();
+    const value = line.slice(index + 1).trim();
+    if (!HEADER_NAME_RE.test(name)) throw new Error(`Header name '${name}' is not valid.`);
+    if (value.length > 1000) throw new Error("Each header value must be under 1000 characters.");
+    if (/[\u0000-\u001f\u007f]/.test(value)) throw new Error("Remove control characters from header values.");
+    if (Object.prototype.hasOwnProperty.call(headers, name)) throw new Error(`Duplicate header '${name}'.`);
+    headers[name] = value;
+  }
+  return headers;
+}
+
+function formatMcpHeaders(headers) {
+  if (!headers || typeof headers !== "object") return "";
+  return Object.entries(headers).map(([key, value]) => `${key}: ${value}`).join("\n");
+}
+
+function validateMcpArgs(args) {
+  if (!Array.isArray(args)) throw new Error("Args must be a list.");
+  if (args.length > MAX_LOCAL_MCP_ARGS) throw new Error(`Use ${MAX_LOCAL_MCP_ARGS} args or fewer.`);
+  return args.map((item) => {
+    const text = String(item);
+    if (!text || text.length > 240) throw new Error("Each arg must be under 240 characters.");
+    if (/[\u0000-\u001f\u007f]/.test(text)) throw new Error("Remove control characters from the args.");
+    return text;
+  });
+}
+
+function mcpPackageNameOnly(ref) {
+  const raw = String(ref || "");
+  if (raw.startsWith("@")) {
+    const slash = raw.indexOf("/");
+    if (slash < 0) return raw;
+    const rest = raw.slice(slash + 1);
+    const at = rest.indexOf("@");
+    return `@${raw.slice(1, slash)}/${at >= 0 ? rest.slice(0, at) : rest}`;
+  }
+  const at = raw.indexOf("@");
+  return at > 0 ? raw.slice(0, at) : raw;
+}
+
+function parseMcpSource(source, argsRaw = "", headersRaw = "") {
+  const raw = String(source ?? "").trim();
+  if (!raw) throw new Error("Add a remote MCP server URL or a GitHub/npm package link.");
+  if (raw.length > 700) throw new Error("That source is too long.");
+  if (/[\u0000-\u001f\u007f]/.test(raw)) throw new Error("Remove control characters from the source.");
+  const extraArgs = validateMcpArgs(parseArgsLine(argsRaw));
+  const headers = parseMcpHeaders(headersRaw);
+  const hasHeaders = Object.keys(headers).length > 0;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error("That is not a valid URL.");
+    }
+    if (parsed.username || parsed.password) throw new Error("Remove usernames and passwords from the URL.");
+    if (parsed.hash) throw new Error("Remove the #fragment from the URL.");
+    const localHttp = parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname.toLowerCase());
+    if (parsed.protocol !== "https:" && !localHttp) {
+      throw new Error("Use an https:// MCP URL. http:// is allowed only for localhost.");
+    }
+    const segments = safeUrlSegments(parsed.pathname);
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+    if (host === "github.com" || host === "www.github.com") {
+      if (segments.length !== 2 || !validGithubName(segments[0]) || !validGithubName(segments[1])) {
+        throw new Error("Use a GitHub repository link such as https://github.com/owner/repo.");
+      }
+      if (hasHeaders) throw new Error("Custom headers apply only to remote URL plugins.");
+      return {
+        command: "npx",
+        url: null,
+        args: ["-y", `github:${segments[0]}/${segments[1]}`, ...extraArgs],
+        headers: {},
+        kind: "github",
+        repo: `${segments[0]}/${segments[1]}`,
+        packageName: null,
+      };
+    }
+    if (host === "npmjs.com" || host === "www.npmjs.com") {
+      if (segments[0] !== "package" || segments.length < 2) throw new Error("Use an npm package link such as https://www.npmjs.com/package/@scope/name.");
+      const pkg = segments.slice(1).join("/");
+      if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(pkg)) throw new Error("That npm package name is not valid.");
+      if (hasHeaders) throw new Error("Custom headers apply only to remote URL plugins.");
+      return {
+        command: "npx",
+        url: null,
+        args: ["-y", pkg, ...extraArgs],
+        headers: {},
+        kind: "npm",
+        repo: null,
+        packageName: pkg,
+      };
+    }
+    if (extraArgs.length) throw new Error("Custom args apply to package or command plugins, not remote URLs.");
+    const cleanUrl = `${parsed.protocol}//${parsed.host}/${segments.map(encodeURIComponent).join("/")}${parsed.search}`;
+    return { command: null, url: cleanUrl, args: [], headers, kind: "url", repo: null, packageName: null };
+  }
+  if (hasHeaders) throw new Error("Custom headers apply only to remote URL plugins.");
+  if (/^npx(?:\s|$)/.test(raw)) {
+    const inline = parseArgsLine(raw.slice(3));
+    const args = validateMcpArgs([...inline, ...extraArgs]);
+    if (!args.length) throw new Error("Add an npm package after npx, or use the args field.");
+    return { command: "npx", url: null, args, headers: {}, kind: "package", repo: null, packageName: null };
+  }
+  if (NPM_PACKAGE_RE.test(raw)) {
+    return {
+      command: "npx",
+      url: null,
+      args: ["-y", raw, ...extraArgs],
+      headers: {},
+      kind: "npm",
+      repo: null,
+      packageName: mcpPackageNameOnly(raw),
+    };
+  }
+  if (COMMAND_RE.test(raw) && !raw.includes("..")) {
+    return { command: raw, url: null, args: extraArgs, headers: {}, kind: "command", repo: null, packageName: null };
+  }
+  throw new Error("Use an https:// MCP URL, GitHub/npm package link, npm package name, or npx package.");
+}
+
+function deriveMcpName(parsed, source) {
+  let candidate = "";
+  if (parsed.url) {
+    try {
+      const parsedUrl = new URL(parsed.url);
+      candidate = parsedUrl.hostname.replace(/^www\./, "").split(".").slice(0, 2).join("-");
+    } catch {
+      candidate = "";
+    }
+  } else if (parsed.kind === "github" && parsed.repo) {
+    candidate = parsed.repo.split("/")[1] || "";
+  } else if (parsed.packageName) {
+    candidate = parsed.packageName.split("/").pop() || "";
+  } else if (parsed.command) {
+    candidate = String(source || parsed.command).replace(/^npx\s+/, "").split(/\s+/)[0] || "mcp";
+  }
+  const clean = String(candidate).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "").slice(0, 48);
+  return clean && MCP_NAME_RE.test(clean) ? clean : "mcp-plugin";
+}
+
+async function testMcpConnection(parsed) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    if (parsed.kind === "url") {
+      const headers = {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        ...parsed.headers,
+      };
+      const body = JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "proxima-desktop", version: "1.1.0" },
+        },
+      });
+      let response;
+      try {
+        response = await httpFetch(parsed.url, { method: "POST", headers, body, signal: controller.signal });
+      } catch {
+        throw new Error(controller.signal.aborted ? "No answer within 8 seconds." : "Cannot reach that MCP URL.");
+      }
+      if (response.status === 405 || response.status === 404) {
+        try {
+          const fallback = await httpFetch(parsed.url, {
+            method: "GET",
+            cache: "no-store",
+            headers: { Accept: "text/event-stream", ...parsed.headers },
+            signal: controller.signal,
+          });
+          if (fallback.ok) return { ok: true, message: `Reachable (HTTP ${fallback.status}).` };
+          return { ok: false, message: `The MCP server answered HTTP ${fallback.status}.` };
+        } catch {
+          throw new Error(controller.signal.aborted ? "No answer within 8 seconds." : "Cannot reach that MCP URL.");
+        }
+      }
+      if (response.ok || [202, 400, 406].includes(response.status)) {
+        return { ok: true, message: `Server answered HTTP ${response.status}.` };
+      }
+      return { ok: false, message: `The MCP server answered HTTP ${response.status}.` };
+    }
+    if (parsed.kind === "npm" && parsed.packageName) {
+      let response;
+      try {
+        response = await httpFetch(`https://registry.npmjs.org/${encodeURIComponent(parsed.packageName)}/latest`, {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+      } catch {
+        throw new Error(controller.signal.aborted ? "The npm registry took too long to answer." : "Cannot reach the npm registry.");
+      }
+      if (!response.ok) return { ok: false, message: `The npm registry answered HTTP ${response.status}.` };
+      const meta = await readJsonSafe(response);
+      return { ok: true, message: `npm package ${parsed.packageName}${meta && meta.version ? ` ${meta.version}` : ""} found.` };
+    }
+    if (parsed.kind === "github" && parsed.repo) {
+      let response;
+      try {
+        response = await httpFetch(`https://api.github.com/repos/${parsed.repo}`, {
+          method: "GET",
+          cache: "no-store",
+          headers: { Accept: "application/vnd.github+json" },
+          signal: controller.signal,
+        });
+      } catch {
+        throw new Error(controller.signal.aborted ? "GitHub took too long to answer." : "Cannot reach GitHub.");
+      }
+      if (!response.ok) return { ok: false, message: `GitHub answered HTTP ${response.status} for ${parsed.repo}.` };
+      return { ok: true, message: `GitHub repository ${parsed.repo} found.` };
+    }
+    return { ok: true, message: `Command plugin is ready to save: ${parsed.command}.` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeLocalMcpPlugin(name, entry) {
+  const headers = {};
+  if (entry && entry.headers && typeof entry.headers === "object" && !Array.isArray(entry.headers)) {
+    for (const [key, value] of Object.entries(entry.headers)) {
+      if (HEADER_NAME_RE.test(key) && typeof value === "string") headers[key] = value;
+    }
+  }
+  const args = Array.isArray(entry && entry.args) ? entry.args.map((item) => String(item)).slice(0, MAX_LOCAL_MCP_ARGS) : [];
+  return {
+    name,
+    command: entry && entry.command ? String(entry.command) : null,
+    url: entry && entry.url ? String(entry.url) : null,
+    args,
+    headers,
+    enabled: !(entry && entry.enabled === false),
+    description: entry && entry.description ? String(entry.description).slice(0, 200) : null,
+  };
+}
+
+async function loadLocalMcp() {
+  try {
+    const raw = await appDataReadText(localMcpFilePath());
+    if (!raw) {
+      state.localMcp = [];
+    } else {
+      let doc;
+      try {
+        doc = JSON.parse(raw);
+      } catch {
+        throw new Error("Local mcp.json is not valid JSON.");
+      }
+      const servers = doc && typeof doc === "object" && doc.mcpServers && typeof doc.mcpServers === "object" ? doc.mcpServers : {};
+      const plugins = [];
+      for (const [name, entry] of Object.entries(servers)) {
+        if (!MCP_NAME_RE.test(name) || !entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+        plugins.push(normalizeLocalMcpPlugin(name, entry));
+      }
+      plugins.sort((a, b) => a.name.localeCompare(b.name));
+      state.localMcp = plugins.slice(0, MAX_LOCAL_MCP);
+    }
+  } catch (error) {
+    state.localMcp = [];
+    setPluginMessage("mcp", null, `Could not read private MCP plugins from AppData. ${errorText(error)}`, "error");
+  }
+  renderLocalPlugins();
+}
+
+async function writeLocalMcpDoc() {
+  const servers = {};
+  for (const plugin of state.localMcp) {
+    if (!MCP_NAME_RE.test(plugin.name)) continue;
+    const entry = { enabled: Boolean(plugin.enabled) };
+    if (plugin.command) {
+      entry.command = plugin.command;
+      entry.args = Array.isArray(plugin.args) ? plugin.args : [];
+    } else if (plugin.url) {
+      entry.url = plugin.url;
+      if (plugin.headers && Object.keys(plugin.headers).length) entry.headers = plugin.headers;
+    } else {
+      continue;
+    }
+    if (plugin.description) entry.description = plugin.description;
+    servers[plugin.name] = entry;
+  }
+  await appDataWriteText(localMcpFilePath(), `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`);
+}
+
+async function saveLocalMcpPlugin(plugin, overwrite = false) {
+  const name = String(plugin.name || "").trim();
+  if (!MCP_NAME_RE.test(name)) {
+    throw new Error("Use letters, digits, dots, underscores, or hyphens for the plugin name (max 48 characters).");
+  }
+  const existing = state.localMcp.some((item) => item.name === name);
+  if (existing && !overwrite) {
+    throw new Error(`MCP plugin '${name}' already exists on this device. Edit it or choose another name.`);
+  }
+  if (!existing && state.localMcp.length >= MAX_LOCAL_MCP) {
+    throw new Error(`Keep up to ${MAX_LOCAL_MCP} local MCP plugins on this device.`);
+  }
+  const clean = normalizeLocalMcpPlugin(name, plugin);
+  if (!clean.command && !clean.url) throw new Error("Add a remote URL or a package/command link.");
+  const next = state.localMcp.filter((item) => item.name !== name);
+  next.push(clean);
+  next.sort((a, b) => a.name.localeCompare(b.name));
+  state.localMcp = next;
+  await writeLocalMcpDoc();
+  renderLocalPlugins();
+  return clean;
+}
+
+async function toggleLocalMcp(name) {
+  const plugin = state.localMcp.find((item) => item.name === name);
+  if (!plugin) return;
+  plugin.enabled = !plugin.enabled;
+  try {
+    await writeLocalMcpDoc();
+    setPluginMessage("mcp", null, `MCP plugin ${name} ${plugin.enabled ? "on" : "off"} for this device only.`, "ok");
+  } catch (error) {
+    plugin.enabled = !plugin.enabled;
+    setPluginMessage("mcp", null, errorText(error), "error");
+  }
+  renderLocalPlugins();
+}
+
+async function deleteLocalMcp(name) {
+  if (!MCP_NAME_RE.test(name)) return;
+  state.localMcp = state.localMcp.filter((item) => item.name !== name);
+  try {
+    await writeLocalMcpDoc();
+    setPluginMessage("mcp", null, `Removed ${name} from this device. The host was not changed.`, "ok");
+  } catch (error) {
+    setPluginMessage("mcp", null, errorText(error), "error");
+  }
+  renderLocalPlugins();
+}
+
+function mcpSummaryText(plugin) {
+  if (plugin.url) {
+    const count = plugin.headers && typeof plugin.headers === "object" ? Object.keys(plugin.headers).length : 0;
+    return `${plugin.url}${count ? ` · ${count} custom header${count === 1 ? "" : "s"}` : ""}`;
+  }
+  const args = Array.isArray(plugin.args) ? plugin.args.join(" ") : "";
+  return `${plugin.command || ""}${args ? ` ${args}` : ""}`.trim() || "configured server";
+}
 
 /* ---- Provider setup (desktop mode) -------------------------------------- */
 
@@ -922,8 +2019,252 @@ async function putProvider(id, body) {
   return response.json();
 }
 
+function defaultSession(key) {
+  return { provider: key, status: "not_connected", connected: false, message: "", expires_at: null };
+}
+
+function providerLocalKey(providerId) {
+  return LOCAL_PROVIDER_BY_ID[String(providerId || "").toLowerCase()] || null;
+}
+
+function providerIdForLocalKey(key) {
+  if (key === "chatgpt") return "openai";
+  return key;
+}
+
+function getProviderSession(key) {
+  return state.providerSessions[key] || defaultSession(key);
+}
+
+function sessionFromResult(key, result) {
+  const status = result && ["connected", "session_expired", "not_connected", "signing_in"].includes(result.status)
+    ? result.status
+    : result && result.connected
+      ? "connected"
+      : "not_connected";
+  return {
+    provider: key,
+    status,
+    connected: status === "connected",
+    message: result && typeof result.message === "string" ? result.message : "",
+    expires_at: result && result.expires_at ? String(result.expires_at) : null,
+  };
+}
+
+function setProviderSession(key, result) {
+  state.providerSessions[key] = sessionFromResult(key, result);
+  return state.providerSessions[key];
+}
+
+function providerSessionLabel(status) {
+  return SESSION_LABELS[status] || SESSION_LABELS.not_connected;
+}
+
+function setProviderLocalMessage(key, text, kind = "info") {
+  state.providerLocalMessages[key] = text ? { text, kind } : null;
+}
+
+function providerLocalMessageNode(key) {
+  const node = htmlEl("p", "inline-status provider-local-msg");
+  const message = state.providerLocalMessages[key];
+  if (message) setStatus(node, message.text, message.kind);
+  else node.hidden = true;
+  return node;
+}
+
+function localLoginProvider(key) {
+  return LOCAL_LOGIN_PROVIDERS.find((item) => item.key === key) || null;
+}
+
+async function invokeLocal(command, args) {
+  if (!isTauriRuntime()) {
+    throw new Error("Local sign-in is available in the installed Proxima desktop app.");
+  }
+  return await invoke(command, args);
+}
+
+async function loadProviderSessions() {
+  const sessions = {};
+  for (const item of LOCAL_LOGIN_PROVIDERS) {
+    if (!isTauriRuntime()) {
+      sessions[item.key] = defaultSession(item.key);
+      continue;
+    }
+    try {
+      const result = await invoke("provider_session_status", { provider: item.key });
+      sessions[item.key] = sessionFromResult(item.key, result);
+    } catch {
+      sessions[item.key] = defaultSession(item.key);
+    }
+  }
+  state.providerSessions = sessions;
+  renderProviderSurfaces();
+}
+
+function renderProviderSurfaces() {
+  renderProviders();
+  if (dom.onboarding && !dom.onboarding.hidden) renderWizardProviders();
+}
+
+async function startProviderSignIn(key) {
+  const item = localLoginProvider(key);
+  if (!item) return;
+  setProviderLocalMessage(key, `Opening a local sign-in window for ${item.label} on this device…`, "loading");
+  setProviderSession(key, { provider: key, status: "signing_in", connected: false, message: "" });
+  renderProviderSurfaces();
+  try {
+    const result = await invokeLocal("provider_open_login", { provider: key });
+    setProviderSession(key, result);
+    setProviderLocalMessage(key, result.message || `Sign in to ${item.label} in the local window, then press Done.`, "info");
+  } catch (error) {
+    setProviderSession(key, defaultSession(key));
+    setProviderLocalMessage(key, errorText(error), "error");
+  }
+  renderProviderSurfaces();
+}
+
+async function finishProviderSignIn(key) {
+  try {
+    const result = await invokeLocal("provider_finish_login", { provider: key });
+    const session = setProviderSession(key, result);
+    setProviderLocalMessage(
+      key,
+      result.message || (session.connected ? "Signed in locally. The session stays in AppData on this device." : "Sign-in is not complete yet."),
+      session.connected ? "ok" : "error",
+    );
+  } catch (error) {
+    setProviderLocalMessage(key, errorText(error), "error");
+  }
+  renderProviderSurfaces();
+}
+
+async function closeProviderSignIn(key) {
+  try {
+    const result = await invokeLocal("provider_close_login", { provider: key });
+    const session = setProviderSession(key, result);
+    if (!session.connected) setProviderLocalMessage(key, "Sign-in window closed. No local session was saved.", "info");
+  } catch (error) {
+    setProviderLocalMessage(key, errorText(error), "error");
+  }
+  renderProviderSurfaces();
+}
+
+async function signOutProvider(key) {
+  try {
+    const result = await invokeLocal("provider_sign_out", { provider: key });
+    setProviderSession(key, result);
+    setProviderLocalMessage(key, "Signed out on this device. Only this local session was removed.", "ok");
+  } catch (error) {
+    setProviderLocalMessage(key, errorText(error), "error");
+  }
+  renderProviderSurfaces();
+}
+
+async function testProviderLocal(key, button) {
+  const session = getProviderSession(key);
+  const providerId = providerIdForLocalKey(key);
+  const entry = providerEntry(providerId);
+  if (session.connected || session.status === "session_expired") {
+    if (button) button.disabled = true;
+    try {
+      const result = await invokeLocal("provider_test_session", { provider: key });
+      const next = setProviderSession(key, result);
+      setProviderLocalMessage(
+        key,
+        result.message || (next.connected ? "Local session is ready on this device." : "No usable local session."),
+        next.connected ? "ok" : "error",
+      );
+    } catch (error) {
+      setProviderLocalMessage(key, errorText(error), "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+    renderProviderSurfaces();
+    return;
+  }
+  if (entry && (entry.has_key || entry.enabled)) {
+    if (button) button.disabled = true;
+    setProviderLocalMessage(key, "Testing the backend API key connection…", "loading");
+    renderProviderSurfaces();
+    try {
+      const response = await apiFetch(`/api/providers/${encodeURIComponent(providerId)}/test`, { method: "POST" }, 90000);
+      const data = await response.json();
+      if (data && data.config) {
+        state.providers = data.config;
+        state.providersLoaded = true;
+      }
+      setProviderLocalMessage(
+        key,
+        (data && data.message) || (data && data.ok ? "Connected." : "Connection failed."),
+        data && data.ok ? "ok" : "error",
+      );
+    } catch (error) {
+      setProviderLocalMessage(key, errorText(error), "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+    renderProviderSurfaces();
+    return;
+  }
+  setProviderLocalMessage(key, "Sign in on this device first, or open Advanced to use an API key.", "info");
+  renderProviderSurfaces();
+}
+
+function buildLocalAuthSection(providerKey, compact = false) {
+  const item = localLoginProvider(providerKey);
+  const session = getProviderSession(providerKey);
+  const section = htmlEl("div", `provider-local${compact ? " provider-local-compact" : ""}`);
+  section.dataset.provider = providerKey;
+  section.dataset.status = session.status;
+
+  const head = htmlEl("div", "provider-local-head");
+  const copy = htmlEl("div", "provider-local-copy");
+  copy.appendChild(htmlEl("span", "eyebrow", "On this device"));
+  copy.appendChild(htmlEl("p", "provider-local-note", "Session stays in this computer's AppData. It never goes to the LAN host."));
+  const badge = htmlEl("span", "session-badge", providerSessionLabel(session.status));
+  badge.dataset.status = session.status;
+  badge.setAttribute("role", "status");
+  head.append(copy, badge);
+  section.appendChild(head);
+
+  const actions = htmlEl("div", "provider-local-actions");
+  const signIn = htmlEl("button", "btn btn-primary btn-small provider-signin", "Sign In on This Device");
+  signIn.type = "button";
+  signIn.disabled = session.status === "signing_in";
+  signIn.addEventListener("click", () => startProviderSignIn(providerKey));
+  actions.appendChild(signIn);
+
+  if (session.status === "signing_in") {
+    const done = htmlEl("button", "btn btn-primary btn-small provider-done", "Done");
+    done.type = "button";
+    done.addEventListener("click", () => finishProviderSignIn(providerKey));
+    const close = htmlEl("button", "btn btn-secondary btn-small provider-close", "Close");
+    close.type = "button";
+    close.addEventListener("click", () => closeProviderSignIn(providerKey));
+    actions.append(done, close);
+  }
+  if (session.status !== "signing_in") {
+    const test = htmlEl("button", "btn btn-secondary btn-small provider-test-local", "Test");
+    test.type = "button";
+    test.addEventListener("click", () => testProviderLocal(providerKey, test));
+    const signOut = htmlEl("button", "btn btn-ghost btn-small provider-signout", "Sign Out");
+    signOut.type = "button";
+    signOut.addEventListener("click", () => signOutProvider(providerKey));
+    actions.append(test, signOut);
+  }
+  section.appendChild(actions);
+  if (item) {
+    const meta = htmlEl("p", "provider-local-meta", `${item.label} login opens only in a local Proxima window.`);
+    section.appendChild(meta);
+  }
+  section.appendChild(providerLocalMessageNode(providerKey));
+  return section;
+}
+
 function buildProviderCard(entry) {
   const id = entry.id;
+  const offline = Boolean(entry.__offline);
+  const localKey = providerLocalKey(id);
   const card = htmlEl("article", "provider-card");
   card.dataset.provider = id;
   card.dataset.enabled = String(Boolean(entry.enabled));
@@ -931,7 +2272,7 @@ function buildProviderCard(entry) {
   const head = htmlEl("div", "provider-head");
   const title = htmlEl("div", "provider-title");
   const dot = htmlEl("span", "provider-dot");
-  dot.dataset.state = providerDotState(entry);
+  dot.dataset.state = offline ? "off" : providerDotState(entry);
   dot.setAttribute("aria-hidden", "true");
   const dotTitle = entry.last_test && typeof entry.last_test === "object"
     ? `${entry.last_test.ok ? "Connected" : "Failed"}: ${entry.last_test.message || ""}`.trim()
@@ -947,9 +2288,26 @@ function buildProviderCard(entry) {
   enabled.type = "checkbox";
   enabled.className = "provider-enabled";
   enabled.checked = Boolean(entry.enabled);
+  enabled.disabled = offline;
   toggle.append(enabled, htmlEl("span", "", "Enabled"));
   head.append(title, toggle);
   card.appendChild(head);
+
+  if (localKey) card.appendChild(buildLocalAuthSection(localKey));
+
+  const advanced = htmlEl("details", "provider-advanced");
+  const summary = htmlEl("summary", "provider-advanced-summary", "Advanced: Use API Key instead");
+  advanced.appendChild(summary);
+  const advancedBody = htmlEl("div", "provider-advanced-body");
+  advanced.appendChild(advancedBody);
+  card.appendChild(advanced);
+
+  if (offline) {
+    advancedBody.appendChild(
+      htmlEl("p", "provider-note", "API key setup needs a reachable backend. Local sign-in above still works offline on this device."),
+    );
+    return card;
+  }
 
   const grid = htmlEl("div", "provider-grid");
   const authModes = Array.isArray(entry.auth_modes) && entry.auth_modes.length ? entry.auth_modes : ["api_key"];
@@ -1035,10 +2393,10 @@ function buildProviderCard(entry) {
   };
   if (authSelect) authSelect.addEventListener("change", syncFields);
   syncFields();
-  card.appendChild(grid);
+  advancedBody.appendChild(grid);
 
   const actions = htmlEl("div", "provider-actions");
-  const saveButton = htmlEl("button", "btn btn-primary btn-small", "Save");
+  const saveButton = htmlEl("button", "btn btn-primary btn-small", "Save API key settings");
   saveButton.type = "button";
   const testButton = htmlEl("button", "btn btn-secondary btn-small", "Test connection");
   testButton.type = "button";
@@ -1066,9 +2424,9 @@ function buildProviderCard(entry) {
     link.rel = "noopener noreferrer";
     actions.appendChild(link);
   }
-  card.appendChild(actions);
+  advancedBody.appendChild(actions);
 
-  if (entry.note) card.appendChild(htmlEl("p", "provider-note", entry.note));
+  if (entry.note) advancedBody.appendChild(htmlEl("p", "provider-note", entry.note));
 
   const msg = htmlEl("p", "inline-status provider-msg");
   const current = state.providerMessages[id];
@@ -1135,17 +2493,35 @@ function buildProviderCard(entry) {
   return card;
 }
 
+function offlineProviderEntries() {
+  return WIZARD_PROVIDERS.map((item) => ({
+    id: item.provider,
+    label: item.label,
+    description: item.fallback,
+    enabled: false,
+    auth_modes: ["api_key"],
+    __offline: true,
+  }));
+}
+
 function renderProviders() {
   renderRouting();
   const list = dom.providersList;
   if (!list) return;
   list.replaceChildren();
   const entries = state.providers && Array.isArray(state.providers.providers) ? state.providers.providers : [];
-  if (!entries.length) {
-    list.appendChild(htmlEl("p", "provider-empty", "No provider data yet. Check the backend URL on the Connection tab."));
-    return;
+  const offline = entries.length === 0;
+  const cards = offline ? offlineProviderEntries() : entries;
+  if (offline) {
+    list.appendChild(
+      htmlEl(
+        "p",
+        "provider-note",
+        "Backend provider keys are offline. Sign In on This Device still works and keeps sessions in local AppData.",
+      ),
+    );
   }
-  entries.forEach((entry) => list.appendChild(buildProviderCard(entry)));
+  cards.forEach((entry) => list.appendChild(buildProviderCard(entry)));
 }
 
 async function loadProviders(force = false) {
@@ -1166,14 +2542,15 @@ async function loadProviders(force = false) {
     }
     setStatus(
       dom.providersStatus,
-      "Changes save on the backend machine. Keys are never returned to this app. Use Test connection to update each status dot.",
+      "Sign in on this device to keep sessions local. Advanced API keys save on the backend machine and are never returned to this app.",
       "info",
     );
   } catch (error) {
     state.providers = null;
     state.providersLoaded = false;
-    if (dom.providersList) dom.providersList.replaceChildren();
-    const message = `Provider setup needs a reachable desktop-mode backend. ${errorText(error)}`;
+    renderProviders();
+    const detail = errorText(error).replace(/\s*Check the URL in Settings or use Save & Retry below\.?/i, "");
+    const message = `Provider setup needs a reachable backend. Local sign-in on this device still works. ${detail}`;
     setStatus(dom.providersStatus, message, "error");
     if (dom.onboarding && !dom.onboarding.hidden) {
       renderWizardProviders();
@@ -1183,7 +2560,8 @@ async function loadProviders(force = false) {
 }
 
 function activateSettingsTab(name) {
-  const target = name === "providers" || name === "routing" || name === "onboarding" ? name : "connection";
+  const targets = new Set(["providers", "routing", "onboarding", "skills"]);
+  const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
     button.setAttribute("aria-selected", selected ? "true" : "false");
@@ -1192,9 +2570,14 @@ function activateSettingsTab(name) {
   if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
+  if (dom.settingsPaneSkills) dom.settingsPaneSkills.hidden = target !== "skills";
   if (dom.settingsPaneOnboarding) dom.settingsPaneOnboarding.hidden = target !== "onboarding";
   if (target === "providers") loadProviders(false);
   if (target === "routing") loadRouting(true);
+  if (target === "skills") {
+    renderLocalPlugins();
+    renderHostLibrary();
+  }
 }
 
 function initSettings() {
@@ -1220,6 +2603,7 @@ function initSettings() {
     if (willOpen) {
       activateSettingsTab("connection");
       dom.backendUrl.value = state.backendUrl;
+      if (dom.settingsBackendUrl) dom.settingsBackendUrl.value = state.backendUrl;
       dom.backendUrl.focus();
       dom.backendUrl.select();
     }
@@ -1227,6 +2611,16 @@ function initSettings() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (dom.skillModal && !dom.skillModal.hidden) {
+      event.preventDefault();
+      closeSkillModal();
+      return;
+    }
+    if (dom.mcpModal && !dom.mcpModal.hidden) {
+      event.preventDefault();
+      closeMcpModal();
+      return;
+    }
     if (dom.onboarding && !dom.onboarding.hidden) {
       event.preventDefault();
       hideWizard();
@@ -1249,6 +2643,7 @@ function initSettings() {
       dom.backendUrl.focus();
       return;
     }
+    hideBackendBanner();
     setStatus(dom.settingsStatus, `Saved. Requests now go to ${checked.url}. Press Test connection to verify it.`, "ok");
   });
 
@@ -2288,7 +3683,7 @@ async function handleChatSubmit(event) {
       {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, local_skills: localSkillsForChat() }),
       },
       30000,
     );
@@ -2344,18 +3739,6 @@ function setActionBusy(button, busy, label = "Working…") {
   }
 }
 
-function wizardWorker(id) {
-  const list = state.workers && Array.isArray(state.workers.workers) ? state.workers.workers : [];
-  return list.find((item) => item.id === id) || null;
-}
-
-function wizardProviderConnected(entry, worker) {
-  if (entry && entry.last_test && typeof entry.last_test === "object" && entry.last_test.ok) return true;
-  if (entry && entry.enabled) return true;
-  if (worker && worker.has_session) return true;
-  return false;
-}
-
 function setWizardMessage(key, text, kind = "info") {
   state.wizardMessages[key] = text ? { text, kind } : null;
 }
@@ -2369,25 +3752,13 @@ function wizardMessageNode(key) {
 }
 
 async function loadWorkers() {
+  /* Read legacy worker status for compatibility only. Sign-in never opens a browser on the host. */
   try {
     const response = await apiFetch("/api/workers", { cache: "no-store" }, 20000);
     state.workers = await response.json();
   } catch {
     state.workers = null;
   }
-  if (dom.onboarding && !dom.onboarding.hidden) renderWizardProviders();
-}
-
-async function refreshProvidersAndWorkers() {
-  try {
-    const response = await apiFetch("/api/providers", { cache: "no-store" }, 30000);
-    state.providers = await response.json();
-    state.providersLoaded = true;
-    renderProviders();
-  } catch {
-    /* Keep the last provider list; the card shows the save result. */
-  }
-  await loadWorkers();
 }
 
 function renderWizardProviders() {
@@ -2396,45 +3767,38 @@ function renderWizardProviders() {
   list.replaceChildren();
   WIZARD_PROVIDERS.forEach((item) => {
     const entry = providerEntry(item.provider);
-    const worker = item.worker ? wizardWorker(item.worker) : null;
-    const connected = wizardProviderConnected(entry, worker);
+    const session = getProviderSession(item.key);
     const card = htmlEl("article", "wizard-provider");
     card.dataset.provider = item.provider;
-    card.dataset.connected = String(connected);
+    card.dataset.connected = String(session.connected);
 
     const top = htmlEl("div", "wizard-provider-top");
     const dot = htmlEl("span", "provider-dot");
-    dot.dataset.state = connected ? "ok" : "off";
+    dot.dataset.state = session.connected ? "ok" : session.status === "session_expired" ? "warn" : "off";
     dot.setAttribute("aria-hidden", "true");
     const copy = htmlEl("div", "wizard-provider-title");
     copy.appendChild(htmlEl("strong", "", item.label));
     copy.appendChild(htmlEl("small", "", (entry && entry.description) || item.fallback));
-    const stateChip = htmlEl("span", "wizard-provider-state", connected ? "Connected" : "Not connected");
-    top.append(dot, copy, stateChip);
+    top.append(dot, copy);
     card.appendChild(top);
 
-    const actions = htmlEl("div", "wizard-provider-actions");
-    const connectButton = htmlEl("button", "btn btn-primary btn-small", "Connect / Sign In");
-    connectButton.type = "button";
-    connectButton.setAttribute("aria-expanded", "false");
-    const testButton = htmlEl("button", "btn btn-secondary btn-small", "Test");
-    testButton.type = "button";
-    actions.append(connectButton, testButton);
-    if (entry && entry.docs_url) {
-      const docs = htmlEl("a", "provider-docs", "Docs");
-      docs.href = entry.docs_url;
-      docs.target = "_blank";
-      docs.rel = "noopener noreferrer";
-      actions.appendChild(docs);
-    }
-    card.appendChild(actions);
+    card.appendChild(buildLocalAuthSection(item.key, true));
 
+    const advanced = htmlEl("details", "provider-advanced");
+    advanced.appendChild(htmlEl("summary", "provider-advanced-summary", "Advanced: Use API Key instead"));
+    const advancedBody = htmlEl("div", "provider-advanced-body");
+    advanced.appendChild(advancedBody);
+    if (!entry) {
+      advancedBody.appendChild(
+        htmlEl("p", "provider-note", "API key setup needs a reachable backend. Local sign-in above still works offline on this device."),
+      );
+    }
     const form = htmlEl("form", "wizard-provider-form");
-    form.hidden = true;
     const keyField = htmlEl("label", "field");
     keyField.appendChild(htmlEl("span", "", "API key"));
     const keyInput = document.createElement("input");
     keyInput.type = "password";
+    keyInput.className = "provider-key";
     keyInput.spellcheck = false;
     keyInput.autocomplete = "off";
     keyInput.maxLength = 4096;
@@ -2448,40 +3812,31 @@ function renderWizardProviders() {
     const saveKey = htmlEl("button", "btn btn-primary btn-small", "Save & connect");
     saveKey.type = "submit";
     form.appendChild(saveKey);
-    card.appendChild(form);
-
-    if (worker) {
-      const sessionRow = htmlEl("div", "button-row");
-      const sessionButton = htmlEl("button", "btn btn-secondary btn-small", "Sign in with browser session");
-      sessionButton.type = "button";
-      sessionRow.appendChild(sessionButton);
-      card.appendChild(sessionRow);
-      sessionButton.addEventListener("click", () => connectWorkerSession(item, worker, sessionButton));
-      const note = htmlEl(
-        "p",
-        "wizard-session-note",
-        worker.has_session ? `Browser session saved for ${worker.label}.` : `Optional: save a ${worker.label} browser login on the backend host.`,
-      );
-      note.dataset.saved = String(Boolean(worker.has_session));
-      card.appendChild(note);
+    const note = htmlEl("p", "wizard-session-note", "API keys save on the backend host, not on this device. No key is needed for local sign-in.");
+    form.appendChild(note);
+    advancedBody.appendChild(form);
+    if (entry && entry.docs_url) {
+      const docs = htmlEl("a", "provider-docs", "Docs");
+      docs.href = entry.docs_url;
+      docs.target = "_blank";
+      docs.rel = "noopener noreferrer";
+      advancedBody.appendChild(docs);
     }
-
+    card.appendChild(advanced);
     card.appendChild(wizardMessageNode(item.key));
-
-    connectButton.addEventListener("click", () => {
-      form.hidden = !form.hidden;
-      connectButton.setAttribute("aria-expanded", String(!form.hidden));
-      if (!form.hidden) keyInput.focus();
-    });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (!entry) {
+        setWizardMessage(item.key, "API key setup needs a reachable backend. Use Sign In on This Device above.", "error");
+        renderWizardProviders();
+        return;
+      }
       const typedKey = keyInput.value.trim();
-      const hasSaved = Boolean(entry && entry.has_key);
+      const hasSaved = Boolean(entry.has_key);
       if (!typedKey && !hasSaved) {
         setWizardMessage(item.key, `Paste an API key for ${item.label} first.`, "error");
-        const msg = card.querySelector(".wizard-provider-msg");
-        setStatus(msg, state.wizardMessages[item.key].text, "error");
+        renderWizardProviders();
         keyInput.focus();
         return;
       }
@@ -2494,196 +3849,27 @@ function renderWizardProviders() {
         if (data && data.config) {
           state.providers = data.config;
           state.providersLoaded = true;
-          renderProviders();
         }
-        keyInput.value = "";
-        setWizardMessage(item.key, `${item.label} connected. Key stays on the backend.`, "ok");
-        await loadWorkers();
+        setWizardMessage(item.key, `${item.label} connected on the backend. Key stays on the host.`, "ok");
+        await Promise.allSettled([loadProviders(true), loadWorkers()]);
       } catch (error) {
-        setActionBusy(saveKey, false);
         setWizardMessage(item.key, errorText(error), "error");
-        renderWizardProviders();
       }
+      renderProviderSurfaces();
     });
-
-    testButton.addEventListener("click", () => testWizardProvider(item, entry, worker, testButton));
     list.appendChild(card);
   });
 }
 
-async function connectWorkerSession(item, worker, button) {
-  setActionBusy(button, true, "Waiting for sign-in…");
-  setWizardMessage(
-    item.key,
-    `A browser window opens on the backend host. Sign in to ${worker.label}. Proxima saves the session only after it sees the signed-in chat page.`,
-    "loading",
-  );
-  const card = button.closest(".wizard-provider");
-  const msg = card ? card.querySelector(".wizard-provider-msg") : null;
-  if (msg) setStatus(msg, state.wizardMessages[item.key].text, "loading");
-  try {
-    const response = await apiFetch(`/api/workers/${encodeURIComponent(worker.id)}/login`, { method: "POST" }, 320000);
-    const data = await response.json();
-    if (data && data.status) state.workers = data.status;
-    setWizardMessage(item.key, data.message || (data.ok ? "Browser session saved." : "No session saved."), data.ok ? "ok" : "error");
-  } catch (error) {
-    setWizardMessage(item.key, errorText(error), "error");
-  }
-  await loadWorkers();
-}
-
-async function testWizardProvider(item, entry, worker, button) {
-  if (!entry) {
-    setWizardMessage(item.key, "Provider setup needs a reachable backend first.", "error");
-    renderWizardProviders();
-    return;
-  }
-  if (worker && worker.has_session && !entry.has_key && !entry.enabled) {
-    setWizardMessage(item.key, `Browser session saved for ${worker.label}. It is ready to use.`, "ok");
-    renderWizardProviders();
-    return;
-  }
-  setActionBusy(button, true, "Testing…");
-  setWizardMessage(item.key, `Testing ${item.label}…`, "loading");
-  try {
-    const response = await apiFetch(`/api/providers/${encodeURIComponent(item.provider)}/test`, { method: "POST" }, 90000);
-    const data = await response.json();
-    if (data && data.config) {
-      state.providers = data.config;
-      state.providersLoaded = true;
-      renderProviders();
-    }
-    const ok = Boolean(data && data.ok);
-    setWizardMessage(item.key, (data && data.message) || (ok ? "Connected." : "Connection failed."), ok ? "ok" : "error");
-  } catch (error) {
-    setWizardMessage(item.key, errorText(error), "error");
-  }
-  await loadWorkers();
-}
-
 async function loadWizardData() {
   state.wizardMessages = {};
+  state.providerLocalMessages = {};
   renderWizardProviders();
   loadProviders(true);
   loadWorkers();
-  loadWizardSkills();
-  loadWizardMcp();
-}
-
-function renderSkillsMeta() {
-  if (!dom.onboardingSkillsMeta) return;
-  const list = Array.isArray(state.skills) ? state.skills : [];
-  const enabled = list.filter((item) => item.enabled).length;
-  dom.onboardingSkillsMeta.textContent = `${list.length} detected · ${enabled} on · .agents/skills/`;
-}
-
-function renderWizardSkills() {
-  if (!dom.onboardingSkills) return;
-  renderSkillsMeta();
-  dom.onboardingSkills.replaceChildren();
-  const list = Array.isArray(state.skills) ? state.skills : [];
-  if (!list.length) {
-    dom.onboardingSkills.appendChild(htmlEl("p", "wizard-empty", "No skills found in .agents/skills/ yet. Add one with SKILL.md."));
-    return;
-  }
-  list.forEach((skill) => {
-    const row = htmlEl("div", "wizard-item");
-    row.dataset.enabled = String(Boolean(skill.enabled));
-    const copy = htmlEl("div", "wizard-item-copy");
-    copy.appendChild(htmlEl("strong", "", skill.name));
-    copy.appendChild(htmlEl("small", "", skill.description || "No description yet."));
-    const toggle = htmlEl("label", "switch");
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = Boolean(skill.enabled);
-    input.setAttribute("aria-label", `Enable ${skill.name}`);
-    toggle.append(input, htmlEl("span", "switch-track"));
-    input.addEventListener("change", () => toggleWizardSkill(skill.name, input, row));
-    row.append(copy, toggle);
-    dom.onboardingSkills.appendChild(row);
-  });
-}
-
-async function loadWizardSkills() {
-  setStatus(dom.onboardingSkillsStatus, "Loading skills…", "loading", { spinner: true });
-  try {
-    const response = await apiFetch("/api/skills", { cache: "no-store" }, 20000);
-    const data = await response.json();
-    state.skills = Array.isArray(data.skills) ? data.skills : [];
-    setStatus(dom.onboardingSkillsStatus, "", "info");
-  } catch (error) {
-    state.skills = [];
-    setStatus(dom.onboardingSkillsStatus, `Skills need a reachable backend. ${errorText(error)}`, "error");
-  }
-  renderWizardSkills();
-}
-
-async function toggleWizardSkill(name, input, row) {
-  const wanted = input.checked;
-  input.disabled = true;
-  try {
-    const response = await apiFetch(
-      `/api/skills/${encodeURIComponent(name)}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ enabled: wanted }),
-      },
-      20000,
-    );
-    const data = await response.json();
-    if (Array.isArray(data.skills)) state.skills = data.skills;
-    else if (Array.isArray(state.skills)) {
-      state.skills = state.skills.map((item) => (item.name === name ? { ...item, enabled: wanted } : item));
-    }
-    if (row) row.dataset.enabled = String(wanted);
-    renderSkillsMeta();
-    setStatus(dom.onboardingSkillsStatus, `Skill ${name} ${wanted ? "on" : "off"}. Prompt context updates now.`, "ok");
-  } catch (error) {
-    input.checked = !wanted;
-    setStatus(dom.onboardingSkillsStatus, errorText(error), "error");
-  } finally {
-    input.disabled = false;
-  }
-}
-
-async function handleSkillSubmit(event) {
-  event.preventDefault();
-  const content = dom.onboardingSkillContent.value.trim();
-  if (!content) {
-    setStatus(dom.onboardingSkillsStatus, "Paste SKILL.md or pick a file or folder first.", "error");
-    dom.onboardingSkillContent.focus();
-    return;
-  }
-  const payload = { content, overwrite: Boolean(dom.onboardingSkillOverwrite.checked) };
-  const name = dom.onboardingSkillName.value.trim();
-  if (name) payload.name = name;
-  setActionBusy(dom.onboardingSkillSave, true, "Saving…");
-  try {
-    const response = await apiFetch(
-      "/api/skills",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-      },
-      20000,
-    );
-    const data = await response.json();
-    if (Array.isArray(data.skills)) state.skills = data.skills;
-    const savedName = data.skill && data.skill.name ? data.skill.name : name;
-    dom.onboardingSkillName.value = "";
-    dom.onboardingSkillContent.value = "";
-    dom.onboardingSkillOverwrite.checked = false;
-    dom.onboardingSkillForm.hidden = true;
-    dom.onboardingAddSkill.setAttribute("aria-expanded", "false");
-    setStatus(dom.onboardingSkillsStatus, `Skill ${savedName} saved to .agents/skills/${savedName}/SKILL.md.`, "ok");
-    renderWizardSkills();
-  } catch (error) {
-    setStatus(dom.onboardingSkillsStatus, errorText(error), "error");
-  } finally {
-    setActionBusy(dom.onboardingSkillSave, false);
-  }
+  loadLocalSkills();
+  loadLocalMcp();
+  renderHostLibrary();
 }
 
 function skillNameFromPath(path) {
@@ -2691,131 +3877,6 @@ function skillNameFromPath(path) {
   const folder = parts.length >= 2 ? parts[parts.length - 2] : "";
   const lower = folder.toLowerCase();
   return SKILL_NAME_RE.test(lower) ? lower : "";
-}
-
-async function pickSkillFile() {
-  try {
-    const picked = await open({
-      title: "Pick a SKILL.md file",
-      multiple: false,
-      filters: [{ name: "Skill files", extensions: ["md", "markdown", "txt"] }],
-    });
-    if (!picked) return;
-    const text = await readTextFile(picked);
-    dom.onboardingSkillContent.value = text;
-    if (!dom.onboardingSkillName.value.trim()) dom.onboardingSkillName.value = skillNameFromPath(picked);
-    setStatus(dom.onboardingSkillsStatus, `Loaded ${baseName(picked)}. Review the content, then press Save skill.`, "ok");
-  } catch (error) {
-    setStatus(dom.onboardingSkillsStatus, `Could not read that file. ${errorText(error)}`, "error");
-  }
-}
-
-async function pickSkillFolder() {
-  try {
-    const picked = await open({ title: "Pick a skill folder", directory: true, multiple: false });
-    if (!picked) return;
-    let entries = [];
-    try {
-      entries = await readDir(picked);
-    } catch {
-      entries = [];
-    }
-    const skillFile = entries.find((entry) => String(entry.name || "").toLowerCase() === "skill.md");
-    if (!skillFile) {
-      setStatus(dom.onboardingSkillsStatus, "That folder has no SKILL.md file. Pick a skill folder from .agents/skills/. ", "error");
-      return;
-    }
-    const filePath = joinPath(picked, skillFile.name);
-    const text = await readTextFile(filePath);
-    dom.onboardingSkillContent.value = text;
-    if (!dom.onboardingSkillName.value.trim()) dom.onboardingSkillName.value = skillNameFromPath(picked);
-    setStatus(dom.onboardingSkillsStatus, `Loaded ${baseName(picked)}/SKILL.md. Review the content, then press Save skill.`, "ok");
-  } catch (error) {
-    setStatus(dom.onboardingSkillsStatus, `Could not read that folder. ${errorText(error)}`, "error");
-  }
-}
-
-function renderMcpMeta() {
-  if (!dom.onboardingMcpMeta) return;
-  const list = Array.isArray(state.mcp) ? state.mcp : [];
-  const enabled = list.filter((item) => item.enabled).length;
-  dom.onboardingMcpMeta.textContent = `${list.length} configured · ${enabled} on · .agents/mcp.json`;
-}
-
-function mcpSummaryText(plugin) {
-  if (plugin.url) return plugin.url;
-  const args = Array.isArray(plugin.args) ? plugin.args.join(" ") : "";
-  return `${plugin.command || ""}${args ? ` ${args}` : ""}`.trim() || "configured server";
-}
-
-function renderWizardMcp() {
-  if (!dom.onboardingMcp) return;
-  renderMcpMeta();
-  dom.onboardingMcp.replaceChildren();
-  const list = Array.isArray(state.mcp) ? state.mcp : [];
-  if (!list.length) {
-    dom.onboardingMcp.appendChild(htmlEl("p", "wizard-empty", "No MCP plugins yet. Add one with a command or URL."));
-    return;
-  }
-  list.forEach((plugin) => {
-    const row = htmlEl("div", "wizard-item");
-    row.dataset.enabled = String(Boolean(plugin.enabled));
-    const copy = htmlEl("div", "wizard-item-copy");
-    copy.appendChild(htmlEl("strong", "", plugin.name));
-    copy.appendChild(htmlEl("small", "", mcpSummaryText(plugin)));
-    const toggle = htmlEl("label", "switch");
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = Boolean(plugin.enabled);
-    input.setAttribute("aria-label", `Enable ${plugin.name}`);
-    toggle.append(input, htmlEl("span", "switch-track"));
-    input.addEventListener("change", () => toggleWizardMcp(plugin.name, input, row));
-    row.append(copy, toggle);
-    dom.onboardingMcp.appendChild(row);
-  });
-}
-
-async function loadWizardMcp() {
-  setStatus(dom.onboardingMcpStatus, "Loading MCP plugins…", "loading", { spinner: true });
-  try {
-    const response = await apiFetch("/api/mcp", { cache: "no-store" }, 20000);
-    const data = await response.json();
-    state.mcp = Array.isArray(data.plugins) ? data.plugins : [];
-    setStatus(dom.onboardingMcpStatus, "", "info");
-  } catch (error) {
-    state.mcp = [];
-    setStatus(dom.onboardingMcpStatus, `MCP plugins need a reachable backend. ${errorText(error)}`, "error");
-  }
-  renderWizardMcp();
-}
-
-async function toggleWizardMcp(name, input, row) {
-  const wanted = input.checked;
-  input.disabled = true;
-  try {
-    const response = await apiFetch(
-      `/api/mcp/${encodeURIComponent(name)}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ enabled: wanted }),
-      },
-      20000,
-    );
-    const data = await response.json();
-    if (Array.isArray(data.plugins)) state.mcp = data.plugins;
-    else if (Array.isArray(state.mcp)) {
-      state.mcp = state.mcp.map((item) => (item.name === name ? { ...item, enabled: wanted } : item));
-    }
-    if (row) row.dataset.enabled = String(wanted);
-    renderMcpMeta();
-    setStatus(dom.onboardingMcpStatus, `MCP plugin ${name} ${wanted ? "on" : "off"}. Saved to .agents/mcp.json.`, "ok");
-  } catch (error) {
-    input.checked = !wanted;
-    setStatus(dom.onboardingMcpStatus, errorText(error), "error");
-  } finally {
-    input.disabled = false;
-  }
 }
 
 function parseArgsLine(raw) {
@@ -2826,49 +3887,652 @@ function parseArgsLine(raw) {
   return out;
 }
 
-async function handleMcpSubmit(event) {
-  event.preventDefault();
-  const name = dom.onboardingMcpName.value.trim();
-  const target = dom.onboardingMcpTarget.value.trim();
-  if (!name || !target) {
-    setStatus(dom.onboardingMcpStatus, "Add a plugin name and a command or URL.", "error");
-    (name ? dom.onboardingMcpTarget : dom.onboardingMcpName).focus();
+function applyPluginStatuses(kind) {
+  for (const [scope, node] of [
+    ["wizard", kind === "skills" ? dom.onboardingSkillsStatus : dom.onboardingMcpStatus],
+    ["settings", kind === "skills" ? dom.settingsSkillsStatus : dom.settingsMcpStatus],
+  ]) {
+    if (!node) continue;
+    const message = state.pluginMessages[kind][scope];
+    if (message) setStatus(node, message.text, message.kind);
+    else node.hidden = true;
+  }
+}
+
+function setPluginMessage(kind, scope, text, kindClass = "info") {
+  if (scope === null || scope === undefined) {
+    for (const name of ["wizard", "settings"]) {
+      state.pluginMessages[kind][name] = text ? { text, kind: kindClass } : null;
+    }
+  } else if (state.pluginMessages[kind] && scope in state.pluginMessages[kind]) {
+    state.pluginMessages[kind][scope] = text ? { text, kind: kindClass } : null;
+  }
+  applyPluginStatuses(kind);
+}
+
+function pluginScopeMeta(scope) {
+  const skills = state.localSkills;
+  const enabledSkills = skills.filter((item) => item.enabled).length;
+  const mcp = state.localMcp;
+  const enabledMcp = mcp.filter((item) => item.enabled).length;
+  const skillsText = `${skills.length} private skill${skills.length === 1 ? "" : "s"} · ${enabledSkills} on · AppData/proxima/skills · works offline`;
+  const mcpText = `${mcp.length} private plugin${mcp.length === 1 ? "" : "s"} · ${enabledMcp} on · AppData/proxima/mcp.json · works offline`;
+  if (scope === "wizard") {
+    if (dom.onboardingSkillsMeta) dom.onboardingSkillsMeta.textContent = skillsText;
+    if (dom.onboardingMcpMeta) dom.onboardingMcpMeta.textContent = mcpText;
+  } else {
+    if (dom.settingsSkillsMeta) dom.settingsSkillsMeta.textContent = skillsText;
+    if (dom.settingsMcpMeta) dom.settingsMcpMeta.textContent = mcpText;
+    if (dom.settingsPluginSummary) {
+      dom.settingsPluginSummary.textContent = `My Skills: ${skills.length} on this device (${enabledSkills} on) · My MCP: ${mcp.length} on this device (${enabledMcp} on) · Host Library: optional, read-only`;
+    }
+  }
+}
+
+function renderLocalSkillsList(container) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!state.localPluginsLoaded) {
+    container.appendChild(htmlEl("p", "wizard-empty", "Loading private skills from AppData…"));
     return;
   }
-  const enabled = Boolean(dom.onboardingMcpEnabled.checked);
-  const payload = { name, enabled };
-  if (/^https?:\/\//i.test(target)) {
-    payload.url = target;
-  } else {
-    payload.command = target;
-    const args = parseArgsLine(dom.onboardingMcpArgs.value);
-    if (args.length) payload.args = args;
-  }
-  setActionBusy(dom.onboardingMcpSave, true, "Saving…");
-  try {
-    const response = await apiFetch(
-      "/api/mcp",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-      },
-      20000,
+  if (!state.localSkills.length) {
+    container.appendChild(
+      htmlEl("p", "wizard-empty", "No skills on this device yet. Add one by link, upload SKILL.md, or paste Markdown. My Skills work offline."),
     );
-    const data = await response.json();
-    if (Array.isArray(data.plugins)) state.mcp = data.plugins;
-    dom.onboardingMcpName.value = "";
-    dom.onboardingMcpTarget.value = "";
-    dom.onboardingMcpArgs.value = "";
-    dom.onboardingMcpEnabled.checked = true;
-    dom.onboardingMcpForm.hidden = true;
-    dom.onboardingAddMcp.setAttribute("aria-expanded", "false");
-    setStatus(dom.onboardingMcpStatus, `MCP plugin ${name} saved to .agents/mcp.json.`, "ok");
-    renderWizardMcp();
+    return;
+  }
+  state.localSkills.forEach((skill) => {
+    const row = htmlEl("div", "wizard-item plugin-item");
+    row.dataset.enabled = String(Boolean(skill.enabled));
+    row.dataset.skill = skill.name;
+    const copy = htmlEl("div", "wizard-item-copy");
+    const title = htmlEl("div", "plugin-title-row");
+    title.append(htmlEl("strong", "", skill.name), htmlEl("span", "badge-soft", "Private"));
+    copy.appendChild(title);
+    copy.appendChild(htmlEl("small", "", skill.description || "No description yet."));
+    copy.appendChild(htmlEl("small", "plugin-meta", `AppData/proxima/skills/${skill.name}/SKILL.md · ${formatBytes(skill.size || utf8Size(skill.content || ""))}`));
+
+    const actions = htmlEl("div", "plugin-item-actions");
+    const toggle = htmlEl("label", "switch");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = Boolean(skill.enabled);
+    input.setAttribute("aria-label", `Enable ${skill.name} on this device`);
+    toggle.append(input, htmlEl("span", "switch-track"));
+    input.addEventListener("change", () => toggleLocalSkill(skill.name));
+    const edit = htmlEl("button", "btn btn-secondary btn-small", "Edit");
+    edit.type = "button";
+    edit.setAttribute("aria-label", `Edit ${skill.name} on this device`);
+    edit.addEventListener("click", () => openSkillModal("edit", skill));
+    const removeButton = htmlEl("button", "btn btn-ghost btn-small", "Remove");
+    removeButton.type = "button";
+    removeButton.setAttribute("aria-label", `Remove ${skill.name} from this device`);
+    removeButton.addEventListener("click", () => {
+      if (window.confirm(`Remove local skill '${skill.name}' from this device? The host library is not changed.`)) {
+        deleteLocalSkill(skill.name);
+      }
+    });
+    actions.append(toggle, edit, removeButton);
+    row.append(copy, actions);
+    container.appendChild(row);
+  });
+}
+
+function renderLocalMcpList(container) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!state.localPluginsLoaded) {
+    container.appendChild(htmlEl("p", "wizard-empty", "Loading private MCP plugins from AppData…"));
+    return;
+  }
+  if (!state.localMcp.length) {
+    container.appendChild(
+      htmlEl("p", "wizard-empty", "No MCP plugins on this device yet. Add a remote MCP URL or a GitHub/npm package link. My MCP works offline."),
+    );
+    return;
+  }
+  state.localMcp.forEach((plugin) => {
+    const row = htmlEl("div", "wizard-item plugin-item");
+    row.dataset.enabled = String(Boolean(plugin.enabled));
+    row.dataset.mcp = plugin.name;
+    const copy = htmlEl("div", "wizard-item-copy");
+    const title = htmlEl("div", "plugin-title-row");
+    title.append(htmlEl("strong", "", plugin.name), htmlEl("span", "badge-soft", "Private"));
+    copy.appendChild(title);
+    copy.appendChild(htmlEl("small", "", mcpSummaryText(plugin)));
+    copy.appendChild(htmlEl("small", "plugin-meta", `AppData/proxima/mcp.json · ${plugin.enabled ? "on" : "off"} on this device`));
+    const actions = htmlEl("div", "plugin-item-actions");
+    const toggle = htmlEl("label", "switch");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = Boolean(plugin.enabled);
+    input.setAttribute("aria-label", `Enable ${plugin.name} on this device`);
+    toggle.append(input, htmlEl("span", "switch-track"));
+    input.addEventListener("change", () => toggleLocalMcp(plugin.name));
+    const edit = htmlEl("button", "btn btn-secondary btn-small", "Edit");
+    edit.type = "button";
+    edit.setAttribute("aria-label", `Edit ${plugin.name} on this device`);
+    edit.addEventListener("click", () => openMcpModal(plugin));
+    const removeButton = htmlEl("button", "btn btn-ghost btn-small", "Remove");
+    removeButton.type = "button";
+    removeButton.setAttribute("aria-label", `Remove ${plugin.name} from this device`);
+    removeButton.addEventListener("click", () => {
+      if (window.confirm(`Remove local MCP plugin '${plugin.name}' from this device? The host config is not changed.`)) {
+        deleteLocalMcp(plugin.name);
+      }
+    });
+    actions.append(toggle, edit, removeButton);
+    row.append(copy, actions);
+    container.appendChild(row);
+  });
+}
+
+function renderLocalPlugins() {
+  for (const scope of ["wizard", "settings"]) pluginScopeMeta(scope);
+  const skillContainers = [dom.onboardingSkills, dom.settingsSkillsList];
+  const mcpContainers = [dom.onboardingMcp, dom.settingsMcpList];
+  skillContainers.forEach(renderLocalSkillsList);
+  mcpContainers.forEach(renderLocalMcpList);
+  applyPluginStatuses("skills");
+  applyPluginStatuses("mcp");
+}
+
+function renderHostSkillsList(container) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!state.hostLoaded) return;
+  if (!state.hostSkills.length) {
+    container.appendChild(htmlEl("p", "wizard-empty", "The host has no skills in its read-only library."));
+    return;
+  }
+  state.hostSkills.forEach((skill) => {
+    const row = htmlEl("div", "wizard-item plugin-item");
+    const copy = htmlEl("div", "wizard-item-copy");
+    const title = htmlEl("div", "plugin-title-row");
+    title.append(htmlEl("strong", "", skill.name), htmlEl("span", "badge-soft", "Read-only"));
+    copy.appendChild(title);
+    copy.appendChild(htmlEl("small", "", skill.description || "No description yet."));
+    copy.appendChild(htmlEl("small", "plugin-meta", `Host .agents/skills/${skill.name}/SKILL.md · ${formatBytes(skill.size || 0)}`));
+    if (skill.preview) {
+      const preview = htmlEl("pre", "plugin-preview", String(skill.preview).slice(0, 220));
+      copy.appendChild(preview);
+    }
+    const button = htmlEl("button", "btn btn-secondary btn-small", "Import");
+    button.type = "button";
+    button.addEventListener("click", () => importHostSkill(skill, button));
+    const actions = htmlEl("div", "plugin-item-actions");
+    actions.appendChild(button);
+    row.append(copy, actions);
+    container.appendChild(row);
+  });
+}
+
+function renderHostMcpList(container) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!state.hostLoaded) return;
+  if (!state.hostMcp.length) {
+    container.appendChild(htmlEl("p", "wizard-empty", "The host has no MCP servers in its read-only library."));
+    return;
+  }
+  state.hostMcp.forEach((server) => {
+    const row = htmlEl("div", "wizard-item plugin-item");
+    const copy = htmlEl("div", "wizard-item-copy");
+    const title = htmlEl("div", "plugin-title-row");
+    title.append(htmlEl("strong", "", server.name), htmlEl("span", "badge-soft", "Read-only"));
+    copy.appendChild(title);
+    copy.appendChild(
+      htmlEl(
+        "small",
+        "",
+        server.url || `${server.command || ""}${Array.isArray(server.args) && server.args.length ? ` ${server.args.join(" ")}` : ""}` || "configured server",
+      ),
+    );
+    const metaParts = ["Host .agents/mcp.json", "secrets removed"];
+    if (server.env_keys && server.env_keys.length) metaParts.push(`env: ${server.env_keys.join(", ")}`);
+    if (server.header_keys && server.header_keys.length) metaParts.push(`headers: ${server.header_keys.join(", ")}`);
+    copy.appendChild(htmlEl("small", "plugin-meta", metaParts.join(" · ")));
+    const button = htmlEl("button", "btn btn-secondary btn-small", "Import");
+    button.type = "button";
+    button.addEventListener("click", () => importHostMcp(server, button));
+    const actions = htmlEl("div", "plugin-item-actions");
+    actions.appendChild(button);
+    row.append(copy, actions);
+    container.appendChild(row);
+  });
+}
+
+function renderHostLibrary() {
+  const status = state.hostLoading
+    ? { text: "Loading Host Library from the connected backend…", kind: "loading" }
+    : state.hostError
+      ? {
+          text: `Host Library needs a reachable backend. My Skills and My MCP still work offline. ${state.hostError}`,
+          kind: "error",
+        }
+      : state.hostLoaded
+        ? { text: `Host Library is read-only · ${state.hostSkills.length} skills · ${state.hostMcp.length} MCP servers.`, kind: "ok" }
+        : { text: "Open Host Library to browse read-only items on the connected host. It needs a reachable backend.", kind: "info" };
+  for (const [statusNode, skillsNode, mcpNode] of [
+    [dom.onboardingHostStatus, dom.onboardingHostSkills, dom.onboardingHostMcp],
+    [dom.settingsHostStatus, dom.settingsHostSkills, dom.settingsHostMcp],
+  ]) {
+    if (statusNode) {
+      setStatus(statusNode, status.text, status.kind, status.kind === "loading" ? { spinner: true } : {});
+    }
+    renderHostSkillsList(skillsNode);
+    renderHostMcpList(mcpNode);
+  }
+}
+
+async function loadHostLibrary(force = false) {
+  if (state.hostLoading) return;
+  if (state.hostLoaded && !force) {
+    renderHostLibrary();
+    return;
+  }
+  state.hostLoading = true;
+  state.hostError = "";
+  renderHostLibrary();
+  try {
+    const [skillsResponse, mcpResponse] = await Promise.all([
+      apiFetch("/api/skills/library", { cache: "no-store" }, 20000),
+      apiFetch("/api/mcp/library", { cache: "no-store" }, 20000),
+    ]);
+    const [skillsData, mcpData] = await Promise.all([skillsResponse.json(), mcpResponse.json()]);
+    state.hostSkills = Array.isArray(skillsData.skills) ? skillsData.skills : [];
+    state.hostMcp = Array.isArray(mcpData.servers)
+      ? mcpData.servers
+      : Array.isArray(mcpData.plugins)
+        ? mcpData.plugins
+        : [];
+    state.hostLoaded = true;
   } catch (error) {
-    setStatus(dom.onboardingMcpStatus, errorText(error), "error");
+    state.hostSkills = [];
+    state.hostMcp = [];
+    state.hostLoaded = false;
+    state.hostError = errorText(error);
+    showBackendBanner(errorText(error));
   } finally {
-    setActionBusy(dom.onboardingMcpSave, false);
+    state.hostLoading = false;
+    renderHostLibrary();
+  }
+}
+
+async function importHostSkill(item, button) {
+  if (button) setActionBusy(button, true, "Importing…");
+  try {
+    const response = await apiFetch(`/api/skills/library/${encodeURIComponent(item.name)}`, { cache: "no-store" }, 20000);
+    const data = await response.json();
+    if (!data || typeof data.content !== "string") throw new Error("The host did not return the skill content.");
+    const existsAlready = state.localSkills.some((skill) => skill.name === item.name);
+    if (existsAlready && !window.confirm(`Replace the local skill '${item.name}' with the host copy?`)) {
+      if (button) setActionBusy(button, false);
+      return;
+    }
+    await saveLocalSkill({ name: item.name, content: data.content, overwrite: existsAlready });
+    setPluginMessage("skills", null, `Imported ${item.name} into My Skills on this device. The host library was not changed.`, "ok");
+    renderLocalPlugins();
+  } catch (error) {
+    setPluginMessage("skills", null, errorText(error), "error");
+  } finally {
+    if (button && button.isConnected) setActionBusy(button, false);
+  }
+}
+
+async function importHostMcp(item, button) {
+  if (button) setActionBusy(button, true, "Importing…");
+  try {
+    const existsAlready = state.localMcp.some((plugin) => plugin.name === item.name);
+    if (existsAlready && !window.confirm(`Replace the local MCP plugin '${item.name}' with the host copy?`)) {
+      if (button) setActionBusy(button, false);
+      return;
+    }
+    const plugin = {
+      name: item.name,
+      command: item.command || null,
+      url: item.url || null,
+      args: Array.isArray(item.args) ? item.args : [],
+      headers: {},
+      enabled: true,
+      description: item.description || null,
+    };
+    await saveLocalMcpPlugin(plugin, existsAlready);
+    setPluginMessage(
+      "mcp",
+      null,
+      `Imported ${item.name} into My MCP on this device. Host secrets were removed; add local headers if needed.`,
+      "ok",
+    );
+    renderLocalPlugins();
+  } catch (error) {
+    setPluginMessage("mcp", null, errorText(error), "error");
+  } finally {
+    if (button && button.isConnected) setActionBusy(button, false);
+  }
+}
+
+function setPluginTab(scope, tab) {
+  const allowed = ["my-skills", "my-mcp", "host"];
+  const target = allowed.includes(tab) ? tab : "my-skills";
+  state.pluginScope[scope] = target;
+  const tablist = document.querySelector(`[data-plugin-tabs="${scope}"]`);
+  if (tablist) {
+    tablist.querySelectorAll("[data-plugin-tab]").forEach((button) => {
+      const selected = button.dataset.pluginTab === target;
+      button.setAttribute("aria-selected", selected ? "true" : "false");
+      button.classList.toggle("is-active", selected);
+      button.tabIndex = selected ? 0 : -1;
+    });
+  }
+  document.querySelectorAll(`.plugin-panel[data-plugin-scope="${scope}"]`).forEach((panel) => {
+    panel.hidden = panel.dataset.pluginPanel !== target;
+  });
+  if (target === "host") {
+    if (!state.hostLoaded && !state.hostLoading) loadHostLibrary(false);
+    else renderHostLibrary();
+  }
+}
+
+/* ---- Add Skill and Add MCP Plugin modals --------------------------------- */
+
+function setSkillModalTab(tab) {
+  const target = ["link", "upload", "paste"].includes(tab) ? tab : "link";
+  dom.skillModal.querySelectorAll("[data-skill-tab]").forEach((button) => {
+    const selected = button.dataset.skillTab === target;
+    button.setAttribute("aria-selected", selected ? "true" : "false");
+    button.classList.toggle("is-active", selected);
+    button.tabIndex = selected ? 0 : -1;
+  });
+  dom.skillModal.querySelectorAll("[data-skill-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.skillPanel !== target;
+  });
+}
+
+function openSkillModal(mode = "add", skill = null) {
+  state.editingSkill = mode === "edit" ? skill : null;
+  state.uploadSkill = null;
+  dom.skillModalTitle.textContent = mode === "edit" ? "Edit Skill" : "Add Skill";
+  dom.skillModalEyebrow.textContent = mode === "edit" ? "Changes stay on this device" : "Private to this device";
+  dom.skillLinkUrl.value = "";
+  dom.skillLinkName.value = "";
+  dom.skillLinkOverwrite.checked = false;
+  setStatus(dom.skillLinkStatus, "", "info");
+  dom.skillLinkStatus.hidden = true;
+  dom.skillUploadName.value = "";
+  dom.skillUploadPreview.value = "";
+  dom.skillUploadOverwrite.checked = false;
+  dom.skillUploadSave.disabled = true;
+  setStatus(dom.skillUploadStatus, "No file picked yet.", "info");
+  setStatus(dom.skillUploadError, "", "info");
+  dom.skillUploadError.hidden = true;
+  dom.skillPasteName.value = skill ? skill.name : "";
+  dom.skillPasteName.disabled = mode === "edit";
+  dom.skillPasteContent.value = skill ? skill.content : "";
+  dom.skillPasteOverwrite.checked = mode === "edit";
+  dom.skillPasteOverwrite.disabled = mode === "edit";
+  setStatus(dom.skillPasteStatus, "", "info");
+  dom.skillPasteStatus.hidden = true;
+  dom.skillModal.hidden = false;
+  document.body.style.overflow = "hidden";
+  setSkillModalTab(mode === "edit" ? "paste" : "link");
+  setTimeout(() => {
+    if (dom.skillModal.hidden) return;
+    if (mode === "edit") dom.skillPasteContent.focus();
+    else dom.skillLinkUrl.focus();
+  }, 30);
+}
+
+function closeSkillModal() {
+  if (!dom.skillModal) return;
+  dom.skillModal.hidden = true;
+  state.editingSkill = null;
+  state.uploadSkill = null;
+  document.body.style.overflow = dom.onboarding && !dom.onboarding.hidden ? "hidden" : "";
+}
+
+function openMcpModal(plugin = null) {
+  state.editingMcp = plugin || null;
+  dom.mcpModalTitle.textContent = plugin ? "Edit MCP Plugin" : "Add MCP Plugin";
+  dom.mcpFormName.value = plugin ? plugin.name : "";
+  dom.mcpFormSource.value = plugin ? plugin.url || plugin.command || "" : "";
+  dom.mcpFormDescription.value = plugin && plugin.description ? plugin.description : "";
+  dom.mcpFormArgs.value = plugin && plugin.command && Array.isArray(plugin.args) ? plugin.args.join(" ") : "";
+  dom.mcpFormHeaders.value = plugin ? formatMcpHeaders(plugin.headers) : "";
+  dom.mcpFormEnabled.checked = plugin ? Boolean(plugin.enabled) : true;
+  setStatus(dom.mcpFormStatus, "", "info");
+  dom.mcpFormStatus.hidden = true;
+  dom.mcpModal.hidden = false;
+  document.body.style.overflow = "hidden";
+  setTimeout(() => {
+    if (!dom.mcpModal.hidden) dom.mcpFormName.focus();
+  }, 30);
+}
+
+function closeMcpModal() {
+  if (!dom.mcpModal) return;
+  dom.mcpModal.hidden = true;
+  state.editingMcp = null;
+  document.body.style.overflow = dom.onboarding && !dom.onboarding.hidden ? "hidden" : "";
+}
+
+function afterSkillSaved(skill, verb) {
+  closeSkillModal();
+  setPluginMessage("skills", null, `${verb} ${skill.name} in My Skills on this device. The host was not changed.`, "ok");
+  renderLocalPlugins();
+}
+
+async function handleSkillLinkInstall() {
+  const button = dom.skillLinkFetch;
+  setStatus(dom.skillLinkStatus, "Checking the link…", "loading");
+  dom.skillLinkStatus.hidden = false;
+  setActionBusy(button, true, "Fetching…");
+  try {
+    const url = normalizeSkillSourceUrl(dom.skillLinkUrl.value);
+    setStatus(dom.skillLinkStatus, "Downloading SKILL.md…", "loading");
+    const content = await fetchSkillFromLink(url);
+    const saved = await saveLocalSkill({
+      name: dom.skillLinkName.value.trim() || undefined,
+      content,
+      overwrite: Boolean(dom.skillLinkOverwrite.checked),
+    });
+    afterSkillSaved(saved, "Installed");
+  } catch (error) {
+    setStatus(dom.skillLinkStatus, errorText(error), "error");
+  } finally {
+    setActionBusy(button, false);
+  }
+}
+
+async function handleSkillUploadPick() {
+  setStatus(dom.skillUploadError, "", "info");
+  dom.skillUploadError.hidden = true;
+  try {
+    const picked = await open({
+      title: "Pick a SKILL.md file",
+      multiple: false,
+      filters: [{ name: "Skill files", extensions: ["md", "markdown", "txt"] }],
+    });
+    if (!picked) return;
+    const raw = await readTextFile(picked);
+    const content = validateLocalSkillContent(raw);
+    state.uploadSkill = { content };
+    dom.skillUploadPreview.value = content;
+    dom.skillUploadName.value = dom.skillUploadName.value.trim() || skillNameFromPath(picked);
+    dom.skillUploadSave.disabled = false;
+    setStatus(dom.skillUploadStatus, `Loaded ${baseName(picked)}. Review it, then save to this device.`, "ok");
+  } catch (error) {
+    state.uploadSkill = null;
+    dom.skillUploadSave.disabled = true;
+    dom.skillUploadError.hidden = false;
+    setStatus(dom.skillUploadError, `Could not read that file. ${errorText(error)}`, "error");
+  }
+}
+
+async function handleSkillUploadSave() {
+  if (!state.uploadSkill || !state.uploadSkill.content) {
+    setStatus(dom.skillUploadError, "Choose a SKILL.md file first.", "error");
+    return;
+  }
+  try {
+    const saved = await saveLocalSkill({
+      name: dom.skillUploadName.value.trim() || undefined,
+      content: state.uploadSkill.content,
+      overwrite: Boolean(dom.skillUploadOverwrite.checked),
+    });
+    afterSkillSaved(saved, "Saved");
+  } catch (error) {
+    dom.skillUploadError.hidden = false;
+    setStatus(dom.skillUploadError, errorText(error), "error");
+  }
+}
+
+async function handleSkillPasteSave() {
+  const content = dom.skillPasteContent.value;
+  setStatus(dom.skillPasteStatus, "Saving to this device…", "loading");
+  dom.skillPasteStatus.hidden = false;
+  try {
+    const saved = await saveLocalSkill({
+      name: dom.skillPasteName.value.trim() || undefined,
+      content,
+      overwrite: Boolean(dom.skillPasteOverwrite.checked) || Boolean(state.editingSkill),
+    });
+    afterSkillSaved(saved, "Saved");
+  } catch (error) {
+    setStatus(dom.skillPasteStatus, errorText(error), "error");
+  }
+}
+
+function readMcpModalFields() {
+  const parsed = parseMcpSource(dom.mcpFormSource.value, dom.mcpFormArgs.value, dom.mcpFormHeaders.value);
+  const explicitName = dom.mcpFormName.value.trim();
+  const name = explicitName || deriveMcpName(parsed, dom.mcpFormSource.value);
+  if (!MCP_NAME_RE.test(name)) {
+    throw new Error("Use letters, digits, dots, underscores, or hyphens for the plugin name (max 48 characters).");
+  }
+  return {
+    name,
+    command: parsed.command,
+    url: parsed.url,
+    args: parsed.args,
+    headers: parsed.headers,
+    enabled: dom.mcpFormEnabled.checked,
+    description: dom.mcpFormDescription.value.trim() || null,
+    _parsed: parsed,
+  };
+}
+
+async function handleMcpFormTest() {
+  const button = dom.mcpFormTest;
+  setActionBusy(button, true, "Testing…");
+  setStatus(dom.mcpFormStatus, "Testing connection…", "loading");
+  dom.mcpFormStatus.hidden = false;
+  try {
+    const parsed = parseMcpSource(dom.mcpFormSource.value, dom.mcpFormArgs.value, dom.mcpFormHeaders.value);
+    const result = await testMcpConnection(parsed);
+    setStatus(dom.mcpFormStatus, result.message, result.ok ? "ok" : "error");
+  } catch (error) {
+    setStatus(dom.mcpFormStatus, errorText(error), "error");
+  } finally {
+    setActionBusy(button, false);
+  }
+}
+
+async function handleMcpFormSave() {
+  const button = dom.mcpFormSave;
+  setActionBusy(button, true, "Saving…");
+  try {
+    const fields = readMcpModalFields();
+    delete fields._parsed;
+    const saved = await saveLocalMcpPlugin(fields, Boolean(state.editingMcp));
+    closeMcpModal();
+    setPluginMessage("mcp", null, `Saved MCP plugin ${saved.name} to this device. The host config was not changed.`, "ok");
+    renderLocalPlugins();
+  } catch (error) {
+    setStatus(dom.mcpFormStatus, errorText(error), "error");
+    dom.mcpFormStatus.hidden = false;
+  } finally {
+    setActionBusy(button, false);
+  }
+}
+
+function initPlugins() {
+  const addSkillButtons = [dom.onboardingAddSkill, dom.settingsAddSkill];
+  addSkillButtons.forEach((button) => button && button.addEventListener("click", () => openSkillModal("add")));
+  const addMcpButtons = [dom.onboardingAddMcp, dom.settingsAddMcp];
+  addMcpButtons.forEach((button) => button && button.addEventListener("click", () => openMcpModal(null)));
+  [dom.onboardingHostRefresh, dom.settingsHostRefresh].forEach((button) => {
+    if (button) button.addEventListener("click", () => loadHostLibrary(true));
+  });
+
+  document.querySelectorAll("[data-plugin-tabs]").forEach((tablist) => {
+    const scope = tablist.dataset.pluginTabs;
+    const buttons = [...tablist.querySelectorAll("[data-plugin-tab]")];
+    buttons.forEach((button, index) => {
+      button.addEventListener("click", () => setPluginTab(scope, button.dataset.pluginTab));
+      button.addEventListener("keydown", (event) => {
+        let next = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") next = buttons[(index + 1) % buttons.length];
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = buttons[(index - 1 + buttons.length) % buttons.length];
+        else if (event.key === "Home") next = buttons[0];
+        else if (event.key === "End") next = buttons[buttons.length - 1];
+        if (!next) return;
+        event.preventDefault();
+        setPluginTab(scope, next.dataset.pluginTab);
+        next.focus();
+      });
+    });
+  });
+
+  const bindBanner = (input, retry, statusNode) => {
+    if (!input || !retry) return;
+    const run = () => retryBackendFromBanner(input.value, statusNode, retry);
+    retry.addEventListener("click", run);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        run();
+      }
+    });
+  };
+  bindBanner(dom.onboardingBackendUrl, dom.onboardingBackendRetry, dom.onboardingBackendStatus);
+  bindBanner(dom.settingsBackendUrl, dom.settingsBackendRetry, dom.settingsBackendStatus);
+
+  if (dom.skillModal) {
+    dom.skillModalClose.addEventListener("click", closeSkillModal);
+    dom.skillModal.addEventListener("click", (event) => {
+      if (event.target === dom.skillModal) closeSkillModal();
+    });
+    dom.skillModal.querySelectorAll("[data-skill-tab]").forEach((button) => {
+      button.addEventListener("click", () => setSkillModalTab(button.dataset.skillTab));
+      button.addEventListener("keydown", (event) => {
+        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+        const tabs = [...dom.skillModal.querySelectorAll("[data-skill-tab]")];
+        const index = tabs.indexOf(button);
+        let next = null;
+        if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+        if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+        if (event.key === "Home") next = tabs[0];
+        if (event.key === "End") next = tabs[tabs.length - 1];
+        if (!next) return;
+        event.preventDefault();
+        setSkillModalTab(next.dataset.skillTab);
+        next.focus();
+      });
+    });
+    dom.skillLinkFetch.addEventListener("click", handleSkillLinkInstall);
+    dom.skillUploadPick.addEventListener("click", handleSkillUploadPick);
+    dom.skillUploadSave.addEventListener("click", handleSkillUploadSave);
+    dom.skillPasteSave.addEventListener("click", handleSkillPasteSave);
+  }
+  if (dom.mcpModal) {
+    dom.mcpModalClose.addEventListener("click", closeMcpModal);
+    dom.mcpModal.addEventListener("click", (event) => {
+      if (event.target === dom.mcpModal) closeMcpModal();
+    });
+    dom.mcpFormTest.addEventListener("click", handleMcpFormTest);
+    dom.mcpFormSave.addEventListener("click", handleMcpFormSave);
   }
 }
 
@@ -2905,13 +4569,10 @@ function showWizard(reopen = false) {
   dom.onboardingName.value = state.onboarding.name || "";
   dom.onboardingTone.value = state.onboarding.tone || "";
   dom.onboardingRole.value = state.onboarding.role || "";
-  if (dom.onboardingSkillForm) dom.onboardingSkillForm.hidden = true;
-  if (dom.onboardingMcpForm) dom.onboardingMcpForm.hidden = true;
-  if (dom.onboardingAddSkill) dom.onboardingAddSkill.setAttribute("aria-expanded", "false");
-  if (dom.onboardingAddMcp) dom.onboardingAddMcp.setAttribute("aria-expanded", "false");
-  setStatus(dom.onboardingSkillsStatus, "", "info");
-  setStatus(dom.onboardingMcpStatus, "", "info");
+  setPluginMessage("skills", null, null);
+  setPluginMessage("mcp", null, null);
   setStatus(dom.onboardingProviderStatus, "", "info");
+  setPluginTab("wizard", state.pluginScope.wizard || "my-skills");
   dom.onboarding.hidden = false;
   document.body.style.overflow = "hidden";
   setWizardStep(1);
@@ -3007,22 +4668,6 @@ function initWizard() {
     hideWizard();
   });
   dom.onboardingName.addEventListener("input", () => setStatus(dom.onboardingStepStatus, "", "info"));
-  dom.onboardingAddSkill.addEventListener("click", () => {
-    const showForm = dom.onboardingSkillForm.hidden;
-    dom.onboardingSkillForm.hidden = !showForm;
-    dom.onboardingAddSkill.setAttribute("aria-expanded", String(showForm));
-    if (showForm) dom.onboardingSkillName.focus();
-  });
-  dom.onboardingAddMcp.addEventListener("click", () => {
-    const showForm = dom.onboardingMcpForm.hidden;
-    dom.onboardingMcpForm.hidden = !showForm;
-    dom.onboardingAddMcp.setAttribute("aria-expanded", String(showForm));
-    if (showForm) dom.onboardingMcpName.focus();
-  });
-  dom.onboardingSkillForm.addEventListener("submit", handleSkillSubmit);
-  dom.onboardingMcpForm.addEventListener("submit", handleMcpSubmit);
-  dom.onboardingSkillFile.addEventListener("click", pickSkillFile);
-  dom.onboardingSkillFolder.addEventListener("click", pickSkillFolder);
 }
 
 async function bootOnboarding() {
@@ -3069,11 +4714,16 @@ function init() {
   initTabs();
   initChat();
   initWizard();
+  initPlugins();
   initRewrite();
   initPptx();
   initStudy();
   initModel();
   applyOnboarding();
+  loadProviderSessions();
+  loadLocalSkills();
+  loadLocalMcp();
+  renderHostLibrary();
   bootOnboarding();
 }
 

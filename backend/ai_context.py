@@ -22,6 +22,7 @@ REPO_ROOT = BASE_DIR.parent
 AGENTS_LIMIT = 4000
 SKILL_LIMIT = 5000
 MCP_LIMIT = 1500
+LOCAL_SKILLS_LIMIT = 20000
 MIN_SKILL_SCORE = 3
 
 BASE_SYSTEM = (
@@ -335,8 +336,9 @@ def build_context(
     route: str | None = None,
     skill: str | None = None,
     memory_block: str = "",
+    extra_context: str = "",
 ) -> ContextBundle:
-    """Build the system prompt with AGENTS.md, matching skill, MCP, and memory."""
+    """Build the system prompt with AGENTS.md, matching skill, MCP, memory, and local skills."""
     parts: list[str] = [BASE_SYSTEM]
     agents = agents_core()
     if agents:
@@ -361,6 +363,12 @@ def build_context(
         parts.append(
             "Configured MCP servers from .agents/mcp.json (available tool servers and tools):\n"
             f"<mcp>\n{mcp_text}\n</mcp>"
+        )
+    extra_clean = (extra_context or "").strip()
+    if extra_clean:
+        parts.append(
+            "Skills enabled on this desktop device (private to this user, sent with this request):\n"
+            f"<local_skills>\n{extra_clean[:LOCAL_SKILLS_LIMIT]}\n</local_skills>"
         )
     memory_clean = (memory_block or "").strip()
     if memory_clean:

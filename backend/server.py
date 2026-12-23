@@ -30,10 +30,6 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, R
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
-from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
-from pptx.util import Inches, Pt
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 from starlette.background import BackgroundTask
 
@@ -41,6 +37,7 @@ import ai_context
 import local_ai
 import orchestrator
 import playwright_pool
+import pptx_design
 import providers
 import setup_config
 from local_ai import AIError, AIFormatError, AIResult, AIUnavailable, extract_json
@@ -115,6 +112,17 @@ def _ai_http_error(exc: Exception) -> HTTPException:
 class PptxRequest(BaseModel):
     topic: TopicText
     slide_count: int = Field(default=6, ge=1, le=12)
+    theme: str | None = None
+
+    @field_validator("theme")
+    @classmethod
+    def _valid_theme(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return pptx_design.parse_theme(value)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 class StudyRequest(BaseModel):
@@ -141,30 +149,22 @@ class ResearchRequest(BaseModel):
 
 # ---- PowerPoint: AI JSON -> styled 16:9 deck in memory ----------------------
 
-PAPER = RGBColor(0xF5, 0xF2, 0xEA)
-INK = RGBColor(0x14, 0x14, 0x14)
-ACCENT = RGBColor(0xE0, 0x44, 0x1B)
-MUTED = RGBColor(0x6B, 0x67, 0x5E)
-RULE = RGBColor(0xD4, 0xCD, 0xBF)
-SLIDE_W = Inches(13.333)
-SLIDE_H = Inches(7.5)
-
 PP_SKILL = "powerpoint-designer"
 STUDY_SKILL = "school-study-prep"
 CAD_SKILL = "openscad-cad"
 RESEARCH_SKILL = "research"
 
-
-class DeckSlide(BaseModel):
-    title: str
-    bullets: list[str] = Field(default_factory=list)
-    notes: str = ""
-
-
-class DeckSpec(BaseModel):
-    title: str
-    subtitle: str = ""
-    slides: list[DeckSlide] = Field(default_factory=list)
+# Compatibility aliases: server originally owned these names before the design
+# engine moved to pptx_design.py.
+DeckSlide = pptx_design.DeckSlide
+DeckSpec = pptx_design.DeckSpec
+THEMES = pptx_design.THEMES
+THEME_KEYS = pptx_design.THEME_KEYS
+THEME_CHOICES = pptx_design.THEME_CHOICES
+select_theme = pptx_design.select_theme
+fetch_stock_image = pptx_design.fetch_stock_image
+SLIDE_W = pptx_design.SLIDE_W
+SLIDE_H = pptx_design.SLIDE_H
 
 
 def _as_text(value: Any, limit: int) -> str:
@@ -173,206 +173,49 @@ def _as_text(value: Any, limit: int) -> str:
     return " ".join(value.split())[:limit]
 
 
-def _pptx_prompt(topic: str, slide_count: int) -> str:
+def _pptx_prompt(topic: str, slide_count: int, theme: str | None = None) -> str:
+    theme_key = pptx_design.select_theme(topic, theme)
+    theme_data = pptx_design.THEMES[theme_key]
     content_count = max(0, slide_count - 1)
     return (
         f"Create a complete {slide_count}-slide presentation about: {topic}.\n"
         "Use the powerpoint-designer skill. Treat the topic as an outline request. "
         "Do not invent statistics, dates, quotes, or sources. Mark unknowns as [confirm].\n"
+        f"Selected visual theme: {theme_key} ({theme_data['name']}) — {theme_data['description']} "
+        f"Display font: {theme_data['display_font']}; body font: {theme_data['body_font']}.\n"
         f"The deck must have exactly {slide_count} slides in total: one cover slide plus {content_count} content slides.\n"
         "Return ONLY one valid JSON object with this exact shape (no markdown fences, no commentary):\n"
-        '{"title": "Deck title", "subtitle": "Short subtitle", "slides": '
-        '[{"title": "Slide headline", "bullets": ["Short bullet", "Short bullet"], "notes": "Optional speaker note"}]}\n'
+        '{"title": "Deck title", "subtitle": "Short subtitle", "theme": "' + theme_key + '", "slides": [\n'
+        '  {"layout": "split", "title": "Slide headline", "bullets": ["Short point", "Short point"], "caption": "Visual caption", "notes": "Speaker note"},\n'
+        '  {"layout": "stat", "title": "Headline number", "stat": "73%", "stat_label": "What the number means", "bullets": ["Context point"], "notes": "Speaker note"},\n'
+        '  {"layout": "timeline", "title": "How it works", "steps": ["First step", "Second step", "Third step"], "bullets": ["Optional insight"], "notes": "Speaker note"},\n'
+        '  {"layout": "comparison", "title": "Comparing options", "headers": ["Factor", "Option A", "Option B"], "rows": [["Cost", "Low", "High"], ["Speed", "Fast", "Slow"]], "notes": "Speaker note"},\n'
+        '  {"layout": "summary", "title": "Key takeaways", "takeaways": ["Takeaway one", "Takeaway two", "Takeaway three"], "notes": "Speaker note"}\n'
+        "]}\n"
         f"The slides array must hold exactly {content_count} content slides. "
-        "Each content slide needs 2 to 5 short bullets, about 10 to 12 words each. "
+        "Use varied layouts across slides and NEVER use the same layout on consecutive slides. "
+        "Every content slide needs one layout from: split, stat, timeline, comparison, summary. "
+        "Prefer split for ideas with a visual, stat only for real numbers or a strong quote, timeline for 3–5 steps, "
+        "comparison for 2–4 options or rows, and summary for the closing takeaways. "
+        "Each slide needs 1–4 short points, about 8–12 words each, and one 1–2 sentence speaker note. "
         "Do not repeat the cover title as a content slide."
     )
 
 
 def _normalize_deck(raw: dict[str, Any], topic: str, slide_count: int) -> DeckSpec:
-    title = _as_text(raw.get("title"), 120) or topic
-    subtitle = _as_text(raw.get("subtitle"), 160)
-    if not subtitle:
-        subtitle = "A practical overview"
-    raw_slides = raw.get("slides")
-    if not isinstance(raw_slides, list):
-        raw_slides = []
-    content_needed = max(0, slide_count - 1)
-    cleaned: list[DeckSlide] = []
-    for item in raw_slides:
-        if not isinstance(item, dict):
-            continue
-        slide_title = _as_text(item.get("title"), 90)
-        raw_bullets = item.get("bullets")
-        if not slide_title or not isinstance(raw_bullets, list):
-            continue
-        bullets = [_as_text(bullet, 160) for bullet in raw_bullets]
-        bullets = [bullet for bullet in bullets if bullet][:5]
-        if not bullets:
-            continue
-        cleaned.append(DeckSlide(title=slide_title, bullets=bullets, notes=_as_text(item.get("notes"), 600)))
-    if content_needed and not cleaned:
-        raise AIFormatError("The AI did not return usable content slides. Try again.")
-    while len(cleaned) < content_needed:
-        cleaned.append(
-            DeckSlide(
-                title="Next step",
-                bullets=[
-                    "Review the main ideas from this deck",
-                    "Write down one open question",
-                    "Choose one action to take next",
-                ],
-            )
-        )
-    return DeckSpec(title=title, subtitle=subtitle, slides=cleaned[:content_needed])
-
-
-def _style_run(run: Any, size: int, color: RGBColor, *, bold: bool = False, font: str = "Arial") -> None:
-    run.font.name = font
-    run.font.size = Pt(size)
-    run.font.bold = bold
-    run.font.color.rgb = color
-
-
-def _canvas_text(
-    slide: Any,
-    left: float,
-    top: float,
-    width: float,
-    height: float,
-    text: str,
-    *,
-    size: int,
-    color: RGBColor,
-    bold: bool = False,
-    font: str = "Arial",
-    align: Any = PP_ALIGN.LEFT,
-    line_spacing: float = 1.1,
-    anchor: Any = MSO_ANCHOR.TOP,
-) -> Any:
-    box = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
-    frame = box.text_frame
-    frame.word_wrap = True
-    frame.auto_size = MSO_AUTO_SIZE.NONE
-    frame.vertical_anchor = anchor
-    frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
-    paragraph = frame.paragraphs[0]
-    paragraph.alignment = align
-    paragraph.space_after = Pt(0)
-    paragraph.line_spacing = line_spacing
-    run = paragraph.add_run()
-    run.text = text
-    _style_run(run, size, color, bold=bold, font=font)
-    return box
-
-
-def _canvas_rect(slide: Any, left: float, top: float, width: float, height: float, color: RGBColor) -> Any:
-    shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
-    shape.fill.solid()
-    shape.fill.fore_color.rgb = color
-    shape.line.fill.background()
-    return shape
-
-
-def _paint_background(slide: Any) -> None:
-    fill = slide.background.fill
-    fill.solid()
-    fill.fore_color.rgb = PAPER
-
-
-def _add_cover(prs: Presentation, deck: DeckSpec, topic: str) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    _paint_background(slide)
-    _canvas_rect(slide, 0.78, 0.92, 0.48, 0.07, ACCENT)
-    _canvas_text(slide, 0.78, 1.16, 10.5, 0.3, "PROXIMA / DECK", size=11, color=ACCENT, bold=True)
-    title = deck.title or topic
-    title_size = 54 if len(title) <= 48 else 44 if len(title) <= 80 else 36
-    _canvas_text(
-        slide, 0.78, 1.78, 11.75, 2.2, title,
-        size=title_size, color=INK, bold=True, font="Georgia", line_spacing=0.98,
-    )
-    _canvas_rect(slide, 0.78, 4.38, 1.15, 0.07, ACCENT)
-    _canvas_text(
-        slide, 0.78, 4.72, 10.9, 0.85, deck.subtitle or "A practical overview",
-        size=21, color=MUTED, line_spacing=1.15,
-    )
-
-
-def _add_content_slide(prs: Presentation, slide_spec: DeckSlide, topic: str, page: int, total: int) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    _paint_background(slide)
-    _canvas_rect(slide, 0.68, 0.62, 0.42, 0.06, ACCENT)
-    _canvas_text(slide, 0.68, 0.82, 10.8, 0.28, "PROXIMA", size=11, color=ACCENT, bold=True)
-    title = slide_spec.title
-    title_size = 36 if len(title) <= 52 else 30
-    _canvas_text(
-        slide, 0.68, 1.16, 11.9, 1.0, title,
-        size=title_size, color=INK, bold=True, font="Georgia", line_spacing=1.0,
-    )
-    _canvas_rect(slide, 0.68, 2.24, 1.05, 0.06, ACCENT)
-    bullets = slide_spec.bullets[:5]
-    longest = max((len(item) for item in bullets), default=0)
-    body_size = 20 if longest <= 90 and len(bullets) <= 4 else 18
-    box = slide.shapes.add_textbox(Inches(0.68), Inches(2.6), Inches(11.9), Inches(3.95))
-    frame = box.text_frame
-    frame.word_wrap = True
-    frame.auto_size = MSO_AUTO_SIZE.NONE
-    frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
-    for index, bullet in enumerate(bullets):
-        paragraph = frame.paragraphs[0] if index == 0 else frame.add_paragraph()
-        paragraph.alignment = PP_ALIGN.LEFT
-        paragraph.space_after = Pt(12)
-        paragraph.line_spacing = 1.12
-        dot = paragraph.add_run()
-        dot.text = "\u2022  "
-        _style_run(dot, body_size, ACCENT, bold=True)
-        text_run = paragraph.add_run()
-        text_run.text = bullet
-        _style_run(text_run, body_size, INK)
-    short_title = topic if len(topic) <= 54 else topic[:51].rstrip() + "..."
-    _canvas_text(slide, 0.68, 6.98, 9.0, 0.26, f"{short_title}  \u00b7  Proxima", size=10, color=MUTED)
-    _canvas_text(
-        slide, 10.9, 6.98, 1.68, 0.26, f"{page} / {total}",
-        size=10, color=MUTED, align=PP_ALIGN.RIGHT,
-    )
-    if slide_spec.notes:
-        slide.notes_slide.notes_text_frame.text = slide_spec.notes
+    try:
+        return pptx_design.normalize_deck(raw, topic, slide_count)
+    except pptx_design.DeckFormatError as exc:
+        raise AIFormatError(str(exc)) from exc
 
 
 def _check_slide_bounds(prs: Presentation) -> None:
-    slide_w = prs.slide_width
-    slide_h = prs.slide_height
-    for slide in prs.slides:
-        for shape in slide.shapes:
-            if shape.left is None or shape.top is None or shape.width is None or shape.height is None:
-                continue
-            if shape.width <= 0 or shape.height <= 0:
-                raise RuntimeError("A slide shape has no size.")
-            if shape.left < 0 or shape.top < 0 or shape.left + shape.width > slide_w + 10 or shape.top + shape.height > slide_h + 10:
-                raise RuntimeError("A slide shape sits outside the slide.")
+    pptx_design._check_slide_bounds(prs)
 
 
-def build_deck(deck: DeckSpec, topic: str, slide_count: int) -> bytes:
-    """Build the deck in a BytesIO buffer. Nothing is written to disk."""
-    prs = Presentation()
-    prs.slide_width = SLIDE_W
-    prs.slide_height = SLIDE_H
-    prs.core_properties.title = deck.title or topic
-    prs.core_properties.author = "Proxima"
-    prs.core_properties.subject = f"A practical overview: {topic}"
-    prs.core_properties.comments = "Generated in memory by Proxima. Nothing is stored on the server."
-    total = 1 + len(deck.slides[: max(0, slide_count - 1)])
-    _add_cover(prs, deck, topic)
-    for page, slide_spec in enumerate(deck.slides[: max(0, slide_count - 1)], start=2):
-        _add_content_slide(prs, slide_spec, topic, page, total)
-    buffer = io.BytesIO()
-    prs.save(buffer)
-    raw = buffer.getvalue()
-    check = Presentation(io.BytesIO(raw))
-    if len(check.slides) != slide_count:
-        raise RuntimeError("Deck slide count check failed.")
-    _check_slide_bounds(check)
-    return raw
+def build_deck(deck: DeckSpec, topic: str, slide_count: int, theme: str | None = None) -> bytes:
+    """Build the themed deck in a BytesIO buffer. Nothing is written to disk."""
+    return pptx_design.build_deck(deck, topic, slide_count, theme=theme)
 
 
 # ---- Study kit --------------------------------------------------------------
@@ -915,7 +758,7 @@ def _attachment_headers(
 async def api_pptx(req: PptxRequest, request: Request) -> StreamingResponse:
     mode = _resolve_mode(request)
     try:
-        outcome = await _execute_pptx(req.topic, req.slide_count, mode)
+        outcome = await _execute_pptx(req.topic, req.slide_count, mode, req.theme)
     except (AIError, ValidationError) as exc:
         raise _ai_http_error(exc) from exc
     filename = outcome.result["filename"]
@@ -926,6 +769,7 @@ async def api_pptx(req: PptxRequest, request: Request) -> StreamingResponse:
         {
             "Content-Length": str(len(pptx_bytes)),
             "X-Proxima-Slides": str(req.slide_count),
+            "X-Proxima-Theme": str(outcome.result.get("theme") or ""),
         },
         outcome.badge,
     )
@@ -1287,7 +1131,7 @@ async def _orchestrate_builder(category: str, message: str, plan: dict[str, Any]
         elif category == "study":
             outcome = await _execute_study(params["topic"], params["notes"], params["count"], "desktop")
         else:
-            outcome = await _execute_pptx(params["topic"], params["slide_count"], "desktop")
+            outcome = await _execute_pptx(params["topic"], params["slide_count"], "desktop", params.get("theme"))
     except ModelError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except HTTPException:
@@ -1922,11 +1766,44 @@ def _pptx_params(body: str) -> dict[str, Any]:
         flags=re.IGNORECASE,
     )
     topic = re.sub(r"^\s*(about|on|covering|for|of|regarding|explaining)\b", " ", topic, count=1, flags=re.IGNORECASE)
+    theme: str | None = None
+    theme_match = re.search(
+        r"\b(editorial[\s_-]?light|midnight[\s_-]?tech|warm[\s_-]?academic|minimal[\s_-]?bold)\b",
+        topic,
+        re.IGNORECASE,
+    )
+    if theme_match:
+        try:
+            theme = pptx_design.parse_theme(theme_match.group(1))
+        except ValueError:
+            theme = None
+        topic = re.sub(
+            r"\b(?:in\s+|with\s+|using\s+)?(?:the\s+)?(?:editorial[\s_-]?light|midnight[\s_-]?tech|warm[\s_-]?academic|minimal[\s_-]?bold)(?:\s+theme)?\b",
+            " ",
+            topic,
+            flags=re.IGNORECASE,
+        )
+        topic = re.sub(
+            r"^\s*(?:a|an|the)?\s*(?:short|clean|simple)?\s*(?:powerpoint|ppt|pptx|slide deck|deck|presentation|slides?)\b",
+            " ",
+            topic,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        topic = re.sub(
+            r"^\s*(?:about|on|covering|for|of|regarding|explaining|in|with|using)\b",
+            " ",
+            topic,
+            count=1,
+            flags=re.IGNORECASE,
+        )
     topic = _trim_leading_topic_words(topic)
+    topic = re.sub(r"^\s*(?:in|with|using|theme)\b", " ", topic, flags=re.IGNORECASE)
+    topic = re.sub(r"\s{2,}", " ", topic).strip(" -:—,;")
     topic = re.sub(r"[\s.!?:;,]+$", "", topic)
     if not topic:
         topic = _clean_text(source)
-    return {"topic": _clip(topic or "Untitled deck", 120), "slide_count": count}
+    return {"topic": _clip(topic or "Untitled deck", 120), "slide_count": count, "theme": theme}
 
 
 def _study_params(body: str) -> dict[str, Any]:
@@ -2123,7 +2000,7 @@ async def _execute_chat(message: str, mode: str, category: str | None = None) ->
             return await _execute_study(params["topic"], params["notes"], params["count"], mode)
         if resolved_category == "pptx":
             params = _pptx_params(message)
-            return await _execute_pptx(params["topic"], params["slide_count"], mode)
+            return await _execute_pptx(params["topic"], params["slide_count"], mode, params.get("theme"))
         if resolved_category == "research":
             return await _execute_research_brief(message, mode)
         orch = await orchestrator.orchestrate(
@@ -2213,8 +2090,9 @@ def _local_builder_qa(model: str, notes: str) -> dict[str, Any]:
     }
 
 
-async def _execute_pptx(topic: str, count: int, mode: str) -> RouteOutcome:
-    prompt = _pptx_prompt(topic, count)
+async def _execute_pptx(topic: str, count: int, mode: str, theme: str | None = None) -> RouteOutcome:
+    theme_key = pptx_design.select_theme(topic, theme)
+    prompt = _pptx_prompt(topic, count, theme_key)
     filename = f"{slugify(topic, 'proxima-deck')}.pptx"
     extra: dict[str, Any]
     if mode == "desktop":
@@ -2241,13 +2119,20 @@ async def _execute_pptx(topic: str, count: int, mode: str) -> RouteOutcome:
         badge = _local_badge(provider)
         deck = _normalize_deck(extract_json(result.text), topic, count)
         extra = {"badge": badge, "provider": provider, "mode": "web"}
-    data = build_deck(deck, topic, count)
+    if pptx_design._remote_images_enabled():
+        # The optional web image helper uses sync HTTP; keep the event loop free.
+        data = await asyncio.to_thread(lambda: build_deck(deck, topic, count, theme=theme_key))
+    else:
+        data = build_deck(deck, topic, count, theme=theme_key)
     payload = {
         "markdown": f"Built a {count}-slide deck: **{deck.title}**.",
         "title": deck.title,
         "subtitle": deck.subtitle,
         "slides": count,
         "filename": filename,
+        "theme": theme_key,
+        "theme_name": pptx_design.THEMES[theme_key]["name"],
+        "layouts": [slide.layout for slide in deck.slides[: max(0, count - 1)]],
         **extra,
     }
     return RouteOutcome(payload, [(filename, PPTX_MIME, data)], provider, badge, str(extra.get("route_badge") or ""))
@@ -2462,7 +2347,7 @@ async def _execute_chat_route(plan: dict[str, Any], mode: str = "web") -> RouteO
     if route == "research":
         return await _execute_research_brief(params["query"], mode)
     if route == "pptx":
-        return await _execute_pptx(params["topic"], params["slide_count"], mode)
+        return await _execute_pptx(params["topic"], params["slide_count"], mode, params.get("theme"))
     if route == "study":
         return await _execute_study(params["topic"], params["notes"], params["count"], mode)
     if route == "model":

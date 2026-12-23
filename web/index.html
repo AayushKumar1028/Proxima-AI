@@ -1038,7 +1038,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .attachment-drop-hint{display:none;position:absolute;inset:6px;z-index:6;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px dashed var(--accent-border);border-radius:10px;background:var(--surface);color:var(--accent-text);font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.08em;line-height:1.5;text-align:center;text-transform:uppercase;pointer-events:none}
 .composer-box.is-dragover .attachment-drop-hint{display:flex}
 
-/* Artifacts side panel */
+/* Artifacts side panel: Split-Pane Live Workbench */
 .code-preview{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--accent-text);font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;line-height:1.2;text-transform:uppercase;white-space:nowrap;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 .code-preview:hover{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)}
 .code-preview svg{width:13px;height:13px;flex:none}
@@ -1051,65 +1051,215 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .artifact-resize:hover::after,.artifact-resize:focus-visible::after,.artifact-resize.is-dragging::after{width:2px;background:var(--accent)}
 .artifact-resize:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px}
 .app.is-resizing-artifact{cursor:col-resize;user-select:none;-webkit-user-select:none}
-.app.is-resizing-artifact .artifact-frame{pointer-events:none}
-.artifact-head{display:grid;gap:8px;flex:none;padding:11px 12px 10px 14px;border-bottom:1px solid var(--line);background:var(--surface);min-width:0}
+.app.is-resizing-artifact .artifact-frame,.app.is-resizing-artifact .artifact-live-frame{pointer-events:none}
+.artifact-head{display:grid;gap:8px;flex:none;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line);background:var(--surface);min-width:0}
 .artifact-head-main{display:flex;align-items:center;gap:8px;min-width:0}
 .artifact-kind{display:inline-flex;align-items:center;flex:none;min-height:22px;padding:2px 7px;border:1px solid var(--accent-border);border-radius:5px;background:var(--accent-soft);color:var(--accent-text);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.1em;line-height:1.3;text-transform:uppercase;white-space:nowrap}
 .artifact-title-wrap{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .artifact-title{margin:0;font-family:var(--sans);font-size:13.5px;font-weight:600;line-height:1.35;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.artifact-switch-wrap{position:relative;display:flex;align-items:center;flex:none;max-width:46%;min-width:0}
-.artifact-select{max-width:100%;height:30px;padding:3px 24px 3px 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:10px;line-height:1.4;text-overflow:ellipsis;cursor:pointer;-webkit-appearance:none;appearance:none}
-.artifact-select:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
-.artifact-switch-wrap::after{content:"";position:absolute;right:9px;top:50%;width:5px;height:5px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.artifact-workbench-tag{flex:none;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--faint);font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.08em;line-height:1.4;text-transform:uppercase;white-space:nowrap}
 .artifact-close{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:32px;padding:4px 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.06em;line-height:1.2;text-transform:uppercase;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 .artifact-close:hover{background:var(--hover);border-color:var(--line);color:var(--ink)}
 .artifact-close svg{width:15px;height:15px;flex:none}
+.artifact-tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.artifact-tab{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;max-width:230px;min-height:30px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--muted);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.02em;line-height:1.25;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.artifact-tab:hover{color:var(--ink);border-color:var(--line-strong)}
+.artifact-tab[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)}
+.artifact-tab-kind{flex:none;font-size:8px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.artifact-tab-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artifact-tab-count{flex:none;padding:1px 4px;border-radius:4px;background:var(--surface);border:1px solid var(--line);font-size:8px;letter-spacing:.04em;color:var(--muted)}
+.artifact-version-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.artifact-versions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none}
+.artifact-version-chip{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:26px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);font-family:var(--mono);font-size:9.5px;font-weight:600;line-height:1.2;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.artifact-version-chip:hover{color:var(--ink);border-color:var(--line-strong)}
+.artifact-version-chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)}
+.artifact-version-scrub{flex:1 1 80px;min-width:70px;max-width:190px;height:26px;margin:0;accent-color:var(--accent);cursor:pointer}
+.artifact-version-scrub:disabled{opacity:.45;cursor:default}
+.artifact-version-meta{flex:1 1 auto;min-width:0;font-family:var(--mono);font-size:9px;line-height:1.4;letter-spacing:.03em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artifact-diff-toggle{flex:none;min-height:26px;padding:3px 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;line-height:1.2;text-transform:uppercase;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.artifact-diff-toggle:hover{border-color:var(--accent-border);color:var(--accent-text)}
+.artifact-diff-toggle[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)}
 .artifact-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.artifact-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--bg);flex:none}
-.artifact-seg-btn{min-height:26px;padding:3px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;line-height:1.25;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.artifact-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--bg);flex:none;max-width:100%}
+.artifact-seg-viewport{flex-wrap:wrap}
+.artifact-seg-btn{display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:3px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.05em;line-height:1.25;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease}
 .artifact-seg-btn:hover{color:var(--ink)}
 .artifact-seg-btn[aria-pressed="true"]{background:var(--surface);color:var(--accent-text);box-shadow:0 1px 0 rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
-.artifact-head-actions{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none}
-.artifact-tool-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;line-height:1.2;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
-.artifact-tool-btn:hover{background:var(--hover);border-color:var(--line);color:var(--ink)}
+.artifact-console-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin-left:4px;border:1px solid var(--danger-border);border-radius:999px;background:var(--danger-soft);color:var(--danger);font-family:var(--mono);font-size:8.5px;font-weight:600;line-height:1}
+.artifact-console-badge.is-warn{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.artifact-head-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto;min-width:0}
+.artifact-tool-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.05em;line-height:1.2;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.artifact-tool-btn:hover:not(:disabled){background:var(--hover);border-color:var(--line);color:var(--ink)}
+.artifact-tool-btn.is-accent{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.artifact-tool-btn.is-accent:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent-text);color:var(--accent-text)}
+.artifact-tool-btn:disabled{opacity:.45;cursor:not-allowed}
 .artifact-tool-btn.is-copied{color:var(--ok)}
+.artifact-tool-btn.is-busy{opacity:.75}
 .artifact-tool-btn svg{width:14px;height:14px;flex:none}
-.artifact-body{display:flex;flex:1;min-height:0;min-width:0;padding:10px;background:var(--bg);overflow:hidden}
+.artifact-body{display:flex;flex:1;min-height:0;min-width:0;padding:8px 10px 10px;background:var(--bg);overflow:hidden}
 .artifact-stage{display:flex;flex-direction:column;flex:1;width:100%;height:100%;min-width:0;min-height:0}
-.artifact-frame-wrap{position:relative;display:flex;justify-content:center;flex:1;width:100%;min-width:0;min-height:0}
-.artifact-frame{display:block;width:100%;height:100%;min-height:0;border:1px solid var(--line);border-radius:9px;background:#fff}
+.artifact-preview-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;gap:6px}
+.artifact-preview-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-width:0}
+.artifact-viewport-chip{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.06em;line-height:1.3;text-transform:uppercase;white-space:nowrap}
+.artifact-preview-hint{min-width:0;font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artifact-frame-wrap{position:relative;display:flex;justify-content:center;align-items:stretch;flex:1;width:100%;min-width:0;min-height:0}
+.artifact-frame{display:block;flex:1 1 auto;width:100%;max-width:100%;height:100%;min-height:0;border:1px solid var(--line);border-radius:9px;background:#fff}
+.artifact-stage.is-tablet-width .artifact-frame{flex:0 1 768px;width:768px}
+.artifact-stage.is-mobile-width .artifact-frame{flex:0 1 375px;width:375px}
 .artifact-markdown{flex:1;width:100%;height:100%;min-height:0;overflow:auto;padding:18px 20px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);overflow-wrap:anywhere}
 .artifact-markdown > :first-child{margin-top:0}
 .artifact-markdown > :last-child{margin-bottom:0}
-.artifact-code{flex:1;width:100%;min-height:0;margin:0;padding:16px;border:1px solid var(--line);border-radius:9px;background:var(--code-bg);color:var(--code-ink);font-family:var(--mono);font-size:12px;line-height:1.65;overflow:auto;white-space:pre;tab-size:2;-moz-tab-size:2}
-.artifact-code:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
-.artifact-code code{display:block;min-width:max-content;font-family:inherit;font-size:inherit;color:inherit;white-space:pre}
-.artifact-stage.is-mobile-width .artifact-frame-wrap,
-.artifact-stage.is-mobile-width .artifact-code{width:375px;max-width:100%;margin-left:auto;margin-right:auto}
-.artifact-stage.is-mobile-width .artifact-markdown{width:100%}
-@media (max-width:860px){
-  .code-preview{min-height:44px;padding:4px 10px}
-}
-@media (max-width:560px){
-  .code-preview{font-size:11px;padding:4px 7px}
-}
+.artifact-binary{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;flex:1;min-height:0;padding:24px;border:1px dashed var(--line-strong);border-radius:9px;background:var(--surface);text-align:center}
+.artifact-binary-icon{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--accent-text)}
+.artifact-binary-icon svg{width:22px;height:22px}
+.artifact-binary-name{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.artifact-binary-meta{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;color:var(--muted)}
+.artifact-binary-note{max-width:42ch;font-size:12px;line-height:1.55;color:var(--muted)}
+.artifact-code{display:flex;flex-direction:column;flex:1;width:100%;min-height:0;min-width:0;gap:8px}
+.artifact-code-workbench{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(120px,1.1fr) minmax(110px,.9fr);gap:8px;flex:1;min-height:0;min-width:0}
+.artifacts-panel.is-wide .artifact-code-workbench{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-rows:minmax(0,1fr)}
+.artifact-editor-pane{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.artifact-editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-width:0}
+.artifact-edit-status{min-width:0;font-family:var(--mono);font-size:9px;line-height:1.4;letter-spacing:.03em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artifact-edit-status[data-state="dirty"]{color:var(--accent-text)}
+.artifact-editor-kind{flex:none;font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.artifact-editor-shell{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);flex:1;min-height:0;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--code-bg);overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}
+.artifact-editor-shell:focus-within{border-color:var(--accent-border);box-shadow:0 0 0 1px var(--accent-border)}
+.artifact-editor-shell.is-readonly{opacity:.72}
+.artifact-editor-lines{flex:none;margin:0;padding:12px 8px 12px 10px;border-right:1px solid var(--line);background:var(--code-bg);color:var(--faint);font-family:var(--mono);font-size:12px;line-height:1.6;text-align:right;white-space:pre;overflow:hidden;user-select:none;-webkit-user-select:none;min-width:42px}
+.artifact-editor-code{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--code-bg)}
+.artifact-editor-highlight{position:absolute;inset:0;margin:0;padding:12px 14px;background:var(--code-bg);color:var(--code-ink);font-family:var(--mono);font-size:12px;line-height:1.6;tab-size:2;-moz-tab-size:2;white-space:pre;overflow:hidden;pointer-events:none;z-index:1}
+.artifact-editor-highlight code{display:block;min-width:max-content;font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;white-space:pre}
+.artifact-code-editor{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;margin:0;padding:12px 14px;border:0;border-radius:0;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink);font-family:var(--mono);font-size:12px;line-height:1.6;letter-spacing:0;tab-size:2;-moz-tab-size:2;white-space:pre;overflow:auto;resize:none;outline:none;-webkit-appearance:none;appearance:none}
+.artifact-code-editor:focus,.artifact-code-editor:focus-visible{outline:none}
+.artifact-code-editor::selection{background:rgba(217,119,87,.32);color:transparent;-webkit-text-fill-color:transparent}
+.artifact-code-editor[readonly]{cursor:default}
+.artifact-editor-readonly{flex:none;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:11.5px;line-height:1.5}
+.tok-key{color:#e89175}
+.tok-str{color:#9ec9a8}
+.tok-com{color:#7f7f77;font-style:italic}
+.tok-num{color:#e0b873}
+.tok-tag{color:#e89175}
+.tok-attr{color:#b9c8e0}
+.tok-punc{color:#9c9c94}
+.tok-head{color:#e89175;font-weight:600}
+.tok-link{color:#8fb3d9}
+[data-theme="light"] .tok-key,[data-theme="light"] .tok-tag,[data-theme="light"] .tok-head{color:#a44a2a}
+[data-theme="light"] .tok-str{color:#2f7a4a}
+[data-theme="light"] .tok-com{color:#77766f}
+[data-theme="light"] .tok-num{color:#8a5a12}
+[data-theme="light"] .tok-attr{color:#2c4f7c}
+[data-theme="light"] .tok-punc{color:#62625d}
+[data-theme="light"] .tok-link{color:#1d5fa8}
+.artifact-live-pane{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.artifact-live-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-width:0}
+.artifact-live-tag{font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.artifact-live-viewport-label{font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;color:var(--faint);white-space:nowrap}
+.artifact-live-viewport{position:relative;display:flex;justify-content:center;flex:1;min-height:0;min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.artifact-live-viewport.is-tablet{width:768px;max-width:100%;align-self:center}
+.artifact-live-viewport.is-mobile{width:375px;max-width:100%;align-self:center}
+.artifact-live-frame{display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;background:#fff}
+.artifact-live-viewport.is-tablet .artifact-live-frame,.artifact-live-viewport.is-mobile .artifact-live-frame{width:100%}
+.artifact-live-markdown{flex:1;width:100%;height:100%;min-height:0;overflow:auto;padding:12px 14px;background:var(--surface);color:var(--ink);overflow-wrap:anywhere;font-size:13px}
+.artifact-live-markdown > :first-child{margin-top:0}
+.artifact-live-markdown > :last-child{margin-bottom:0}
+.artifact-live-binary{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;padding:16px;background:var(--surface);color:var(--muted);text-align:center;font-size:11.5px;line-height:1.5}
+.artifact-live-binary strong{font-family:var(--mono);font-size:11px;color:var(--ink);overflow-wrap:anywhere}
+.artifact-diff{display:flex;flex-direction:column;flex:none;min-height:88px;max-height:46%;border:1px solid var(--line-strong);border-radius:9px;background:var(--code-bg);overflow:hidden}
+.artifact-diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.artifact-diff-title{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.artifact-diff-stats{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9px;font-weight:600}
+.diff-stat-add{color:var(--ok)}
+.diff-stat-del{color:var(--danger)}
+.artifact-diff-body{flex:1;min-height:0;overflow:auto;padding:6px 0;font-family:var(--mono);font-size:11px;line-height:1.6}
+.diff-row{display:grid;grid-template-columns:34px 34px 14px minmax(0,1fr);gap:4px;padding:0 10px;white-space:pre;min-width:max-content;color:var(--code-ink)}
+.diff-row .diff-no{color:var(--faint);text-align:right;user-select:none;-webkit-user-select:none}
+.diff-row .diff-sign{color:var(--muted);text-align:center}
+.diff-row .diff-text{white-space:pre}
+.diff-row.is-add{background:rgba(143,199,160,.11)}
+.diff-row.is-add .diff-sign,.diff-row.is-add .diff-text{color:var(--ok)}
+.diff-row.is-del{background:rgba(240,147,128,.11)}
+.diff-row.is-del .diff-sign,.diff-row.is-del .diff-text{color:var(--danger)}
+.diff-row.is-skip{color:var(--faint)}
+.artifact-diff-empty{margin:0;padding:12px;color:var(--muted);font-size:11.5px}
+.artifact-console{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--code-bg);overflow:hidden}
+.artifact-console-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.artifact-console-counts{min-width:0;font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.04em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artifact-console-clear{flex:none;min-height:28px;padding:3px 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.artifact-console-clear:hover:not(:disabled){border-color:var(--accent-border);color:var(--accent-text)}
+.artifact-console-clear:disabled{opacity:.45;cursor:not-allowed}
+.artifact-console-list{flex:1;min-height:0;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:4px}
+.artifact-console-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;padding:5px 8px;border:1px solid transparent;border-radius:6px;background:var(--surface);font-family:var(--mono);font-size:10.5px;line-height:1.55;min-width:0}
+.artifact-console-row.is-error{border-color:var(--danger-border);background:var(--danger-soft)}
+.artifact-console-row.is-warn{border-color:var(--accent-border);background:var(--accent-soft)}
+.artifact-console-level{flex:none;padding:1px 5px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:8px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.artifact-console-row.is-error .artifact-console-level{border-color:var(--danger-border);color:var(--danger)}
+.artifact-console-row.is-warn .artifact-console-level{border-color:var(--accent-border);color:var(--accent-text)}
+.artifact-console-msg{min-width:0;color:var(--code-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.artifact-console-src{flex:none;font-size:8.5px;color:var(--faint);white-space:nowrap}
+.artifact-console-empty{padding:16px 10px;color:var(--muted);font-size:11.5px;line-height:1.55;text-align:center}
+.artifact-console-hint{flex:none;margin:0;padding:7px 10px;border-top:1px solid var(--line);background:var(--surface);color:var(--faint);font-size:10.5px;line-height:1.5}
+.artifact-workbench-btn{white-space:nowrap}
 @media (max-width:1023px){
   .artifacts-panel{position:fixed;inset:0;z-index:75;width:100%;max-width:none;height:100%;height:100dvh;transform:translateY(16px);opacity:0;visibility:hidden;pointer-events:none;border:0;background:var(--bg);transition:transform .26s cubic-bezier(.2,.7,.2,1),opacity .2s ease}
   .app.has-artifacts .artifacts-panel{width:100%;transform:translateY(0);opacity:1;visibility:visible;pointer-events:auto}
   .artifact-resize{display:none}
   .artifact-panel-inner,.app.has-artifacts .artifact-panel-inner{border-left:0;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);transform:none;opacity:1;transition:none;will-change:auto}
-  .artifact-head{padding:12px 12px 10px}
+  .artifact-head{padding:10px 12px}
   .artifact-head-main{gap:6px}
   .artifact-title-wrap{flex-wrap:wrap;gap:6px}
   .artifact-title{flex:1 1 100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
-  .artifact-switch-wrap{max-width:100%;flex:1 1 180px}
-  .artifact-select{height:44px;width:100%;font-size:11px}
+  .artifact-tab{min-height:40px;padding:5px 10px}
+  .artifact-version-chip{min-height:36px;min-width:36px}
+  .artifact-version-scrub{height:36px}
+  .artifact-diff-toggle{min-height:36px;padding:4px 10px}
   .artifact-close{min-height:44px;padding:6px 10px;border-color:var(--line);background:var(--surface);color:var(--ink);font-size:10px}
-  .artifact-seg-btn{min-height:44px;padding:4px 10px}
-  .artifact-tool-btn{min-height:44px;padding:5px 9px}
-  .artifact-body{padding:10px}
-  .artifact-code{font-size:11.5px;padding:13px}
+  .artifact-seg-btn{min-height:40px;padding:4px 10px}
+  .artifact-tool-btn{min-height:40px;padding:5px 9px}
+  .artifact-console-clear{min-height:36px}
+  .artifact-body{padding:8px 10px 10px}
+  .artifact-code-editor,.artifact-editor-highlight,.artifact-editor-lines{font-size:11.5px}
   .artifact-markdown{padding:16px}
+}
+@media (max-width:640px){
+  .artifact-head{padding:8px 10px;gap:7px}
+  .artifact-workbench-tag,.artifact-preview-hint{display:none}
+  .artifact-tab{min-height:42px;max-width:200px}
+  .artifact-version-chip{min-height:38px}
+  .artifact-diff-toggle{min-height:38px}
+  .artifact-version-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"versions diff" "scrub meta";align-items:center;row-gap:6px}
+  .artifact-versions{grid-area:versions}
+  .artifact-diff-toggle{grid-area:diff;justify-self:end}
+  .artifact-version-scrub{grid-area:scrub;width:100%;max-width:none;min-width:0;justify-self:stretch}
+  .artifact-version-meta{grid-area:meta;justify-self:end;max-width:60vw;text-align:right}
+  .artifact-seg-btn{min-height:42px;padding:4px 9px;font-size:9px}
+  .artifact-tool-btn{min-height:42px;padding:5px 8px}
+  .artifact-close{min-height:44px}
+  .artifact-head-actions{margin-left:0}
+  .artifact-toolbar{gap:5px}
+  .artifact-body{padding:8px}
+  .artifact-body{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .artifact-markdown{padding:14px}
+  .artifact-binary{padding:18px}
+  .artifact-console-hint{font-size:10px}
+  .artifact-diff{max-height:42%}
+  .artifact-code-workbench{grid-template-rows:minmax(110px,1.05fr) minmax(100px,.95fr)}
+  .artifact-preview-meta{justify-content:flex-start}
+}
+@media (max-width:400px){
+  .artifact-tool-btn{font-size:8.5px;gap:4px;padding:5px 7px}
+  .artifact-tool-btn svg{width:13px;height:13px}
+  .artifact-seg-btn{font-size:8.5px;padding:4px 7px}
+}
+@media (max-height:540px) and (max-width:1023px){
+  .artifact-version-bar{gap:4px}
+  .artifact-code-workbench{grid-template-rows:minmax(96px,1fr) minmax(88px,.8fr)}
+}
+@media (max-width:860px){
+  .code-preview{min-height:44px;padding:4px 10px}
+}
+@media (max-width:560px){
+  .code-preview{font-size:11px;padding:4px 7px}
 }
 
 /* Responsive + motion */
@@ -1650,44 +1800,112 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           <span class="artifact-kind" id="artifact-kind">HTML</span>
           <div class="artifact-title-wrap">
             <h2 class="artifact-title" id="artifact-panel-title">Artifact preview</h2>
-            <div class="artifact-switch-wrap" id="artifact-switch-wrap" hidden>
-              <label class="sr-only" for="artifact-select">Switch artifact</label>
-              <select class="artifact-select" id="artifact-select" aria-label="Switch artifact"></select>
-            </div>
+            <span class="artifact-workbench-tag">Split-Pane Live Workbench</span>
           </div>
           <button class="artifact-close" id="artifact-close" type="button" aria-label="Close Artifacts panel">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             <span>Close</span>
           </button>
         </div>
+        <div class="artifact-tabs" id="artifact-tabs" role="tablist" aria-label="Artifacts in this chat" hidden></div>
+        <div class="artifact-version-bar" id="artifact-version-bar" role="group" aria-label="Artifact versions">
+          <div class="artifact-versions" id="artifact-versions" role="group" aria-label="Version chips"></div>
+          <input class="artifact-version-scrub" id="artifact-version-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub artifact versions" disabled>
+          <span class="artifact-version-meta" id="artifact-version-meta">v1 of 1</span>
+          <button class="artifact-diff-toggle" id="artifact-diff-toggle" type="button" aria-pressed="false" aria-controls="artifact-diff" aria-label="Show version diff">Diff</button>
+        </div>
         <div class="artifact-toolbar">
-          <div class="artifact-seg" role="group" aria-label="Artifact view">
-            <button class="artifact-seg-btn" type="button" data-artifact-view="preview" aria-pressed="true">Preview</button>
-            <button class="artifact-seg-btn" type="button" data-artifact-view="code" aria-pressed="false">Code</button>
+          <div class="artifact-seg" role="group" aria-label="Workbench view">
+            <button class="artifact-seg-btn" type="button" data-artifact-view="preview" aria-pressed="true">Live Preview</button>
+            <button class="artifact-seg-btn" type="button" data-artifact-view="code" aria-pressed="false">Code Editor</button>
+            <button class="artifact-seg-btn" type="button" data-artifact-view="console" aria-pressed="false">Console / Errors<span class="artifact-console-badge" id="artifact-console-badge" hidden></span></button>
           </div>
-          <div class="artifact-seg" role="group" aria-label="Preview width">
+          <div class="artifact-seg artifact-seg-viewport" role="group" aria-label="Preview viewport">
             <button class="artifact-seg-btn" type="button" data-artifact-width="desktop" aria-pressed="true" title="Full width preview">Desktop</button>
-            <button class="artifact-seg-btn" type="button" data-artifact-width="mobile" aria-pressed="false" title="375px centered preview">Mobile</button>
+            <button class="artifact-seg-btn" type="button" data-artifact-width="tablet" aria-pressed="false" title="768px tablet preview">Tablet</button>
+            <button class="artifact-seg-btn" type="button" data-artifact-width="mobile" aria-pressed="false" title="375px mobile preview">Mobile</button>
           </div>
           <div class="artifact-head-actions">
-            <button class="artifact-tool-btn" id="artifact-copy" type="button" aria-label="Copy artifact source">
+            <button class="artifact-tool-btn" id="artifact-copy" type="button" aria-label="Copy Code">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
-              <span>Copy</span>
+              <span>Copy Code</span>
             </button>
-            <button class="artifact-tool-btn" id="artifact-download" type="button" aria-label="Download artifact">
+            <button class="artifact-tool-btn" id="artifact-download" type="button" aria-label="Download File">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>
-              <span>Download</span>
+              <span>Download File</span>
+            </button>
+            <button class="artifact-tool-btn" id="artifact-popout" type="button" aria-label="Pop Out to New Window">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V8a1.5 1.5 0 0 1 1.5-1.5H10"/></svg>
+              <span>Pop Out to New Window</span>
+            </button>
+            <button class="artifact-tool-btn is-accent" id="artifact-fix" type="button" aria-label="Fix with AI">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z"/><path d="M18.5 15l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z"/></svg>
+              <span>Fix with AI</span>
             </button>
           </div>
         </div>
       </header>
       <div class="artifact-body">
-        <div class="artifact-stage" id="artifact-stage">
-          <div class="artifact-frame-wrap" id="artifact-frame-wrap">
-            <iframe class="artifact-frame" id="artifact-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Artifact preview" hidden></iframe>
-            <div class="artifact-markdown md" id="artifact-markdown" hidden></div>
+        <div class="artifact-stage is-desktop-width" id="artifact-stage" data-view="preview" data-viewport="desktop" data-artifact-kind="html">
+          <div class="artifact-preview-pane" id="artifact-preview-pane">
+            <div class="artifact-preview-meta">
+              <span class="artifact-viewport-chip" id="artifact-viewport-chip">Desktop · 100%</span>
+              <span class="artifact-preview-hint">Sandboxed preview · scripts only</span>
+            </div>
+            <div class="artifact-frame-wrap" id="artifact-frame-wrap">
+              <iframe class="artifact-frame" id="artifact-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Artifact preview" hidden></iframe>
+              <div class="artifact-markdown md" id="artifact-markdown" hidden></div>
+              <div class="artifact-binary" id="artifact-binary" hidden>
+                <span class="artifact-binary-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+                </span>
+                <strong class="artifact-binary-name" id="artifact-binary-name">file.bin</strong>
+                <span class="artifact-binary-meta" id="artifact-binary-meta">Binary asset</span>
+                <p class="artifact-binary-note">Binary files open in their own apps. Use Download File to save it, or Pop Out to New Window for a preview card.</p>
+              </div>
+            </div>
           </div>
-          <pre class="artifact-code" id="artifact-code" tabindex="0" aria-label="Artifact source code" hidden><code id="artifact-code-content"></code></pre>
+          <section class="artifact-code" id="artifact-code" aria-label="Artifact code editor" hidden>
+            <div class="artifact-code-workbench" id="artifact-code-workbench">
+              <div class="artifact-editor-pane">
+                <div class="artifact-editor-head">
+                  <span class="artifact-edit-status" id="artifact-edit-status" role="status" aria-live="polite">Saved</span>
+                  <span class="artifact-editor-kind" id="artifact-editor-kind">HTML</span>
+                </div>
+                <div class="artifact-editor-shell" id="artifact-editor-shell">
+                  <pre class="artifact-editor-lines" id="artifact-editor-lines" aria-hidden="true"></pre>
+                  <div class="artifact-editor-code">
+                    <pre class="artifact-editor-highlight" id="artifact-editor-highlight" aria-hidden="true"><code id="artifact-code-content"></code></pre>
+                    <textarea class="artifact-code-editor" id="artifact-code-editor" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Artifact code editor"></textarea>
+                  </div>
+                </div>
+                <p class="artifact-editor-readonly" id="artifact-editor-readonly" hidden>Binary asset · this file has no editable source. Use Download File to save it.</p>
+              </div>
+              <div class="artifact-live-pane">
+                <div class="artifact-live-head">
+                  <span class="artifact-live-tag">Live preview</span>
+                  <span class="artifact-live-viewport-label" id="artifact-live-label">Desktop · 100%</span>
+                </div>
+                <div class="artifact-live-viewport is-desktop" id="artifact-live-viewport">
+                  <iframe class="artifact-live-frame" id="artifact-live-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Live artifact preview" hidden></iframe>
+                  <div class="artifact-live-markdown md" id="artifact-live-markdown" hidden></div>
+                  <div class="artifact-live-binary" id="artifact-live-binary" hidden>
+                    <strong id="artifact-live-binary-name">file.bin</strong>
+                    <span>Binary asset · download to open</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <section class="artifact-diff" id="artifact-diff" aria-live="polite" hidden></section>
+          </section>
+          <section class="artifact-console" id="artifact-console" aria-label="Console and errors" hidden>
+            <div class="artifact-console-head">
+              <span class="artifact-console-counts" id="artifact-console-counts">No output</span>
+              <button class="artifact-console-clear" id="artifact-console-clear" type="button" aria-label="Clear console output">Clear</button>
+            </div>
+            <div class="artifact-console-list" id="artifact-console-list" role="log" aria-label="Sandbox console output"></div>
+            <p class="artifact-console-hint">Output from the sandboxed preview appears here. Fix with AI sends errors back to chat for a patch version.</p>
+          </section>
         </div>
       </div>
     </div>
@@ -2060,8 +2278,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (artifact && !artifactPreviewRender) {
       var previewButton = el('button', 'code-preview');
       previewButton.type = 'button';
-      previewButton.innerHTML = PREVIEW_ICON + '<span>Open Preview</span>';
-      previewButton.setAttribute('aria-label', 'Open ' + artifact.kindLabel + ' preview: ' + artifact.title);
+      previewButton.innerHTML = PREVIEW_ICON + '<span>Open Workbench</span>';
+      previewButton.setAttribute('aria-label', 'Open ' + artifact.kindLabel + ' in the live workbench: ' + artifact.title);
       previewButton.setAttribute('aria-controls', 'artifacts-panel');
       previewButton.addEventListener('click', function () { openArtifactPanel(artifact, previewButton); });
       actions.appendChild(previewButton);
@@ -4264,6 +4482,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       chat.pinned = chat.pinned === true;
       chat.tags = normalizeChatTags(chat.tags);
       if (!chat.tags.length) delete chat.tags;
+      chat.artifactVersions = normalizeArtifactVersions(chat.artifactVersions);
+      if (!Object.keys(chat.artifactVersions).length) delete chat.artifactVersions;
       if (!chat.createdAt) chat.createdAt = Date.now();
       if (!chat.updatedAt) chat.updatedAt = chat.createdAt;
       return chat;
@@ -6345,6 +6565,63 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     }
     return wrap;
   }
+  function buildWorkbenchOpenButton(art, msg) {
+    if (!art || !art.name) return null;
+    var match = /\.[A-Za-z0-9]+$/.exec(art.name);
+    var ext = match ? match[0].toLowerCase() : '';
+    if (['.html', '.htm', '.svg', '.md', '.markdown', '.mmd', '.scad', '.py', '.stl', '.pptx'].indexOf(ext) === -1) return null;
+    var btn = el('button', 'btn btn-secondary btn-small artifact-workbench-btn');
+    btn.type = 'button';
+    btn.textContent = 'Open Workbench';
+    btn.setAttribute('aria-label', 'Open ' + art.name + ' in the live workbench');
+    btn.addEventListener('click', function () { openLinkedArtifact(art, msg, btn); });
+    return btn;
+  }
+  function openLinkedArtifact(art, msg, trigger) {
+    var chat = getActiveChat();
+    var list = collectConversationArtifacts(chat);
+    var match = null;
+    var i;
+    for (i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].name === art.name && list[i].messageId === (msg && msg.id)) { match = list[i]; break; }
+    }
+    if (!match) {
+      for (i = 0; i < list.length; i += 1) {
+        if (list[i] && list[i].name === art.name) { match = list[i]; break; }
+      }
+    }
+    if (!match) {
+      for (i = 0; i < list.length; i += 1) {
+        if (list[i] && list[i].messageId === (msg && msg.id)) { match = list[i]; break; }
+      }
+    }
+    if (!match) {
+      var extMatch = /\.[A-Za-z0-9]+$/.exec(art.name);
+      var ext = extMatch ? extMatch[0].toLowerCase() : '';
+      var raw = null;
+      if (ext === '.scad') {
+        var scadSource = (msg && msg.result && typeof msg.result.scad === 'string' && msg.result.scad.trim()) || (msg && typeof msg.draft === 'string' && msg.draft.trim()) || '';
+        raw = linkedArtifactFromEntry(art, msg, { code: scadSource });
+      } else if (ext === '.py') {
+        var pySource = (msg && msg.result && typeof msg.result.code === 'string' && msg.result.code) || (msg && msg.python && typeof msg.python.code === 'string' && msg.python.code) || '';
+        raw = linkedArtifactFromEntry(art, msg, { code: pySource });
+      } else if (ext === '.md' || ext === '.markdown') {
+        var mdSource = (msg && msg.tool === 'study') ? artifactStudyMarkdown(msg.study || (msg.result || {})) : ((msg && msg.result && msg.result.markdown) || (msg && msg.text) || '');
+        raw = linkedArtifactFromEntry(art, msg, { code: mdSource });
+      } else if (ext === '.html' || ext === '.htm' || ext === '.svg') {
+        var htmlSource = (msg && msg.result && typeof msg.result.html === 'string' && msg.result.html) || (msg && msg.result && typeof msg.result.code === 'string' && msg.result.code) || '';
+        raw = linkedArtifactFromEntry(art, msg, { code: htmlSource });
+      } else {
+        raw = linkedArtifactFromEntry(art, msg, { code: '' });
+      }
+      if (raw && chat) match = mergeRawWithSeries(chat, raw);
+    }
+    if (!match) {
+      announce('This artifact is not ready in the workbench yet.');
+      return;
+    }
+    openArtifactPanel(match, trigger);
+  }
   function fillDoneMessage(body, msg) {
     var result = msg.result || {};
     if (msg.tool === 'python') {
@@ -6361,6 +6638,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           var label = pyBtn.textContent;
           pyBtn.addEventListener('click', function () { downloadArtifact(art, pyBtn, label); });
           pyActions.appendChild(pyBtn);
+        });
+        arts.forEach(function (art) {
+          var pyOpen = buildWorkbenchOpenButton(art, msg);
+          if (pyOpen) pyActions.appendChild(pyOpen);
         });
         pyWrap.appendChild(pyActions);
       }
@@ -6385,6 +6666,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           btn.addEventListener('click', function () { downloadArtifact(art, btn, label); });
           researchActions.appendChild(btn);
         });
+        researchArts.forEach(function (art) {
+          var researchOpen = buildWorkbenchOpenButton(art, msg);
+          if (researchOpen) researchActions.appendChild(researchOpen);
+        });
         body.appendChild(researchActions);
       }
       var researchQa = buildQaDetails(msg, { markdown: true });
@@ -6400,6 +6685,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         missing.dataset.state = 'notice';
         missing.appendChild(el('span', 'status-text', 'The study kit data is not available in this browser. Run the prompt again.'));
         body.appendChild(missing);
+      }
+      var studyArts = Array.isArray(msg.artifacts) ? msg.artifacts : [];
+      if (studyArts.length) {
+        var studyActions = el('div', 'result-actions');
+        studyArts.forEach(function (art) {
+          var studyOpen = buildWorkbenchOpenButton(art, msg);
+          if (studyOpen) studyActions.appendChild(studyOpen);
+        });
+        if (studyActions.firstChild) body.appendChild(studyActions);
       }
       var studyQa = buildQaDetails(msg, { markdown: false });
       if (studyQa) body.appendChild(studyQa);
@@ -6451,6 +6745,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         var label = btn.textContent;
         btn.addEventListener('click', function () { downloadArtifact(art, btn, label); });
         actions.appendChild(btn);
+      });
+      artifacts.forEach(function (art) {
+        var fileOpen = buildWorkbenchOpenButton(art, msg);
+        if (fileOpen) actions.appendChild(fileOpen);
       });
       card.appendChild(actions);
     } else {
@@ -7177,6 +7475,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         btn.addEventListener('click', function () { downloadArtifact(art, btn, label); });
         actions.appendChild(btn);
       });
+      var cadOpenArt = null;
+      ordered.forEach(function (art) { if (!cadOpenArt && /\.scad$/i.test(art.name || '')) cadOpenArt = art; });
+      if (!cadOpenArt && ordered.length) cadOpenArt = ordered[0];
+      if (cadOpenArt) {
+        var cadOpenBtn = buildWorkbenchOpenButton(cadOpenArt, msg);
+        if (cadOpenBtn) actions.appendChild(cadOpenBtn);
+      }
       body.appendChild(actions);
     } else if (hasScadSource()) {
       body.appendChild(el('p', 'file-actions-note', 'OpenSCAD source found. Use Preview 3D or Compile & Download .stl on this device.'));
@@ -8344,6 +8649,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         if (current.status === 'done') {
           if (run.discard) return;
           applyJobDone(msg, current);
+          if (msg.artifactPatch) applyArtifactPatchFromMessage(chat, msg);
           return;
         }
         if (current.status === 'error') throw new Error(current.error || 'The job failed.');
@@ -8438,19 +8744,19 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   }
 
   /* ---- Send, retry, clear, init ---- */
-  function submitRaw(rawText, overrideMode) {
+  function submitRaw(rawText, overrideMode, options) {
     var text = String(rawText == null ? '' : rawText).trim();
     var readyAttachments = pendingAttachments.filter(function (item) { return item.status === 'ready' && item.id && !item.removed; });
     var stillUploading = pendingAttachments.some(function (item) { return item.status === 'uploading' && !item.removed; });
     if (!text && !readyAttachments.length) {
       showComposerError('Type a message first.');
       if (chatInput) chatInput.focus();
-      return;
+      return null;
     }
     if (stillUploading) {
       showComposerError('Wait for attachments to finish uploading.');
       if (chatInput) chatInput.focus();
-      return;
+      return null;
     }
     if (!text) {
       text = readyAttachments.length === 1 ? 'Summarize the attached file.' : 'Summarize the attached files.';
@@ -8460,13 +8766,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       showComposerNotice('Offline · Host unreachable. Cached chats and templates stay available. Press Retry in the header when the host is reachable.', 6000);
       announce('Offline. Message not sent. Cached chats and templates stay available.');
       if (chatInput) chatInput.focus();
-      return;
+      return null;
     }
     var route = routeMessage(text, overrideMode || 'auto');
     if (route.error) {
       showComposerError(route.error);
       if (chatInput) chatInput.focus();
-      return;
+      return null;
     }
     showComposerError('');
     closeModeMenu(false);
@@ -8479,6 +8785,9 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var historyAttachments = readyAttachments.map(attachmentMeta);
     var userMsg = { id: makeId('m'), role: 'user', text: text, createdAt: now };
     if (historyAttachments.length) userMsg.attachments = historyAttachments;
+    var apiMessage = options && typeof options.apiMessage === 'string' && options.apiMessage.trim()
+      ? options.apiMessage.trim().slice(0, 20000)
+      : text;
     var assistantMsg = {
       id: makeId('m'),
       role: 'assistant',
@@ -8490,8 +8799,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       createdAt: now,
       promptText: text,
       jobId: null,
-      request: { message: text, route: mode }
+      request: { message: apiMessage, route: mode }
     };
+    if (options && options.artifactPatch && typeof options.artifactPatch === 'object') {
+      assistantMsg.artifactPatch = Object.assign({}, options.artifactPatch, { sourceMessageId: null });
+      assistantMsg.artifactPatch.sourceMessageId = assistantMsg.id;
+    }
     if (historyAttachments.length) {
       assistantMsg.request.attachments = historyAttachments.map(function (item) {
         return { id: item.id, name: item.name, mime: item.mime, size: item.size, kind: item.kind };
@@ -8516,6 +8829,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var run = { chatId: chat.id, msgId: assistantMsg.id, chat: chat, msg: assistantMsg, controller: new AbortController(), stopped: false, timedOut: false, discard: false, jobId: null };
     jobs[assistantMsg.id] = run;
     runChatJob(chat, assistantMsg, run, false);
+    return assistantMsg;
   }
   function clearHistory() {
     closeHistoryMenu(false);
@@ -8816,25 +9130,73 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   window.addEventListener('beforeprint', handleBeforePrint);
   window.addEventListener('afterprint', handleAfterPrint);
 
-  /* ---- Artifacts panel ---- */
+  /* ---- Artifacts panel: Split-Pane Live Workbench ---- */
   var artifactOverlayQuery = window.matchMedia ? window.matchMedia('(max-width: 1023px)') : null;
   var artifactPreviewRender = false;
   var artPanelEl = $('artifacts-panel');
   var artResizeEl = $('artifact-resize');
   var artKindEl = $('artifact-kind');
   var artTitleEl = $('artifact-panel-title');
-  var artSwitchWrapEl = $('artifact-switch-wrap');
-  var artSelectEl = $('artifact-select');
   var artCloseEl = $('artifact-close');
   var artCopyBtn = $('artifact-copy');
   var artDownloadBtn = $('artifact-download');
+  var artPopoutBtn = $('artifact-popout');
+  var artFixBtn = $('artifact-fix');
   var artStageEl = $('artifact-stage');
-  var artFrameWrapEl = $('artifact-frame-wrap');
+  var artPreviewPaneEl = $('artifact-preview-pane');
+  var artViewportChipEl = $('artifact-viewport-chip');
   var artFrameEl = $('artifact-frame');
   var artMarkdownEl = $('artifact-markdown');
+  var artBinaryEl = $('artifact-binary');
+  var artBinaryNameEl = $('artifact-binary-name');
+  var artBinaryMetaEl = $('artifact-binary-meta');
   var artCodeEl = $('artifact-code');
+  var artEditorShellEl = $('artifact-editor-shell');
+  var artCodeEditorEl = $('artifact-code-editor');
+  var artEditorHighlightEl = $('artifact-editor-highlight');
   var artCodeContentEl = $('artifact-code-content');
-  var artState = { open: false, current: null, list: [], view: 'preview', widthMode: 'desktop', width: 0, chatId: null, returnFocus: null, copyTimer: 0 };
+  var artEditorLinesEl = $('artifact-editor-lines');
+  var artEditorReadonlyEl = $('artifact-editor-readonly');
+  var artEditStatusEl = $('artifact-edit-status');
+  var artDiffEl = $('artifact-diff');
+  var artDiffToggleEl = $('artifact-diff-toggle');
+  var artLiveFrameEl = $('artifact-live-frame');
+  var artLiveMarkdownEl = $('artifact-live-markdown');
+  var artLiveBinaryEl = $('artifact-live-binary');
+  var artLiveBinaryNameEl = $('artifact-live-binary-name');
+  var artLiveViewportEl = $('artifact-live-viewport');
+  var artTabsEl = $('artifact-tabs');
+  var artVersionsEl = $('artifact-versions');
+  var artVersionScrubEl = $('artifact-version-scrub');
+  var artVersionMetaEl = $('artifact-version-meta');
+  var artConsoleEl = $('artifact-console');
+  var artConsoleListEl = $('artifact-console-list');
+  var artConsoleCountsEl = $('artifact-console-counts');
+  var artConsoleBadgeEl = $('artifact-console-badge');
+  var artConsoleClearEl = $('artifact-console-clear');
+  var artState = {
+    open: false,
+    current: null,
+    list: [],
+    view: 'preview',
+    widthMode: 'desktop',
+    width: 0,
+    chatId: null,
+    returnFocus: null,
+    copyTimer: 0,
+    backgroundInert: false,
+    prevMainAria: null,
+    seriesId: null,
+    versionIndex: 0,
+    draftCode: '',
+    dirty: false,
+    editSession: null,
+    editTimer: 0,
+    previewTimer: 0,
+    console: [],
+    consoleOwner: '',
+    diffOpen: false
+  };
   var artDrag = { active: false, pointerId: null, startX: 0, startWidth: 0 };
   if (artPanelEl && 'inert' in artPanelEl) artPanelEl.inert = true;
 
@@ -8847,6 +9209,9 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (key === 'svg') return 'svg';
     if (key === 'mermaid') return 'mermaid';
     if (key === 'markdown' || key === 'md') return artifactLineCount(code) > 12 ? 'markdown' : null;
+    if (key === 'scad' || key === 'openscad') return 'scad';
+    if (key === 'python' || key === 'py') return 'python';
+    if (key === 'stl') return 'stl';
     return null;
   }
   function artifactKindLabel(kind) {
@@ -8854,19 +9219,42 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (kind === 'svg') return 'SVG';
     if (kind === 'markdown') return 'Markdown';
     if (kind === 'mermaid') return 'Mermaid';
+    if (kind === 'scad') return 'OpenSCAD';
+    if (kind === 'python') return 'Python';
+    if (kind === 'stl') return 'STL';
+    if (kind === 'pptx') return 'PowerPoint';
     return 'Artifact';
   }
   function artifactExtension(kind) {
     if (kind === 'html') return '.html';
     if (kind === 'svg') return '.svg';
     if (kind === 'markdown') return '.md';
-    return '.mmd';
+    if (kind === 'mermaid') return '.mmd';
+    if (kind === 'scad') return '.scad';
+    if (kind === 'python') return '.py';
+    if (kind === 'stl') return '.stl';
+    if (kind === 'pptx') return '.pptx';
+    return '.txt';
   }
   function artifactMime(kind) {
     if (kind === 'html') return 'text/html';
     if (kind === 'svg') return 'image/svg+xml';
     if (kind === 'markdown') return 'text/markdown';
+    if (kind === 'scad') return 'text/plain';
+    if (kind === 'python') return 'text/x-python';
+    if (kind === 'stl') return 'model/stl';
+    if (kind === 'pptx') return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
     return 'text/plain';
+  }
+  function artifactLangForKind(kind) {
+    if (kind === 'html') return 'html';
+    if (kind === 'svg') return 'svg';
+    if (kind === 'markdown') return 'markdown';
+    if (kind === 'mermaid') return 'mermaid';
+    if (kind === 'scad') return 'scad';
+    if (kind === 'python') return 'python';
+    if (kind === 'stl') return 'stl';
+    return 'text';
   }
   function artifactHash(text) {
     var source = String(text == null ? '' : text);
@@ -8923,18 +9311,27 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       var mmLines = text.replace(/\r\n?/g, '\n').split('\n');
       for (var k = 0; k < mmLines.length; k += 1) {
         var line = mmLines[k].trim();
-        if (!line) continue;
-        if (line.indexOf('%%') === 0) {
-          var comment = line.replace(/^%%+\s*/, '').replace(/^title\s*:\s*/i, '').trim();
-          if (!title && comment) title = clip(comment, 64);
-          continue;
-        }
-        if (!title && !/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph)\b/i.test(line)) {
-          title = clip(line.replace(/[;{}]/g, ' ').replace(/\s+/g, ' ').trim(), 64);
+        if (!line || line.indexOf('%%') === 0) continue;
+        if (/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph)\b/i.test(line)) {
+          match = /^(?:flowchart|graph)\s+\w+\s*(.*)$/i.exec(line);
+          if (match && match[1]) title = clip(match[1].replace(/[;{}]/g, ' ').replace(/\s+/g, ' ').trim(), 64);
         }
         break;
       }
       if (!title) title = 'Mermaid diagram';
+    } else if (kind === 'scad') {
+      match = /(?:\/\/|#)\s*(?:title|part|name)\s*:\s*(.+)/i.exec(text);
+      if (match) title = clip(match[1].trim(), 72);
+      if (!title) { match = /^\s*\/\/\s*([^\n]+)/m.exec(text); if (match) title = clip(match[1].replace(/^proxima\s*/i, '').trim(), 72); }
+      if (!title) title = 'OpenSCAD part';
+    } else if (kind === 'python') {
+      match = /^\s*#\s*([^\n]+)/m.exec(text);
+      if (match) title = clip(match[1].trim(), 72);
+      if (!title) title = 'Python script';
+    } else if (kind === 'stl') {
+      title = 'STL mesh';
+    } else if (kind === 'pptx') {
+      title = 'PowerPoint deck';
     }
     return clip(title || 'Artifact preview', 72);
   }
@@ -8947,21 +9344,76 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (!kind) return null;
     return {
       id: artifactIdFor(kind, text),
+      contentId: artifactIdFor(kind, text),
+      seriesId: null,
       kind: kind,
       kindLabel: artifactKindLabel(kind),
       lang: String(lang || 'text'),
       code: text,
       title: artifactTitleFor(kind, text),
       ext: artifactExtension(kind),
-      mime: artifactMime(kind)
+      mime: artifactMime(kind),
+      readOnly: false,
+      source: 'fence',
+      messageId: null,
+      versions: null,
+      versionIndex: 0,
+      versionCount: 1
     };
   }
   function artifactDownloadName(artifact) {
+    if (!artifact) return 'artifact.txt';
+    var ext = artifact.ext || artifactExtension(artifact.kind);
+    var sourceName = artifact.name ? String(artifact.name).replace(/\\/g, '/').split('/').pop().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') : '';
+    if (sourceName && /\.[A-Za-z0-9]{2,5}$/.test(sourceName)) return sourceName;
     var base = String(artifact.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
-    if (!base) base = artifact.kind === 'markdown' ? 'artifact-markdown' : 'artifact-' + artifact.kind;
-    return base + (artifact.ext || artifactExtension(artifact.kind));
+    if (!base) base = artifact.kind === 'markdown' ? 'artifact-markdown' : 'artifact-' + (artifact.kind || 'file');
+    return base + ext;
   }
-  function collectArtifactsFromText(text, out, seen) {
+  function artifactIsReadOnly(artifact) {
+    if (!artifact) return true;
+    if (artifact.kind === 'pptx' && !artifact.code) return true;
+    if (artifact.readOnly && !artifact.code) return true;
+    if (artifact.kind === 'stl' && !artifact.code && artifact.url) return true;
+    return false;
+  }
+  function normalizeArtifactVersions(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    var out = {};
+    Object.keys(raw).forEach(function (key) {
+      var series = raw[key];
+      if (!series || typeof series !== 'object') return;
+      var versions = [];
+      (Array.isArray(series.versions) ? series.versions : []).forEach(function (item) {
+        if (!item || typeof item.code !== 'string') return;
+        var code = item.code;
+        versions.push({
+          version: versions.length + 1,
+          code: code,
+          createdAt: Number(item.createdAt) || 0,
+          source: typeof item.source === 'string' ? item.source : 'initial',
+          artifactId: typeof item.artifactId === 'string' && item.artifactId ? item.artifactId : artifactIdFor(series.kind || 'text', code),
+          sourceMessageId: typeof item.sourceMessageId === 'string' ? item.sourceMessageId : null,
+          messageId: typeof item.messageId === 'string' ? item.messageId : null,
+          label: typeof item.label === 'string' ? item.label : ''
+        });
+      });
+      if (!versions.length) return;
+      var active = Number(series.activeVersion);
+      if (!isFinite(active)) active = versions.length - 1;
+      out[key] = {
+        id: key,
+        kind: typeof series.kind === 'string' ? series.kind : 'html',
+        title: typeof series.title === 'string' && series.title ? series.title : 'Artifact',
+        lang: typeof series.lang === 'string' ? series.lang : '',
+        createdAt: Number(series.createdAt) || 0,
+        activeVersion: Math.max(0, Math.min(versions.length - 1, Math.floor(active))),
+        versions: versions
+      };
+    });
+    return out;
+  }
+  function collectArtifactsFromText(text, out, seen, msgId) {
     var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
     var i = 0;
     while (i < lines.length) {
@@ -8980,40 +9432,304 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         i += 1;
       }
       var artifact = artifactFromFence(lang, codeLines.join('\n'));
-      if (artifact && !seen[artifact.id]) { seen[artifact.id] = true; out.push(artifact); }
+      if (artifact) {
+        artifact.messageId = msgId || null;
+        if (!seen[artifact.id]) { seen[artifact.id] = true; out.push(artifact); }
+      }
     }
   }
-  function collectConversationArtifacts() {
-    var chat = getActiveChat();
-    var out = [];
-    var seen = {};
-    if (!chat || !Array.isArray(chat.messages)) return out;
-    function scan(value) {
-      if (typeof value === 'string' && value) collectArtifactsFromText(value, out, seen);
+  function linkedArtifactFromEntry(entry, msg, opts) {
+    if (!entry || typeof entry.name !== 'string' || !entry.name) return null;
+    var extMatch = /\.[A-Za-z0-9]+$/.exec(entry.name);
+    var ext = extMatch ? extMatch[0].toLowerCase() : '';
+    var kindMap = { '.html': 'html', '.htm': 'html', '.svg': 'svg', '.md': 'markdown', '.markdown': 'markdown', '.scad': 'scad', '.stl': 'stl', '.pptx': 'pptx', '.py': 'python' };
+    var kind = kindMap[ext];
+    if (!kind) return null;
+    opts = opts || {};
+    var code = typeof opts.code === 'string' ? opts.code : '';
+    var base = entry.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+    var title = opts.title || '';
+    if (!title) title = code ? artifactTitleFor(kind, code) : '';
+    if (!title) title = (kind === 'pptx' || kind === 'stl' || kind === 'markdown') && base ? base : artifactTitleFor(kind, '');
+    if (kind === 'python' && !code) title = base || 'Python script';
+    var normalizedExt = ext === '.htm' ? '.html' : ext === '.markdown' ? '.md' : ext;
+    return {
+      id: artifactIdFor(kind, code || entry.url || entry.name),
+      contentId: artifactIdFor(kind, code || entry.url || entry.name),
+      seriesId: null,
+      kind: kind,
+      kindLabel: artifactKindLabel(kind),
+      lang: opts.lang || artifactLangForKind(kind),
+      code: code,
+      title: clip(title, 72),
+      ext: normalizedExt || artifactExtension(kind),
+      mime: artifactMime(kind),
+      url: typeof entry.url === 'string' ? entry.url : '',
+      name: entry.name,
+      size: Number(entry.size) || 0,
+      readOnly: !code,
+      source: 'linked',
+      messageId: msg && msg.id ? msg.id : null,
+      versions: null,
+      versionIndex: 0,
+      versionCount: 1
+    };
+  }
+  function chatArtifactSeries(chat) {
+    if (!chat) return {};
+    if (!chat.artifactVersions || typeof chat.artifactVersions !== 'object' || Array.isArray(chat.artifactVersions)) chat.artifactVersions = {};
+    return chat.artifactVersions;
+  }
+  function artifactSeriesForRaw(chat, raw) {
+    if (!chat || !raw) return null;
+    var map = chat.artifactVersions;
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return null;
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i += 1) {
+      var series = map[keys[i]];
+      if (!series || !Array.isArray(series.versions) || !series.versions.length) continue;
+      if (raw.seriesId && (series.id === raw.seriesId || keys[i] === raw.seriesId)) return series;
+      for (var j = 0; j < series.versions.length; j += 1) {
+        var version = series.versions[j];
+        if (!version) continue;
+        if (raw.contentId && version.artifactId === raw.contentId) return series;
+        if (raw.id && version.artifactId === raw.id) return series;
+      }
     }
+    return null;
+  }
+  function ensureArtifactSeries(chat, raw) {
+    if (!chat || !raw) return null;
+    var map = chatArtifactSeries(chat);
+    var existing = artifactSeriesForRaw(chat, raw);
+    if (existing) return existing;
+    var contentId = raw.contentId || raw.id || artifactIdFor(raw.kind || 'text', raw.code || raw.title || raw.name || 'artifact');
+    var baseId = raw.seriesId || ((raw.kind || 'html') + '-s' + artifactHash(String(contentId)));
+    var id = baseId;
+    var suffix = 1;
+    while (map[id]) { suffix += 1; id = baseId + '-' + suffix; }
+    var now = Date.now();
+    var code = typeof raw.code === 'string' ? raw.code : '';
+    var series = {
+      id: id,
+      kind: raw.kind || 'html',
+      title: raw.title || 'Artifact',
+      lang: raw.lang || artifactLangForKind(raw.kind || 'html'),
+      createdAt: now,
+      activeVersion: 0,
+      versions: [{
+        version: 1,
+        code: code,
+        createdAt: now,
+        source: 'initial',
+        artifactId: contentId,
+        sourceMessageId: null,
+        messageId: raw.messageId || null,
+        label: 'Initial'
+      }]
+    };
+    map[id] = series;
+    return series;
+  }
+  function mergeRawWithSeries(chat, raw) {
+    var series = artifactSeriesForRaw(chat, raw);
+    if (!series) {
+      var virtualId = raw.seriesId || ((raw.kind || 'html') + '-s' + artifactHash(String(raw.contentId || raw.id)));
+      var virtualVersion = {
+        version: 1,
+        code: typeof raw.code === 'string' ? raw.code : '',
+        createdAt: 0,
+        source: 'initial',
+        artifactId: raw.contentId || raw.id || virtualId,
+        sourceMessageId: null,
+        messageId: raw.messageId || null,
+        label: 'Initial'
+      };
+      return Object.assign({}, raw, {
+        id: virtualId,
+        contentId: raw.contentId || raw.id,
+        seriesId: virtualId,
+        versions: [virtualVersion],
+        versionIndex: 0,
+        versionCount: 1,
+        kindLabel: artifactKindLabel(raw.kind),
+        ext: raw.ext || artifactExtension(raw.kind),
+        mime: raw.mime || artifactMime(raw.kind)
+      });
+    }
+    var count = series.versions.length;
+    var active = Math.max(0, Math.min(count - 1, Number(series.activeVersion) || 0));
+    var version = series.versions[active] || series.versions[0];
+    var merged = Object.assign({}, raw, {
+      id: series.id,
+      contentId: raw.contentId || raw.id,
+      seriesId: series.id,
+      kind: series.kind || raw.kind,
+      kindLabel: artifactKindLabel(series.kind || raw.kind),
+      title: series.title || raw.title,
+      lang: (version && version.lang) || raw.lang || series.lang || artifactLangForKind(series.kind || raw.kind),
+      code: version ? version.code || '' : raw.code || '',
+      ext: raw.ext || artifactExtension(series.kind || raw.kind),
+      mime: raw.mime || artifactMime(series.kind || raw.kind),
+      versions: series.versions.map(function (item) { return Object.assign({}, item); }),
+      versionIndex: active,
+      versionCount: count
+    });
+    if (merged.code && raw.source !== 'linked') merged.readOnly = false;
+    if (merged.code) merged.readOnly = false;
+    return merged;
+  }
+  function mergeArtifactMetadata(target, source) {
+    if (!target || !source) return;
+    if (!target.url && source.url) { target.url = source.url; target.name = source.name || target.name; target.size = source.size || target.size; }
+    if (!target.name && source.name) target.name = source.name;
+    if (!target.size && source.size) target.size = source.size;
+    if (!target.title && source.title) target.title = source.title;
+  }
+  function findArtifactInList(list, raw) {
+    if (!Array.isArray(list) || !raw) return null;
+    for (var i = 0; i < list.length; i += 1) {
+      var item = list[i];
+      if (!item) continue;
+      if (raw.seriesId && (item.seriesId === raw.seriesId || item.id === raw.seriesId)) return item;
+      if (raw.id && item.id === raw.id) return item;
+      if (item.versions && (raw.contentId || raw.id)) {
+        var probe = raw.contentId || raw.id;
+        for (var j = 0; j < item.versions.length; j += 1) if (item.versions[j] && item.versions[j].artifactId === probe) return item;
+      }
+    }
+    return null;
+  }
+  function artifactStudyMarkdown(kit) {
+    if (!kit || typeof kit !== 'object') return '';
+    if (typeof kit.markdown === 'string' && kit.markdown.trim()) return kit.markdown;
+    var lines = ['# ' + String(kit.topic || 'Study kit'), ''];
+    if (kit.summary) { lines.push('## Summary', '', String(kit.summary), ''); }
+    var points = Array.isArray(kit.key_points) ? kit.key_points : [];
+    if (points.length) {
+      lines.push('## Key points', '');
+      points.forEach(function (point) { if (point) lines.push('- ' + String(point)); });
+      lines.push('');
+    }
+    var cards = Array.isArray(kit.flashcards) ? kit.flashcards : [];
+    if (cards.length) {
+      lines.push('## Flashcards', '');
+      cards.forEach(function (card) {
+        if (!card) return;
+        lines.push('- **Q:** ' + String(card.front || ''));
+        lines.push('  **A:** ' + String(card.back || ''));
+      });
+      lines.push('');
+    }
+    var quiz = Array.isArray(kit.quiz) ? kit.quiz : [];
+    if (quiz.length) {
+      lines.push('## Quiz', '');
+      quiz.forEach(function (item, index) {
+        if (!item) return;
+        lines.push((index + 1) + '. ' + String(item.question || ''));
+        var choices = Array.isArray(item.choices) ? item.choices : [];
+        choices.forEach(function (choice, ci) { lines.push('   - ' + String.fromCharCode(65 + ci) + '. ' + String(choice)); });
+        if (typeof item.answer_index === 'number' && choices[item.answer_index] != null) lines.push('   - **Answer:** ' + String(choices[item.answer_index]));
+        if (item.explanation) lines.push('   - **Why:** ' + String(item.explanation));
+      });
+      lines.push('');
+    }
+    return lines.join('\n').trim() + '\n';
+  }
+  function collectConversationArtifacts(chatOverride) {
+    var chat = chatOverride || getActiveChat();
+    var rawList = [];
+    var seen = {};
+    if (!chat || !Array.isArray(chat.messages)) return rawList;
+    if (chat.artifactVersions && typeof chat.artifactVersions === 'object') chat.artifactVersions = normalizeArtifactVersions(chat.artifactVersions);
     chat.messages.forEach(function (msg) {
       if (!msg || msg.role !== 'assistant') return;
       var result = msg.result || {};
       var tool = msg.tool || 'chat';
-      if (tool === 'python' || tool === 'pptx' || tool === 'model') return;
+      var msgId = msg.id || null;
+      function scan(value) {
+        if (typeof value === 'string' && value) collectArtifactsFromText(value, rawList, seen, msgId);
+      }
       if (tool === 'study') {
         var kit = msg.study || result;
-        if (!kit) return;
-        scan(kit.summary);
-        if (Array.isArray(kit.key_points)) kit.key_points.forEach(scan);
-        if (Array.isArray(kit.flashcards)) {
-          kit.flashcards.forEach(function (card) {
-            if (!card) return;
-            scan(card.front);
-            scan(card.back);
-          });
+        if (kit) {
+          scan(kit.summary);
+          if (Array.isArray(kit.key_points)) kit.key_points.forEach(scan);
+          if (Array.isArray(kit.flashcards)) {
+            kit.flashcards.forEach(function (card) {
+              if (!card) return;
+              scan(card.front);
+              scan(card.back);
+            });
+          }
         }
-        return;
       }
       var primary = msg.text || result.markdown || '';
       scan(msg.text);
       if (result.markdown && result.markdown !== msg.text) scan(result.markdown);
       if (typeof msg.draft === 'string' && msg.draft && msg.draft !== primary && msg.draft !== result.markdown) scan(msg.draft);
+
+      var linked = Array.isArray(msg.artifacts) ? msg.artifacts : [];
+      var pyCode = (typeof result.code === 'string' && result.code) || (msg.python && typeof msg.python.code === 'string' && msg.python.code) || '';
+      var scadCode = (typeof result.scad === 'string' && result.scad.trim()) || (typeof msg.draft === 'string' && msg.draft.trim()) || extractScadFromText(msg.text || '') || '';
+      var pyEntry = null;
+      var scadEntry = null;
+      linked.forEach(function (entry) {
+        if (!entry || typeof entry.name !== 'string') return;
+        if (/\.py$/i.test(entry.name) && !pyEntry) pyEntry = entry;
+        if (/\.scad$/i.test(entry.name) && !scadEntry) scadEntry = entry;
+      });
+      if (tool === 'python' && pyCode && !pyEntry) {
+        var pyRaw = linkedArtifactFromEntry({ name: 'snippet.py', url: '', size: 0 }, msg, { code: pyCode, title: 'Python script' });
+        if (pyRaw) rawList.push(pyRaw);
+      }
+      if (tool === 'model' && scadCode && !scadEntry) {
+        var scadRaw = linkedArtifactFromEntry({ name: 'proxima-part.scad', url: '', size: 0 }, msg, { code: scadCode, title: artifactTitleFor('scad', scadCode) });
+        if (scadRaw) rawList.push(scadRaw);
+      }
+      linked.forEach(function (entry) {
+        if (!entry || typeof entry.name !== 'string' || !entry.name) return;
+        var extMatch = /\.[A-Za-z0-9]+$/.exec(entry.name);
+        var ext = extMatch ? extMatch[0].toLowerCase() : '';
+        if (ext === '.py') {
+          var rawPy = linkedArtifactFromEntry(entry, msg, { code: pyCode, title: pyCode ? 'Python script' : '' });
+          if (rawPy) rawList.push(rawPy);
+          return;
+        }
+        if (ext === '.scad') {
+          var rawScad = linkedArtifactFromEntry(entry, msg, { code: scadCode, title: scadCode ? artifactTitleFor('scad', scadCode) : '' });
+          if (rawScad) rawList.push(rawScad);
+          return;
+        }
+        if (ext === '.stl' || ext === '.pptx') {
+          var rawAsset = linkedArtifactFromEntry(entry, msg, { code: '' });
+          if (rawAsset) rawList.push(rawAsset);
+          return;
+        }
+        if (ext === '.md' || ext === '.markdown') {
+          var mdSource = tool === 'study' ? artifactStudyMarkdown(kit) : (result.markdown || msg.text || '');
+          var rawMd = linkedArtifactFromEntry(entry, msg, { code: mdSource, title: mdSource ? artifactTitleFor('markdown', mdSource) : '' });
+          if (rawMd) rawList.push(rawMd);
+          return;
+        }
+        if (ext === '.html' || ext === '.htm' || ext === '.svg') {
+          var htmlSource = (typeof result.html === 'string' && result.html) || (typeof result.code === 'string' && result.code) || '';
+          var rawHtml = linkedArtifactFromEntry(entry, msg, { code: htmlSource, title: htmlSource ? artifactTitleFor(ext === '.svg' ? 'svg' : 'html', htmlSource) : '' });
+          if (rawHtml) rawList.push(rawHtml);
+        }
+      });
+    });
+    var seriesSeen = {};
+    var out = [];
+    rawList.forEach(function (raw) {
+      var merged = mergeRawWithSeries(chat, raw);
+      var existing = seriesSeen[merged.seriesId];
+      if (existing) {
+        mergeArtifactMetadata(existing, merged);
+        return;
+      }
+      seriesSeen[merged.seriesId] = merged;
+      out.push(merged);
     });
     return out;
   }
@@ -9457,26 +10173,1016 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   function artifactSvgSrcDoc(code) {
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SVG preview</title><style>html,body{margin:0;height:100%;background:#ffffff}body{display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}svg{max-width:100%;max-height:100%;height:auto;width:auto;display:block}</style></head><body>' + String(code || '') + '</body></html>';
   }
+  /* ---- Artifact preview bridge ---- */
+  var ARTIFACT_CONSOLE_LIMIT = 200;
+  var ARTIFACT_FIX_LIMIT = 14000;
+  var ARTIFACT_WIDE_MIN = 540;
+  var ARTIFACT_INFO_CSS = 'html,body{margin:0;min-height:100%;background:#ffffff;color:#1f1e1c;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}*{box-sizing:border-box}.pv{display:flex;flex-direction:column;gap:12px;min-height:100vh;padding:22px 20px;justify-content:center}.pv-kicker{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8b4a33}.pv h1{margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.pv-chips{display:flex;flex-wrap:wrap;gap:6px}.pv-chips span{padding:3px 8px;border:1px solid #dcd7ce;border-radius:999px;background:#faf9f6;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:#57524a}.pv-pre{margin:0;max-height:260px;overflow:auto;padding:14px;border:1px solid #dcd7ce;border-radius:9px;background:#faf9f6;color:#24211d;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.6;white-space:pre}.pv-note{margin:0;font-size:12px;line-height:1.55;color:#57524a}';
+  var ARTIFACT_MD_CSS = ':root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#ffffff;color:#1f1e1c;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.65}.md{max-width:820px;margin:0 auto;padding:28px 24px;overflow-wrap:anywhere}.md h1,.md h2,.md h3,.md h4{line-height:1.25;margin:1.2em 0 .5em}.md h1{font-size:26px}.md h2{font-size:20px}.md h3{font-size:16px}.md p{margin:0 0 1em}.md ul,.md ol{margin:0 0 1em;padding-left:1.3em}.md ul{list-style:disc}.md ol{list-style:decimal}.md li{margin:.25em 0}.md code{padding:1px 5px;border-radius:4px;background:#f1f0ea;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em}.md pre{overflow:auto;padding:14px;border:1px solid #dcd7ce;border-radius:8px;background:#faf9f6}.md pre code{padding:0;background:transparent}.md blockquote{margin:0 0 1em;padding:2px 14px;border-left:3px solid #d97757;color:#57524a}.md a{color:#a44a2a}.md table{border-collapse:collapse;width:100%;margin:0 0 1em}.md th,.md td{padding:6px 10px;border:1px solid #dcd7ce;text-align:left}.md hr{margin:1.5em 0;border:0;border-top:1px solid #dcd7ce}.md img{max-width:100%;height:auto}';
+  var ARTIFACT_POPOUT_CSS = ':root,[data-theme="dark"]{color-scheme:dark;--po-bg:#0e0e0e;--po-surface:#161616;--po-line:rgba(255,255,255,.12);--po-ink:#f4f4f0;--po-muted:#8e8e88;--po-accent:#e89175}[data-theme="light"]{color-scheme:light;--po-bg:#f4f4f0;--po-surface:#ffffff;--po-line:rgba(14,14,14,.12);--po-ink:#0e0e0e;--po-muted:#62625d;--po-accent:#a44a2a}*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;flex-direction:column;background:var(--po-bg);color:var(--po-ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}.po-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:10px 14px;border-bottom:1px solid var(--po-line);background:var(--po-surface)}.po-kind{padding:2px 7px;border:1px solid rgba(217,119,87,.4);border-radius:5px;background:rgba(217,119,87,.12);color:var(--po-accent);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}.po-head h1{margin:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}.po-note{margin-left:auto;color:var(--po-muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;letter-spacing:.05em;text-transform:uppercase}.po-main{display:flex;flex:1;min-height:0;padding:10px}.po-main iframe{flex:1;width:100%;height:100%;border:1px solid var(--po-line);border-radius:10px;background:#ffffff}';
+
+  function artifactAttrEscape(text) {
+    return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function artifactBridgeScript() {
+    return '<script>(function(){' +
+      'function textOf(value){if(typeof value==="string")return value;if(value===undefined)return "undefined";if(value===null)return "null";if(typeof value==="number"||typeof value==="boolean")return String(value);if(value&&value.stack)return String(value.stack);try{return JSON.stringify(value);}catch(error){return String(value);}}' +
+      'function post(level,message,line,column){try{parent.postMessage({type:"proxima-artifact-console",level:level,message:String(message==null?"":message).slice(0,2000),line:Number(line)||0,column:Number(column)||0},"*");}catch(error){}}' +
+      'function joinArgs(args){var out=[];for(var i=0;i<args.length;i+=1)out.push(textOf(args[i]));return out.join(" ");}' +
+      'var levels=["log","info","warn","error"];' +
+      'for(var i=0;i<levels.length;i+=1){(function(level){var original=console[level];console[level]=function(){post(level,joinArgs(arguments),0,0);if(original){try{original.apply(console,arguments);}catch(error){}}}})(levels[i]);}' +
+      'window.addEventListener("error",function(event){if(event&&event.target&&event.target!==window&&(event.target.src||event.target.href)){post("error","Failed to load "+String(event.target.src||event.target.href).slice(0,300),0,0);return;}post("error",event&&event.message?String(event.message):"Script error",event&&event.lineno||0,event&&event.colno||0);},true);' +
+      'window.addEventListener("unhandledrejection",function(event){var reason=event&&event.reason;post("error","Unhandled rejection: "+(reason&&reason.message?String(reason.message):String(reason)),0,0);});' +
+      'document.addEventListener("keydown",function(event){if(event.key==="Escape"||event.key==="Esc"){try{parent.postMessage("proxima-artifact-escape","*");}catch(error){}}},true);' +
+      '})();</' + 'script>';
+  }
   function artifactEscapeBridge() {
-    return '<script>(function(){document.addEventListener("keydown",function(event){if(event.key==="Escape"||event.key==="Esc"){try{parent.postMessage("proxima-artifact-escape","*");}catch(error){}}},true);})();</' + 'script>';
+    return artifactBridgeScript();
   }
   function attachArtifactEscapeBridge(doc) {
     var text = String(doc || '');
     var bridge = artifactEscapeBridge();
-    var lower = text.toLowerCase();
-    var bodyEnd = lower.lastIndexOf('</body>');
-    if (bodyEnd !== -1) return text.slice(0, bodyEnd) + bridge + text.slice(bodyEnd);
-    var htmlEnd = lower.lastIndexOf('</html>');
-    if (htmlEnd !== -1) return text.slice(0, htmlEnd) + bridge + text.slice(htmlEnd);
-    return text + bridge;
+    var headMatch = /<head\b[^>]*>/i.exec(text);
+    if (headMatch) {
+      var at = headMatch.index + headMatch[0].length;
+      return text.slice(0, at) + bridge + text.slice(at);
+    }
+    var htmlMatch = /<html\b[^>]*>/i.exec(text);
+    if (htmlMatch) {
+      var at2 = htmlMatch.index + htmlMatch[0].length;
+      return text.slice(0, at2) + bridge + text.slice(at2);
+    }
+    return bridge + text;
+  }
+  function artifactInfoSrcDoc(artifact) {
+    var code = String((artifact && artifact.code) || '');
+    var kind = (artifact && artifact.kind) || 'text';
+    var title = artifactKindLabel(kind) + ' source preview';
+    var lines = artifactLineCount(code);
+    var stats = [lines + (lines === 1 ? ' line' : ' lines')];
+    if (kind === 'python') {
+      var defs = (code.match(/^\s*def\s+/gm) || []).length;
+      var classes = (code.match(/^\s*class\s+/gm) || []).length;
+      if (defs) stats.push(defs + (defs === 1 ? ' function' : ' functions'));
+      if (classes) stats.push(classes + (classes === 1 ? ' class' : ' classes'));
+      stats.push('Runs locally in the Python sandbox');
+    } else if (kind === 'scad') {
+      var modules = (code.match(/^\s*module\s+/gm) || []).length;
+      var params = (code.match(/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=/gm) || []).length;
+      if (modules) stats.push(modules + (modules === 1 ? ' module' : ' modules'));
+      if (params) stats.push(params + (params === 1 ? ' parameter' : ' parameters'));
+      stats.push('Compile to STL on the 3D CAD card');
+    }
+    var previewLines = code.split('\n').slice(0, 18).join('\n');
+    var chips = stats.map(function (item) { return '<span>' + escapeHtml(item) + '</span>'; }).join('');
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtml(title) + '</title><style>' + ARTIFACT_INFO_CSS + '</style></head><body><main class="pv"><p class="pv-kicker">' + escapeHtml(artifactKindLabel(kind)) + ' artifact</p><h1>' + escapeHtml((artifact && artifact.title) || title) + '</h1><div class="pv-chips">' + chips + '</div><pre class="pv-pre">' + escapeHtml(previewLines) + '</pre><p class="pv-note">Edit in the Code Editor. Changes re-render this preview as you type.</p></main></body></html>';
+  }
+  function artifactBinaryInfo(artifact) {
+    var name = (artifact && (artifact.name || artifactDownloadName(artifact))) || 'file.bin';
+    var meta = [artifactKindLabel((artifact && artifact.kind) || 'text'), artifact && artifact.size ? formatBytes(artifact.size) : '', 'Binary asset'].filter(Boolean).join(' · ');
+    return { name: name, meta: meta };
+  }
+  function artifactBinaryOnly(artifact) {
+    if (!artifact) return true;
+    if (artifact.code) return false;
+    if (artifact.kind === 'stl' || artifact.kind === 'pptx') return true;
+    if (artifact.readOnly) return true;
+    if (artifact.url) return true;
+    return false;
+  }
+  function artifactBinarySrcDoc(artifact) {
+    var info = artifactBinaryInfo(artifact);
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtml(info.name) + '</title><style>' + ARTIFACT_INFO_CSS + '</style></head><body><main class="pv"><p class="pv-kicker">Binary asset</p><h1>' + escapeHtml(info.name) + '</h1><div class="pv-chips"><span>' + escapeHtml(info.meta) + '</span></div><p class="pv-note">This file is stored by the Proxima host. Use Download File in the workbench to save it, then open it in the right app.</p></main></body></html>';
+  }
+  function artifactMarkdownSrcDoc(code) {
+    var holder = document.createElement('div');
+    artifactPreviewRender = true;
+    try { renderMarkdownInto(holder, String(code || '')); } finally { artifactPreviewRender = false; }
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Markdown preview</title><style>' + ARTIFACT_MD_CSS + '</style></head><body><article class="md">' + holder.innerHTML + '</article></body></html>';
   }
   function artifactPreviewSrcDoc(artifact) {
+    if (!artifact) return '';
     if (artifact.kind === 'svg') return attachArtifactEscapeBridge(artifactSvgSrcDoc(artifact.code));
     if (artifact.kind === 'mermaid') return attachArtifactEscapeBridge(buildMermaidSrcDoc(artifact.code));
+    if (artifact.kind === 'scad' || artifact.kind === 'python') return attachArtifactEscapeBridge(artifactInfoSrcDoc(artifact));
     return attachArtifactEscapeBridge(String(artifact.code || ''));
   }
 
-  /* ---- Panel state, controls, sandbox and resize ---- */
+  /* ---- Syntax highlighting ---- */
+  var ARTIFACT_HL_RULES = (function () {
+    function sticky(source, cls) { return { re: new RegExp(source, 'y'), cls: cls }; }
+    return {
+      markup: [
+        sticky('<!--[\\s\\S]*?-->', 'tok-com'),
+        sticky('<![A-Za-z][^>]*>', 'tok-com'),
+        sticky('<\\/?[A-Za-z][A-Za-z0-9:-]*', 'tok-tag'),
+        sticky('\\s+[A-Za-z_:@][A-Za-z0-9_.:@-]*(?=\\s*=)', 'tok-attr'),
+        sticky('"(?:[^"\\\\\\n]|\\\\.)*"', 'tok-str'),
+        sticky("'(?:[^'\\\\\\n]|\\\\.)*'", 'tok-str'),
+        sticky('\\/?>', 'tok-punc'),
+        sticky('&[A-Za-z0-9#]+;', 'tok-num'),
+        sticky('=', 'tok-punc')
+      ],
+      python: [
+        sticky('#.*', 'tok-com'),
+        sticky('"""[\\s\\S]*?"""', 'tok-str'),
+        sticky("'''[\\s\\S]*?'''", 'tok-str'),
+        sticky('"(?:[^"\\\\\\n]|\\\\.)*"', 'tok-str'),
+        sticky("'(?:[^'\\\\\\n]|\\\\.)*'", 'tok-str'),
+        sticky('@[A-Za-z_][A-Za-z0-9_.]*', 'tok-key'),
+        sticky('\\b(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|None|True|False|is|async|await|global|nonlocal|assert|del|match|case)\\b', 'tok-key'),
+        sticky('\\b\\d+(?:\\.\\d+)?\\b', 'tok-num')
+      ],
+      scad: [
+        sticky('//.*', 'tok-com'),
+        sticky('/\\*[\\s\\S]*?\\*/', 'tok-com'),
+        sticky('"(?:[^"\\\\\\n]|\\\\.)*"', 'tok-str'),
+        sticky('\\$(?:fn|fa|fs|t|vpr|vpt|vpd|vpf|children|preview|parent_module)\\b', 'tok-num'),
+        sticky('\\b(?:module|function|include|use|for|if|else|let|each|true|false|undef|difference|union|intersection|hull|minkowski|translate|rotate|scale|mirror|color|cube|sphere|cylinder|polyhedron|linear_extrude|rotate_extrude|offset|projection|circle|square|polygon|text)\\b', 'tok-key'),
+        sticky('\\b\\d+(?:\\.\\d+)?\\b', 'tok-num'),
+        sticky('[+\\-*/%=<>!?:;,.(){}\\[\\]]', 'tok-punc')
+      ],
+      mermaid: [
+        sticky('%%\\{?.*', 'tok-com'),
+        sticky('\\b(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|stateDiagram-v2|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph|subgraph|end|participant|actor|note|loop|alt|else|opt|par|and|activate|deactivate|title|section)\\b', 'tok-key'),
+        sticky('(?:-->>|-->|->>|---|==>|-\\.->|--x|--o|-\\.-|->|--\\)|-\\))', 'tok-punc'),
+        sticky('"[^"\\n]*"', 'tok-str'),
+        sticky('\\|[^|\\n]*\\|', 'tok-attr'),
+        sticky('\\b\\d+(?:\\.\\d+)?\\b', 'tok-num')
+      ],
+      markdownInline: [
+        sticky('`[^`\\n]+`', 'tok-str'),
+        sticky('\\*\\*[^*\\n]+\\*\\*', 'tok-key'),
+        sticky('__[^_\\n]+__', 'tok-key'),
+        sticky('\\[[^\\]\\n]+\\]\\([^)\\n]+\\)', 'tok-link'),
+        sticky('[*_][^*_\\n]+[*_]', 'tok-key')
+      ]
+    };
+  })();
+  function artifactHighlightFamily(kind) {
+    var key = String(kind || '').toLowerCase();
+    if (key === 'html' || key === 'htm' || key === 'svg') return 'markup';
+    if (key === 'python' || key === 'py') return 'python';
+    if (key === 'scad' || key === 'openscad') return 'scad';
+    if (key === 'mermaid' || key === 'mmd') return 'mermaid';
+    if (key === 'markdown' || key === 'md') return 'markdown';
+    return 'plain';
+  }
+  function highlightArtifactWithRules(text, rules) {
+    var out = '';
+    var plain = '';
+    var i = 0;
+    while (i < text.length) {
+      var matched = null;
+      for (var r = 0; r < rules.length; r += 1) {
+        var rule = rules[r];
+        rule.re.lastIndex = i;
+        var m = rule.re.exec(text);
+        if (m && m[0].length) { matched = { rule: rule, text: m[0] }; break; }
+      }
+      if (matched) {
+        if (plain) { out += escapeHtml(plain); plain = ''; }
+        out += '<span class="' + matched.rule.cls + '">' + escapeHtml(matched.text) + '</span>';
+        i += matched.text.length;
+      } else {
+        plain += text.charAt(i);
+        i += 1;
+      }
+    }
+    if (plain) out += escapeHtml(plain);
+    return out;
+  }
+  function highlightArtifactMarkdownLine(line) {
+    var text = String(line == null ? '' : line);
+    if (/^\s{0,3}(`{3,}|~{3,})/.test(text)) return '<span class="tok-punc">' + escapeHtml(text) + '</span>';
+    var heading = /^(\s{0,3}#{1,6})(\s+)(.*)$/.exec(text);
+    if (heading) return '<span class="tok-head">' + escapeHtml(heading[1]) + '</span>' + escapeHtml(heading[2]) + '<span class="tok-head">' + escapeHtml(heading[3]) + '</span>';
+    var quote = /^(\s{0,3}>\s?)(.*)$/.exec(text);
+    if (quote) return '<span class="tok-punc">' + escapeHtml(quote[1]) + '</span><span class="tok-com">' + escapeHtml(quote[2]) + '</span>';
+    var list = /^(\s*(?:[-*+]|\d+\.)\s+)(.*)$/.exec(text);
+    if (list) return '<span class="tok-punc">' + escapeHtml(list[1]) + '</span>' + highlightArtifactWithRules(list[2], ARTIFACT_HL_RULES.markdownInline);
+    return highlightArtifactWithRules(text, ARTIFACT_HL_RULES.markdownInline);
+  }
+  function highlightArtifactLine(line, family) {
+    var text = String(line == null ? '' : line);
+    if (family === 'markdown') return highlightArtifactMarkdownLine(text);
+    var rules = ARTIFACT_HL_RULES[family];
+    if (!rules || !rules.length) return escapeHtml(text);
+    return highlightArtifactWithRules(text, rules);
+  }
+  function highlightArtifactCode(code, kind) {
+    var family = artifactHighlightFamily(kind);
+    var source = String(code == null ? '' : code).replace(/\r\n?/g, '\n');
+    var lines = source.split('\n');
+    var html = lines.map(function (line) { return highlightArtifactLine(line, family); }).join('\n');
+    if (source.charAt(source.length - 1) === '\n') html += ' ';
+    return html;
+  }
+
+  /* ---- Version diffs ---- */
+  function diffArtifactLines(oldCode, newCode) {
+    var oldText = String(oldCode == null ? '' : oldCode).replace(/\r\n?/g, '\n');
+    var newText = String(newCode == null ? '' : newCode).replace(/\r\n?/g, '\n');
+    var b = newText.split('\n');
+    if (!oldText) {
+      return b.map(function (line, index) { return { type: 'add', text: line, oldNo: null, newNo: index + 1 }; });
+    }
+    var a = oldText.split('\n');
+    if (!newText) {
+      return a.map(function (line, index) { return { type: 'del', text: line, oldNo: index + 1, newNo: null }; });
+    }
+    var start = 0;
+    var aEnd = a.length - 1;
+    var bEnd = b.length - 1;
+    while (start <= aEnd && start <= bEnd && a[start] === b[start]) start += 1;
+    while (aEnd >= start && bEnd >= start && a[aEnd] === b[bEnd]) { aEnd -= 1; bEnd -= 1; }
+    var out = [];
+    var p;
+    for (p = 0; p < start; p += 1) out.push({ type: 'same', text: a[p], oldNo: p + 1, newNo: p + 1 });
+    var midA = a.slice(start, aEnd + 1);
+    var midB = b.slice(start, bEnd + 1);
+    var n = midA.length;
+    var m = midB.length;
+    if (!n || !m || n * m > 400000) {
+      midA.forEach(function (line, idx) { out.push({ type: 'del', text: line, oldNo: start + idx + 1, newNo: null }); });
+      midB.forEach(function (line, idx) { out.push({ type: 'add', text: line, oldNo: null, newNo: start + idx + 1 }); });
+    } else {
+      var table = [];
+      var i;
+      var j;
+      for (i = 0; i <= n; i += 1) table.push(new Int32Array(m + 1));
+      for (i = n - 1; i >= 0; i -= 1) {
+        for (j = m - 1; j >= 0; j -= 1) {
+          table[i][j] = midA[i] === midB[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+        }
+      }
+      var x = 0;
+      var y = 0;
+      while (x < n && y < m) {
+        if (midA[x] === midB[y]) {
+          out.push({ type: 'same', text: midA[x], oldNo: start + x + 1, newNo: start + y + 1 });
+          x += 1; y += 1;
+        } else if (table[x + 1][y] >= table[x][y + 1]) {
+          out.push({ type: 'del', text: midA[x], oldNo: start + x + 1, newNo: null });
+          x += 1;
+        } else {
+          out.push({ type: 'add', text: midB[y], oldNo: null, newNo: start + y + 1 });
+          y += 1;
+        }
+      }
+      while (x < n) { out.push({ type: 'del', text: midA[x], oldNo: start + x + 1, newNo: null }); x += 1; }
+      while (y < m) { out.push({ type: 'add', text: midB[y], oldNo: null, newNo: start + y + 1 }); y += 1; }
+    }
+    var tail = a.length - (aEnd + 1);
+    for (p = 0; p < tail; p += 1) out.push({ type: 'same', text: a[aEnd + 1 + p], oldNo: aEnd + 2 + p, newNo: bEnd + 2 + p });
+    return out;
+  }
+  function artifactDiffStats(rows) {
+    var additions = 0;
+    var deletions = 0;
+    rows.forEach(function (row) {
+      if (row.type === 'add') additions += 1;
+      else if (row.type === 'del') deletions += 1;
+    });
+    return { additions: additions, deletions: deletions };
+  }
+  function artifactDiffHtml(rows) {
+    var changed = [];
+    rows.forEach(function (row, index) { if (row.type !== 'same') changed.push(index); });
+    if (!changed.length) return '<p class="artifact-diff-empty">No line changes against the previous version.</p>';
+    var visible = {};
+    var context = 3;
+    changed.forEach(function (index) {
+      for (var k = Math.max(0, index - context); k <= Math.min(rows.length - 1, index + context); k += 1) visible[k] = true;
+    });
+    var html = '';
+    var skipped = 0;
+    var lastIndex = -1;
+    function flushSkip() {
+      if (skipped > 0) {
+        html += '<div class="diff-row is-skip"><span class="diff-no"></span><span class="diff-no"></span><span class="diff-sign">…</span><span class="diff-text">' + skipped + ' unchanged ' + (skipped === 1 ? 'line' : 'lines') + '</span></div>';
+        skipped = 0;
+      }
+    }
+    rows.forEach(function (row, index) {
+      if (!visible[index]) { skipped += 1; return; }
+      flushSkip();
+      if (lastIndex !== -1 && index > lastIndex + 1) {
+        // gap already reported by flushSkip
+      }
+      lastIndex = index;
+      var cls = row.type === 'add' ? 'is-add' : row.type === 'del' ? 'is-del' : 'is-same';
+      var sign = row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' ';
+      var text = row.text === '' ? ' ' : escapeHtml(row.text);
+      html += '<div class="diff-row ' + cls + '"><span class="diff-no">' + (row.oldNo == null ? '' : row.oldNo) + '</span><span class="diff-no">' + (row.newNo == null ? '' : row.newNo) + '</span><span class="diff-sign">' + sign + '</span><span class="diff-text">' + text + '</span></div>';
+    });
+    flushSkip();
+    return html;
+  }
+
+  /* ---- Console capture ---- */
+  function resetArtifactConsole() {
+    artState.console = [];
+    renderArtifactConsole();
+  }
+  function addArtifactConsoleEntry(entry) {
+    var list = artState.console;
+    var last = list.length ? list[list.length - 1] : null;
+    if (last && last.level === entry.level && last.message === entry.message && last.line === entry.line && last.column === entry.column && (entry.time - last.time) < 900) {
+      last.count += 1;
+      last.time = entry.time;
+    } else {
+      list.push(entry);
+      if (list.length > ARTIFACT_CONSOLE_LIMIT) list.shift();
+    }
+    renderArtifactConsole();
+  }
+  function artifactConsoleCounts() {
+    var counts = { error: 0, warn: 0, info: 0, log: 0 };
+    (artState.console || []).forEach(function (entry) {
+      if (!entry) return;
+      var key = counts[entry.level] == null ? 'log' : entry.level;
+      counts[key] += entry.count || 1;
+    });
+    return counts;
+  }
+  function artifactTimeLabel(ts) {
+    try {
+      if (!ts) return '';
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (error) { return ''; }
+  }
+  function renderArtifactConsole() {
+    var entries = artState.console || [];
+    var counts = artifactConsoleCounts();
+    var parts = [];
+    if (counts.error) parts.push(counts.error + (counts.error === 1 ? ' error' : ' errors'));
+    if (counts.warn) parts.push(counts.warn + (counts.warn === 1 ? ' warning' : ' warnings'));
+    if (counts.info) parts.push(counts.info + ' info');
+    if (counts.log) parts.push(counts.log + (counts.log === 1 ? ' log' : ' logs'));
+    if (artConsoleCountsEl) artConsoleCountsEl.textContent = parts.length ? parts.join(' · ') : 'No output';
+    if (artConsoleBadgeEl) {
+      var alertCount = counts.error || counts.warn;
+      artConsoleBadgeEl.hidden = !alertCount;
+      artConsoleBadgeEl.textContent = alertCount ? String(alertCount) : '';
+      artConsoleBadgeEl.classList.toggle('is-warn', !counts.error && !!counts.warn);
+    }
+    if (artPanelEl) {
+      var consoleTab = artPanelEl.querySelector('.artifact-seg-btn[data-artifact-view="console"]');
+      if (consoleTab) consoleTab.setAttribute('aria-label', 'Console / Errors' + (counts.error ? ', ' + counts.error + (counts.error === 1 ? ' error' : ' errors') : counts.warn ? ', ' + counts.warn + (counts.warn === 1 ? ' warning' : ' warnings') : ', no errors'));
+    }
+    if (artConsoleClearEl) artConsoleClearEl.disabled = !entries.length;
+    if (!artConsoleListEl) return;
+    clear(artConsoleListEl);
+    if (!entries.length) {
+      artConsoleListEl.appendChild(el('p', 'artifact-console-empty', 'No console output yet. Open Live Preview or edit code to run the artifact in the sandbox.'));
+      return;
+    }
+    entries.forEach(function (entry) {
+      var level = entry.level === 'error' || entry.level === 'warn' || entry.level === 'info' ? entry.level : 'log';
+      var row = el('div', 'artifact-console-row is-' + level);
+      row.appendChild(el('span', 'artifact-console-level', level === 'warn' ? 'WARN' : level.toUpperCase()));
+      var msg = el('span', 'artifact-console-msg', String(entry.message || '(empty)') + (entry.count > 1 ? '  ×' + entry.count : ''));
+      msg.title = String(entry.message || '');
+      row.appendChild(msg);
+      var srcText = entry.line ? 'L' + entry.line + (entry.column ? ':' + entry.column : '') : artifactTimeLabel(entry.time);
+      row.appendChild(el('span', 'artifact-console-src', srcText));
+      artConsoleListEl.appendChild(row);
+    });
+    artConsoleListEl.scrollTop = artConsoleListEl.scrollHeight;
+  }
+  function artifactConsoleProblems() {
+    var errors = [];
+    var warnings = [];
+    (artState.console || []).forEach(function (entry) {
+      if (!entry) return;
+      if (entry.level === 'error') errors.push(entry);
+      else if (entry.level === 'warn') warnings.push(entry);
+    });
+    function totalOf(list) { return list.reduce(function (sum, item) { return sum + (item.count || 1); }, 0); }
+    if (errors.length) return { level: 'error', entries: errors, total: totalOf(errors) };
+    if (warnings.length) return { level: 'warning', entries: warnings, total: totalOf(warnings) };
+    return null;
+  }
+  function artifactConsoleOwnerKey(artifact, code) {
+    if (!artifact) return '';
+    return (artifact.seriesId || artifact.id || '') + ':' + artifactHash(String(code || ''));
+  }
+  function setArtifactConsoleTarget(target, docKey, ownerKey, forceReset) {
+    var nextTarget = target || null;
+    var nextKey = docKey || '';
+    var nextOwner = ownerKey || '';
+    var changed = artState.consoleFrame !== nextTarget || artState.consoleDocKey !== nextKey || artState.consoleOwner !== nextOwner || !!forceReset;
+    artState.consoleFrame = nextTarget;
+    artState.consoleDocKey = nextKey;
+    artState.consoleOwner = nextOwner;
+    if (changed) resetArtifactConsole();
+  }
+  function isActiveArtifactConsoleSource(source) {
+    if (!source) return false;
+    if (artState.consoleFrame && artState.consoleFrame.contentWindow === source) return true;
+    if (artState.view === 'preview' && artFrameEl && !artFrameEl.hidden && artFrameEl.contentWindow === source) return true;
+    if (artState.view === 'code' && artLiveFrameEl && !artLiveFrameEl.hidden && artLiveFrameEl.contentWindow === source) return true;
+    return false;
+  }
+
+  /* ---- Preview rendering ---- */
+  function detachArtifactFrame(frame) {
+    if (!frame) return;
+    frame.hidden = true;
+    if (frame.getAttribute('srcdoc') !== null) frame.removeAttribute('srcdoc');
+    frame.__artifactDoc = null;
+  }
+  function loadArtifactFrame(frame, doc, title) {
+    if (!frame) return false;
+    frame.hidden = false;
+    var loaded = false;
+    if (frame.__artifactDoc !== doc) {
+      frame.__artifactDoc = doc;
+      frame.setAttribute('srcdoc', doc);
+      loaded = true;
+    }
+    if (title) frame.title = title;
+    return loaded;
+  }
+  function clearArtifactPreviewFrame() {
+    detachArtifactFrame(artFrameEl);
+  }
+  function clearArtifactLiveFrame() {
+    detachArtifactFrame(artLiveFrameEl);
+  }
+  function renderArtifactPreview(artifact) {
+    if (!artifact) return;
+    var code = artifact.code || '';
+    var owner = artifactConsoleOwnerKey(artifact, code);
+    if (artifactBinaryOnly(artifact)) {
+      detachArtifactFrame(artFrameEl);
+      if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
+      if (artBinaryEl) {
+        var info = artifactBinaryInfo(artifact);
+        artBinaryEl.hidden = false;
+        if (artBinaryNameEl) artBinaryNameEl.textContent = info.name;
+        if (artBinaryMetaEl) artBinaryMetaEl.textContent = info.meta;
+      }
+      setArtifactConsoleTarget(null, 'binary:' + artifact.id + ':' + (artifact.url || artifact.name || ''), owner, false);
+      return;
+    }
+    if (artBinaryEl) artBinaryEl.hidden = true;
+    if (artifact.kind === 'markdown') {
+      detachArtifactFrame(artFrameEl);
+      if (artMarkdownEl) {
+        artMarkdownEl.hidden = false;
+        artifactPreviewRender = true;
+        try { renderMarkdownInto(artMarkdownEl, code); } finally { artifactPreviewRender = false; }
+      }
+      setArtifactConsoleTarget(null, 'md:' + artifact.id + ':' + artifactHash(code), owner, false);
+      return;
+    }
+    if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
+    var doc = artifactPreviewSrcDoc({ id: artifact.id, kind: artifact.kind, code: code, title: artifact.title });
+    var loaded = loadArtifactFrame(artFrameEl, doc, (artifact.title || 'Artifact') + ' preview');
+    setArtifactConsoleTarget(artFrameEl, 'f:' + artifact.kind + ':' + artifactHash(doc) + ':' + doc.length, owner, loaded);
+  }
+  function renderArtifactLivePreview(artifact, readOnly) {
+    if (!artifact) return;
+    var code = readOnly ? '' : (artState.dirty ? artState.draftCode : (artifact.code || ''));
+    var owner = artifactConsoleOwnerKey(artifact, code);
+    if (readOnly || artifactBinaryOnly(artifact)) {
+      detachArtifactFrame(artLiveFrameEl);
+      if (artLiveMarkdownEl) { artLiveMarkdownEl.hidden = true; clear(artLiveMarkdownEl); }
+      if (artLiveBinaryEl) {
+        artLiveBinaryEl.hidden = false;
+        if (artLiveBinaryNameEl) artLiveBinaryNameEl.textContent = artifactBinaryInfo(artifact).name;
+      }
+      setArtifactConsoleTarget(null, 'lbinary:' + artifact.id, owner, false);
+      return;
+    }
+    if (artLiveBinaryEl) artLiveBinaryEl.hidden = true;
+    if (artifact.kind === 'markdown') {
+      detachArtifactFrame(artLiveFrameEl);
+      if (artLiveMarkdownEl) {
+        artLiveMarkdownEl.hidden = false;
+        artifactPreviewRender = true;
+        try { renderMarkdownInto(artLiveMarkdownEl, code); } finally { artifactPreviewRender = false; }
+      }
+      setArtifactConsoleTarget(null, 'lmd:' + artifact.id + ':' + artifactHash(code), owner, false);
+      return;
+    }
+    if (artLiveMarkdownEl) { artLiveMarkdownEl.hidden = true; clear(artLiveMarkdownEl); }
+    var doc = artifactPreviewSrcDoc({ id: artifact.id, kind: artifact.kind, code: code, title: artifact.title });
+    var loaded = loadArtifactFrame(artLiveFrameEl, doc, (artifact.title || 'Artifact') + ' live preview');
+    setArtifactConsoleTarget(artLiveFrameEl, 'lf:' + artifact.kind + ':' + artifactHash(doc) + ':' + doc.length, owner, loaded);
+  }
+
+  /* ---- Code editor, versions and live updates ---- */
+  function artifactVersionEntry(artifact, index) {
+    if (!artifact || !Array.isArray(artifact.versions) || !artifact.versions.length) return null;
+    var idx = Math.max(0, Math.min(artifact.versions.length - 1, Number(index) || 0));
+    return artifact.versions[idx] || artifact.versions[0];
+  }
+  function artifactCommittedCode() {
+    var entry = artifactVersionEntry(artState.current, (artState.current && artState.current.versionIndex) || 0);
+    return entry ? (entry.code || '') : ((artState.current && artState.current.code) || '');
+  }
+  function artifactSourceLabel(source) {
+    if (source === 'edit') return 'Edited';
+    if (source === 'ai-patch') return 'AI patch';
+    if (source === 'initial') return 'Initial';
+    return 'Saved';
+  }
+  function syncArtifactEditorScroll() {
+    if (!artCodeEditorEl) return;
+    if (artEditorHighlightEl) {
+      artEditorHighlightEl.scrollTop = artCodeEditorEl.scrollTop;
+      artEditorHighlightEl.scrollLeft = artCodeEditorEl.scrollLeft;
+    }
+    if (artEditorLinesEl) artEditorLinesEl.scrollTop = artCodeEditorEl.scrollTop;
+  }
+  function renderArtifactEditorText(code) {
+    var text = String(code == null ? '' : code);
+    if (artCodeContentEl) artCodeContentEl.innerHTML = highlightArtifactCode(text, artState.current ? artState.current.kind : '');
+    if (artEditorLinesEl) {
+      var count = artifactLineCount(text);
+      var nums = [];
+      for (var i = 1; i <= count; i += 1) nums.push(String(i));
+      artEditorLinesEl.textContent = nums.join('\n');
+    }
+    syncArtifactEditorScroll();
+  }
+  function syncArtifactEditStatus() {
+    if (!artEditStatusEl) return;
+    var artifact = artState.current;
+    if (!artifact) { artEditStatusEl.textContent = 'Saved'; artEditStatusEl.dataset.state = 'saved'; return; }
+    if (artifactIsReadOnly(artifact) || artifactBinaryOnly(artifact)) {
+      artEditStatusEl.textContent = 'Read-only asset · download to edit';
+      artEditStatusEl.dataset.state = 'saved';
+      return;
+    }
+    if (artState.dirty) {
+      var lines = artifactLineCount(artState.draftCode);
+      artEditStatusEl.textContent = 'Editing · ' + lines + (lines === 1 ? ' line' : ' lines') + ' · auto-save on pause';
+      artEditStatusEl.dataset.state = 'dirty';
+      return;
+    }
+    var idx = artifact.versionIndex || 0;
+    artEditStatusEl.textContent = 'Saved as v' + (idx + 1) + ' · live preview in sync';
+    artEditStatusEl.dataset.state = 'saved';
+  }
+  function syncArtifactEditor(artifact, readOnly) {
+    if (!artCodeEditorEl) return;
+    var blockEdit = !!readOnly || artifactBinaryOnly(artifact);
+    var code = blockEdit ? '' : (artState.dirty ? artState.draftCode : (artifact.code || ''));
+    if (artCodeEditorEl.value !== code) artCodeEditorEl.value = code;
+    if (!blockEdit && !artState.dirty) artState.draftCode = code;
+    artCodeEditorEl.readOnly = blockEdit;
+    artCodeEditorEl.setAttribute('aria-readonly', blockEdit ? 'true' : 'false');
+    if (artEditorReadonlyEl) artEditorReadonlyEl.hidden = !blockEdit;
+    if (artEditorShellEl) artEditorShellEl.classList.toggle('is-readonly', blockEdit);
+    var kindNode = $('artifact-editor-kind');
+    if (kindNode) kindNode.textContent = artifact.kindLabel || artifactKindLabel(artifact.kind);
+    artCodeEditorEl.setAttribute('aria-label', blockEdit ? 'Artifact has no editable source' : 'Edit ' + (artifact.kindLabel || artifactKindLabel(artifact.kind)) + ' code');
+    renderArtifactEditorText(code);
+    syncArtifactEditStatus();
+  }
+  function persistArtifactChat() {
+    var chat = getActiveChat();
+    if (!chat) return;
+    chat.updatedAt = Date.now();
+    persistChats();
+  }
+  function reloadArtifactFromChat() {
+    var chat = getActiveChat();
+    if (!chat || !artState.current) return;
+    var list = collectConversationArtifacts(chat);
+    var current = null;
+    if (artState.current.seriesId) current = findArtifactInList(list, { seriesId: artState.current.seriesId });
+    if (!current) current = findArtifactInList(list, artState.current);
+    if (!current) return;
+    artState.list = list;
+    artState.current = current;
+    artState.seriesId = current.seriesId || current.id;
+    artState.versionIndex = current.versionIndex || 0;
+    if (!artState.dirty) artState.draftCode = current.code || '';
+    syncArtifactPanel();
+  }
+  function commitArtifactDraft(reason) {
+    if (artState.editTimer) { window.clearTimeout(artState.editTimer); artState.editTimer = 0; }
+    var artifact = artState.current;
+    var chat = getActiveChat();
+    if (!artifact || !chat) return false;
+    if (!artState.dirty) { syncArtifactEditStatus(); return false; }
+    if (artifactIsReadOnly(artifact) || artifactBinaryOnly(artifact)) { artState.dirty = false; syncArtifactEditStatus(); return false; }
+    var series = ensureArtifactSeries(chat, artifact);
+    if (!series) return false;
+    var draft = String(artState.draftCode == null ? '' : artState.draftCode);
+    var now = Date.now();
+    var session = artState.editSession;
+    var sessionIndex = session && session.versionIndex !== null && session.versionIndex !== undefined ? session.versionIndex : -1;
+    var lastIndex = series.versions.length - 1;
+    var amended = false;
+    if (sessionIndex >= 0 && sessionIndex === lastIndex && series.activeVersion === sessionIndex && series.versions[sessionIndex] && series.versions[sessionIndex].source === 'edit') {
+      var previousVersion = series.versions[sessionIndex - 1];
+      if (previousVersion && previousVersion.code === draft) {
+        series.versions.splice(sessionIndex, 1);
+        series.activeVersion = lastIndex - 1;
+        if (session) session.versionIndex = null;
+      } else if (series.versions[sessionIndex].code !== draft) {
+        series.versions[sessionIndex].code = draft;
+        series.versions[sessionIndex].artifactId = artifactIdFor(series.kind, draft);
+        series.versions[sessionIndex].createdAt = now;
+        amended = true;
+      }
+    } else {
+      var activeVersion = series.versions[series.activeVersion] || series.versions[series.versions.length - 1];
+      if (!activeVersion || activeVersion.code !== draft) {
+        var entry = {
+          version: series.versions.length + 1,
+          code: draft,
+          createdAt: now,
+          source: 'edit',
+          artifactId: artifactIdFor(series.kind, draft),
+          sourceMessageId: null,
+          messageId: artifact.messageId || null,
+          label: 'Edited'
+        };
+        series.versions.push(entry);
+        series.activeVersion = series.versions.length - 1;
+        if (session) session.versionIndex = series.activeVersion;
+      }
+    }
+    series.updatedAt = now;
+    chat.updatedAt = now;
+    persistChats();
+    var list = collectConversationArtifacts(chat);
+    var current = findArtifactInList(list, { seriesId: series.id });
+    if (current) {
+      artState.list = list;
+      artState.current = current;
+      artState.versionIndex = current.versionIndex || 0;
+      artState.seriesId = current.seriesId || current.id;
+      artState.draftCode = current.code || draft;
+      artState.dirty = false;
+    }
+    if (reason === 'auto' || reason === 'blur' || reason === 'flush') {
+      syncArtifactPanel();
+    }
+    return true;
+  }
+  function flushArtifactEdits() {
+    if (artState.editTimer) { window.clearTimeout(artState.editTimer); artState.editTimer = 0; }
+    if (artState.previewTimer) { window.clearTimeout(artState.previewTimer); artState.previewTimer = 0; }
+    if (artState.open && artState.current && artState.dirty) commitArtifactDraft('flush');
+    artState.editSession = null;
+    syncArtifactEditStatus();
+  }
+  function endArtifactEditSession(commit) {
+    if (artState.editTimer) { window.clearTimeout(artState.editTimer); artState.editTimer = 0; }
+    if (artState.previewTimer) { window.clearTimeout(artState.previewTimer); artState.previewTimer = 0; }
+    if (commit && artState.open && artState.current && artState.dirty) commitArtifactDraft('blur');
+    artState.editSession = null;
+    syncArtifactEditStatus();
+  }
+  function onArtifactEditorInput() {
+    if (!artCodeEditorEl || !artState.current || !artState.open) return;
+    if (artifactIsReadOnly(artState.current) || artifactBinaryOnly(artState.current)) return;
+    if (!artState.editSession) artState.editSession = { versionIndex: null };
+    var value = artCodeEditorEl.value;
+    artState.draftCode = value;
+    artState.dirty = value !== artifactCommittedCode();
+    renderArtifactEditorText(value);
+    syncArtifactEditStatus();
+    if (artState.previewTimer) window.clearTimeout(artState.previewTimer);
+    artState.previewTimer = window.setTimeout(function () {
+      artState.previewTimer = 0;
+      if (!artState.open || artState.view !== 'code' || !artState.current) return;
+      renderArtifactLivePreview(artState.current, false);
+    }, 90);
+    if (artState.editTimer) window.clearTimeout(artState.editTimer);
+    artState.editTimer = 0;
+    if (artState.dirty) {
+      artState.editTimer = window.setTimeout(function () {
+        artState.editTimer = 0;
+        if (artState.open && artState.dirty) commitArtifactDraft('auto');
+        else syncArtifactEditStatus();
+      }, 900);
+    }
+  }
+  function selectArtifactVersion(rawIndex, fromScrub) {
+    if (!artState.open || !artState.current) return;
+    var index = Math.floor(Number(rawIndex));
+    if (!isFinite(index)) return;
+    var artifact = artState.current;
+    var versions = Array.isArray(artifact.versions) ? artifact.versions : [];
+    if (!versions.length) return;
+    index = Math.max(0, Math.min(versions.length - 1, index));
+    if (artState.dirty) flushArtifactEdits();
+    artifact = artState.current;
+    if (!artifact) return;
+    versions = Array.isArray(artifact.versions) ? artifact.versions : [];
+    if (!versions.length) return;
+    index = Math.max(0, Math.min(versions.length - 1, index));
+    var chat = getActiveChat();
+    if (!chat) return;
+    var series = ensureArtifactSeries(chat, artifact);
+    if (!series) return;
+    artState.editSession = null;
+    series.activeVersion = index;
+    if (!fromScrub) persistArtifactChat();
+    reloadArtifactFromChat();
+    if (!fromScrub) announce('Showing version ' + (index + 1) + ' of ' + series.versions.length + '.');
+  }
+  function toggleArtifactDiff() {
+    if (!artState.open || !artState.current) return;
+    flushArtifactEdits();
+    artState.diffOpen = !artState.diffOpen;
+    if (artState.diffOpen && artState.view !== 'code') artState.view = 'code';
+    syncArtifactPanel();
+    announce(artState.diffOpen ? 'Version diff shown.' : 'Version diff hidden.');
+  }
+
+  /* ---- Panel chrome ---- */
+  function artifactViewportLabel(mode) {
+    if (mode === 'tablet') return 'Tablet · 768 px';
+    if (mode === 'mobile') return 'Mobile · 375 px';
+    return 'Desktop · 100%';
+  }
+  function syncArtifactWideState() {
+    if (!artPanelEl) return;
+    var wide = isArtifactOverlay() ? (window.innerWidth || 0) >= 760 : (artState.width || 0) >= ARTIFACT_WIDE_MIN;
+    artPanelEl.classList.toggle('is-wide', !!wide);
+  }
+  function onArtifactTabKeydown(event) {
+    if (!artTabsEl) return;
+    var currentTab = event.target && event.target.closest ? event.target.closest('.artifact-tab') : null;
+    if (!currentTab || !artTabsEl.contains(currentTab)) return;
+    var tabs = Array.prototype.slice.call(artTabsEl.querySelectorAll('.artifact-tab'));
+    if (!tabs.length) return;
+    var index = tabs.indexOf(currentTab);
+    if (index === -1) return;
+    var next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    var target = tabs[next];
+    if (!target) return;
+    var targetId = target.dataset.artifactId;
+    if (targetId) switchArtifactTab(targetId);
+    var focusTarget = document.getElementById('artifact-tab-' + next);
+    if (focusTarget) { try { focusTarget.focus({ preventScroll: true }); } catch (error) { try { focusTarget.focus(); } catch (e2) {} } }
+  }
+  function artifactTabSpecs(list) {
+    var baseLabels = list.map(function (item) { return (item.title || 'Artifact'); });
+    var labelCounts = {};
+    baseLabels.forEach(function (label) { labelCounts[label] = (labelCounts[label] || 0) + 1; });
+    var labelSeen = {};
+    return list.map(function (item, index) {
+      var base = baseLabels[index];
+      var count = labelCounts[base] || 1;
+      labelSeen[base] = (labelSeen[base] || 0) + 1;
+      var title = base + (count > 1 ? ' #' + labelSeen[base] : '');
+      var kindLabel = item.kindLabel || artifactKindLabel(item.kind);
+      return {
+        id: item.id,
+        kindLabel: kindLabel,
+        title: title,
+        label: kindLabel + ' · ' + title,
+        versionLabel: (item.versionCount || 1) > 1 ? 'v' + item.versionCount : '',
+        selected: !!(artState.current && item.id === artState.current.id)
+      };
+    });
+  }
+  function syncArtifactTabs() {
+    if (!artTabsEl) return;
+    var list = artState.list || [];
+    if (list.length <= 1) {
+      if (artTabsEl.firstChild) clear(artTabsEl);
+      artTabsEl.hidden = true;
+      return;
+    }
+    artTabsEl.hidden = false;
+    var specs = artifactTabSpecs(list);
+    var existing = Array.prototype.slice.call(artTabsEl.querySelectorAll('.artifact-tab'));
+    var matches = existing.length === specs.length;
+    if (matches) {
+      for (var i = 0; i < specs.length; i += 1) {
+        if (existing[i].dataset.artifactId !== specs[i].id) { matches = false; break; }
+      }
+    }
+    if (!matches) {
+      clear(artTabsEl);
+      specs.forEach(function (spec, index) {
+        var tab = el('button', 'artifact-tab');
+        tab.type = 'button';
+        tab.id = 'artifact-tab-' + index;
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-controls', 'artifact-stage');
+        tab.dataset.artifactId = spec.id;
+        tab.appendChild(el('span', 'artifact-tab-kind'));
+        tab.appendChild(el('span', 'artifact-tab-title'));
+        tab.appendChild(el('span', 'artifact-tab-count'));
+        artTabsEl.appendChild(tab);
+      });
+      existing = Array.prototype.slice.call(artTabsEl.querySelectorAll('.artifact-tab'));
+    }
+    specs.forEach(function (spec, index) {
+      var tab = existing[index];
+      if (!tab) return;
+      tab.id = 'artifact-tab-' + index;
+      tab.dataset.artifactId = spec.id;
+      tab.setAttribute('aria-selected', spec.selected ? 'true' : 'false');
+      tab.tabIndex = spec.selected ? 0 : -1;
+      tab.title = spec.label;
+      tab.classList.toggle('is-active', spec.selected);
+      var kindNode = tab.querySelector('.artifact-tab-kind');
+      if (kindNode) kindNode.textContent = spec.kindLabel;
+      var titleNode = tab.querySelector('.artifact-tab-title');
+      if (titleNode) titleNode.textContent = spec.title;
+      var countNode = tab.querySelector('.artifact-tab-count');
+      if (countNode) {
+        if (spec.versionLabel) {
+          countNode.textContent = spec.versionLabel;
+          countNode.hidden = false;
+        } else {
+          countNode.textContent = '';
+          countNode.hidden = true;
+        }
+      }
+    });
+  }
+  function syncArtifactVersionBar(artifact) {
+    var versions = Array.isArray(artifact.versions) ? artifact.versions : [];
+    var count = versions.length || 1;
+    var index = Math.max(0, Math.min(count - 1, artifact.versionIndex || 0));
+    if (artVersionsEl) {
+      var chips = Array.prototype.slice.call(artVersionsEl.querySelectorAll('.artifact-version-chip'));
+      if (!versions.length) {
+        if (chips.length !== 1 || chips[0].tagName !== 'SPAN') {
+          clear(artVersionsEl);
+          var only = el('span', 'artifact-version-chip is-active', 'v1');
+          only.setAttribute('aria-pressed', 'true');
+          artVersionsEl.appendChild(only);
+        }
+      } else {
+        if (chips.some(function (chip) { return chip.tagName !== 'BUTTON'; })) { clear(artVersionsEl); chips = []; }
+        while (chips.length < versions.length) {
+          var chip = el('button', 'artifact-version-chip');
+          chip.type = 'button';
+          chip.dataset.versionIndex = String(chips.length);
+          artVersionsEl.appendChild(chip);
+          chips.push(chip);
+        }
+        while (chips.length > versions.length) {
+          var extra = chips.pop();
+          if (extra && extra.parentNode) extra.parentNode.removeChild(extra);
+        }
+        versions.forEach(function (version, i) {
+          var node = chips[i];
+          if (!node) return;
+          node.dataset.versionIndex = String(i);
+          node.textContent = 'v' + (i + 1);
+          node.setAttribute('aria-pressed', i === index ? 'true' : 'false');
+          node.setAttribute('aria-label', 'Version ' + (i + 1) + ', ' + artifactSourceLabel(version.source) + (i === index ? ', active' : ''));
+          node.classList.toggle('is-active', i === index);
+        });
+      }
+    }
+    if (artVersionScrubEl) {
+      artVersionScrubEl.max = String(Math.max(0, count - 1));
+      artVersionScrubEl.value = String(index);
+      artVersionScrubEl.disabled = count < 2;
+      artVersionScrubEl.setAttribute('aria-valuetext', 'Version ' + (index + 1) + ' of ' + count);
+    }
+    var currentVersion = versions[index] || null;
+    var previousVersion = index > 0 ? versions[index - 1] : null;
+    var previousCode = previousVersion ? previousVersion.code : '';
+    var currentCode = currentVersion ? currentVersion.code : (artifact.code || '');
+    var rows = diffArtifactLines(previousCode, currentCode);
+    var stats = artifactDiffStats(rows);
+    if (artVersionMetaEl) {
+      var meta = 'v' + (index + 1) + ' of ' + count + ' · ' + (currentVersion ? artifactSourceLabel(currentVersion.source) : 'Initial');
+      meta += index > 0 ? ' · +' + stats.additions + ' −' + stats.deletions : ' · baseline';
+      artVersionMetaEl.textContent = meta;
+      artVersionMetaEl.title = meta;
+    }
+    if (artDiffToggleEl) {
+      artDiffToggleEl.setAttribute('aria-pressed', artState.diffOpen ? 'true' : 'false');
+      artDiffToggleEl.setAttribute('aria-label', artState.diffOpen ? 'Hide version diff' : 'Show version diff');
+    }
+    var showDiff = !!(artState.diffOpen && artState.view === 'code');
+    if (artDiffEl) {
+      artDiffEl.hidden = !showDiff;
+      if (showDiff) {
+        var title = index > 0 ? ('v' + (index + 1) + ' vs v' + index) : 'v1 vs empty baseline';
+        artDiffEl.innerHTML = '<div class="artifact-diff-head"><span class="artifact-diff-title">' + escapeHtml(title) + '</span><span class="artifact-diff-stats"><span class="diff-stat-add">+' + stats.additions + '</span><span class="diff-stat-del">−' + stats.deletions + '</span></span></div><div class="artifact-diff-body" tabindex="0" role="region" aria-label="Version diff ' + escapeHtml(title) + '">' + artifactDiffHtml(rows) + '</div>';
+      } else {
+        artDiffEl.innerHTML = '';
+      }
+    }
+    if (artCodeEl) artCodeEl.classList.toggle('has-diff', showDiff);
+  }
+  function syncArtifactPanel() {
+    var artifact = artState.current;
+    if (!artifact) return;
+    artState.versionIndex = artifact.versionIndex || 0;
+    if (!artState.dirty) artState.draftCode = artifact.code || '';
+    var kindLabel = artifact.kindLabel || artifactKindLabel(artifact.kind);
+    var readOnly = artifactIsReadOnly(artifact) || artifactBinaryOnly(artifact);
+    if (artKindEl) artKindEl.textContent = kindLabel;
+    if (artTitleEl) { artTitleEl.textContent = artifact.title || 'Artifact preview'; artTitleEl.title = artifact.title || ''; }
+    syncArtifactTabs();
+    syncArtifactWideState();
+    var patchPending = artifactPatchPending(artifact.seriesId || artifact.id);
+    if (artCopyBtn) {
+      artCopyBtn.disabled = readOnly;
+      artCopyBtn.setAttribute('aria-disabled', readOnly ? 'true' : 'false');
+    }
+    if (artDownloadBtn) artDownloadBtn.disabled = false;
+    if (artPopoutBtn) artPopoutBtn.disabled = false;
+    if (artFixBtn) {
+      artFixBtn.disabled = readOnly || patchPending;
+      artFixBtn.classList.toggle('is-busy', !!patchPending);
+      var fixSpan = artFixBtn.querySelector('span');
+      if (fixSpan && !artFixBtn.dataset.busy) fixSpan.textContent = patchPending ? 'Fixing…' : 'Fix with AI';
+    }
+    resetArtifactCopyButton();
+    $$('.artifact-seg-btn[data-artifact-view]', artPanelEl).forEach(function (button) {
+      button.setAttribute('aria-pressed', button.getAttribute('data-artifact-view') === artState.view ? 'true' : 'false');
+    });
+    $$('.artifact-seg-btn[data-artifact-width]', artPanelEl).forEach(function (button) {
+      button.setAttribute('aria-pressed', button.getAttribute('data-artifact-width') === artState.widthMode ? 'true' : 'false');
+    });
+    if (artStageEl) {
+      artStageEl.classList.toggle('is-desktop-width', artState.widthMode === 'desktop');
+      artStageEl.classList.toggle('is-tablet-width', artState.widthMode === 'tablet');
+      artStageEl.classList.toggle('is-mobile-width', artState.widthMode === 'mobile');
+      artStageEl.dataset.view = artState.view;
+      artStageEl.dataset.viewport = artState.widthMode;
+      artStageEl.dataset.artifactKind = artifact.kind || 'html';
+    }
+    var chipText = artifactViewportLabel(artState.widthMode);
+    if (artViewportChipEl) artViewportChipEl.textContent = chipText;
+    var liveLabel = $('artifact-live-label');
+    if (liveLabel) liveLabel.textContent = chipText;
+    if (artLiveViewportEl) {
+      artLiveViewportEl.classList.toggle('is-desktop', artState.widthMode === 'desktop');
+      artLiveViewportEl.classList.toggle('is-tablet', artState.widthMode === 'tablet');
+      artLiveViewportEl.classList.toggle('is-mobile', artState.widthMode === 'mobile');
+    }
+    var showPreview = artState.view === 'preview';
+    var showCode = artState.view === 'code';
+    var showConsole = artState.view === 'console';
+    if (artPreviewPaneEl) artPreviewPaneEl.hidden = !showPreview;
+    if (artCodeEl) artCodeEl.hidden = !showCode;
+    if (artConsoleEl) artConsoleEl.hidden = !showConsole;
+    syncArtifactVersionBar(artifact);
+    if (showPreview) {
+      clearArtifactLiveFrame();
+      renderArtifactPreview(artifact);
+    } else if (showCode) {
+      clearArtifactPreviewFrame();
+      syncArtifactEditor(artifact, readOnly);
+      renderArtifactLivePreview(artifact, readOnly);
+    } else {
+      clearArtifactPreviewFrame();
+      clearArtifactLiveFrame();
+      var consoleOwner = artifactConsoleOwnerKey(artifact, artifact.code || '');
+      if (artState.consoleOwner !== consoleOwner) {
+        artState.consoleFrame = null;
+        artState.consoleDocKey = '';
+        artState.consoleOwner = consoleOwner;
+        resetArtifactConsole();
+      }
+      renderArtifactConsole();
+    }
+    syncArtifactEditStatus();
+  }
+  function switchArtifactTab(id) {
+    if (!id || !artState.current) return;
+    if (artState.current.id === id) return;
+    flushArtifactEdits();
+    var list = collectConversationArtifacts();
+    var selected = null;
+    for (var i = 0; i < list.length; i += 1) if (list[i].id === id) { selected = list[i]; break; }
+    if (!selected) return;
+    artState.list = list;
+    artState.current = selected;
+    artState.seriesId = selected.seriesId || selected.id;
+    artState.versionIndex = selected.versionIndex || 0;
+    artState.draftCode = selected.code || '';
+    artState.dirty = false;
+    artState.editSession = null;
+    artState.consoleFrame = null;
+    artState.consoleDocKey = '';
+    artState.consoleOwner = '';
+    resetArtifactCopyButton();
+    syncArtifactPanel();
+    announce((selected.kindLabel || artifactKindLabel(selected.kind)) + ' artifact selected: ' + (selected.title || 'Artifact') + '.');
+  }
+
+  /* ---- Panel lifecycle, sandbox bridge, resize and focus ---- */
   function isArtifactOverlay() {
     if (artifactOverlayQuery) return !!artifactOverlayQuery.matches;
     return (window.innerWidth || 1024) < 1024;
@@ -9526,9 +11232,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   }
   function clampArtifactPanelWidth() {
     if (!artPanelEl) return 0;
-    if (isArtifactOverlay()) return artState.width || 0;
+    if (isArtifactOverlay()) {
+      syncArtifactWideState();
+      return artState.width || 0;
+    }
     var viewport = document.documentElement.clientWidth || window.innerWidth || 1280;
-    if (!artState.width) artState.width = Math.round(Math.min(620, Math.max(360, viewport * 0.42)));
+    if (!artState.width) artState.width = Math.round(Math.min(720, Math.max(420, viewport * 0.46)));
     var maxWidth = artifactMaxWidth();
     var minWidth = Math.min(300, maxWidth);
     artState.width = Math.round(Math.max(minWidth, Math.min(maxWidth, artState.width)));
@@ -9539,6 +11248,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       artResizeEl.setAttribute('aria-valuenow', String(artState.width));
       artResizeEl.setAttribute('aria-valuetext', artState.width + ' pixels');
     }
+    syncArtifactWideState();
     return artState.width;
   }
   function focusArtifactClose() {
@@ -9553,130 +11263,113 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   }
   function resetArtifactCopyButton() {
     if (!artCopyBtn) return;
+    if (artCopyBtn.dataset.busy === '1') return;
     window.clearTimeout(artState.copyTimer);
     artState.copyTimer = 0;
     artCopyBtn.classList.remove('is-copied');
-    artCopyBtn.innerHTML = COPY_ICON + '<span>Copy</span>';
-    artCopyBtn.setAttribute('aria-label', 'Copy artifact source');
-  }
-  function syncArtifactPanel() {
-    var artifact = artState.current;
-    if (!artifact) return;
-    if (artKindEl) artKindEl.textContent = artifact.kindLabel || artifactKindLabel(artifact.kind);
-    if (artTitleEl) { artTitleEl.textContent = artifact.title || 'Artifact preview'; artTitleEl.title = artifact.title || ''; }
-    if (artSwitchWrapEl && artSelectEl) {
-      var many = artState.list.length > 1;
-      artSwitchWrapEl.hidden = !many;
-      clear(artSelectEl);
-      if (many) {
-        var baseLabels = artState.list.map(function (item) {
-          return (item.kindLabel || artifactKindLabel(item.kind)) + ' · ' + (item.title || 'Artifact');
-        });
-        var labelCounts = {};
-        baseLabels.forEach(function (label) { labelCounts[label] = (labelCounts[label] || 0) + 1; });
-        var labelSeen = {};
-        artState.list.forEach(function (item, index) {
-          var option = document.createElement('option');
-          option.value = item.id;
-          var label = baseLabels[index];
-          if (labelCounts[label] > 1) {
-            labelSeen[label] = (labelSeen[label] || 0) + 1;
-            label = label + ' #' + labelSeen[label];
-          }
-          option.textContent = label;
-          artSelectEl.appendChild(option);
-        });
-        artSelectEl.value = artifact.id;
-      }
-    }
-    resetArtifactCopyButton();
-    $$('.artifact-seg-btn[data-artifact-view]', artPanelEl).forEach(function (button) {
-      button.setAttribute('aria-pressed', button.getAttribute('data-artifact-view') === artState.view ? 'true' : 'false');
-    });
-    $$('.artifact-seg-btn[data-artifact-width]', artPanelEl).forEach(function (button) {
-      button.setAttribute('aria-pressed', button.getAttribute('data-artifact-width') === artState.widthMode ? 'true' : 'false');
-    });
-    if (artStageEl) {
-      artStageEl.classList.toggle('is-mobile-width', artState.widthMode === 'mobile');
-      artStageEl.classList.toggle('is-code', artState.view === 'code');
-    }
-    var showCode = artState.view === 'code';
-    if (artCodeContentEl) artCodeContentEl.textContent = artifact.code;
-    if (artCodeEl) artCodeEl.hidden = !showCode;
-    if (artFrameWrapEl) artFrameWrapEl.hidden = showCode;
-    if (showCode) {
-      if (artFrameEl) { artFrameEl.hidden = true; artFrameEl.removeAttribute('srcdoc'); artFrameEl.__artifactDoc = null; }
-      if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
-      return;
-    }
-    if (artifact.kind === 'markdown') {
-      if (artFrameEl) { artFrameEl.hidden = true; artFrameEl.removeAttribute('srcdoc'); artFrameEl.__artifactDoc = null; }
-      if (artMarkdownEl) {
-        artMarkdownEl.hidden = false;
-        artifactPreviewRender = true;
-        try { renderMarkdownInto(artMarkdownEl, artifact.code); } finally { artifactPreviewRender = false; }
-      }
-      return;
-    }
-    if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
-    if (artFrameEl) {
-      artFrameEl.hidden = false;
-      var doc = artifactPreviewSrcDoc(artifact);
-      if (artFrameEl.__artifactDoc !== doc) {
-        artFrameEl.__artifactDoc = doc;
-        artFrameEl.setAttribute('srcdoc', doc);
-      }
-      artFrameEl.title = (artifact.title || 'Artifact') + ' preview';
-    }
+    artCopyBtn.innerHTML = COPY_ICON + '<span>Copy Code</span>';
+    artCopyBtn.setAttribute('aria-label', 'Copy Code');
   }
   function openArtifactPanel(artifact, trigger) {
     if (!artPanelEl || !artifact) return;
     var chat = getActiveChat();
     var wasOpen = artState.open;
+    if (wasOpen) flushArtifactEdits();
     var list = collectConversationArtifacts();
-    var current = null;
-    for (var i = 0; i < list.length; i += 1) if (list[i].id === artifact.id) current = list[i];
+    var current = findArtifactInList(list, artifact);
     if (!current) { current = artifact; list.push(artifact); }
+    if (chat) {
+      var existingSeries = artifactSeriesForRaw(chat, current);
+      var series = existingSeries || ensureArtifactSeries(chat, current);
+      if (series) {
+        if (!existingSeries) {
+          chat.updatedAt = Date.now();
+          persistChats();
+        }
+        list = collectConversationArtifacts(chat);
+        var merged = findArtifactInList(list, { seriesId: series.id }) || findArtifactInList(list, current);
+        if (merged) current = merged;
+      }
+    }
     if (!wasOpen) {
       artState.returnFocus = trigger || document.activeElement;
       artState.view = 'preview';
       artState.widthMode = 'desktop';
+      artState.diffOpen = false;
+      artState.console = [];
     }
     artState.chatId = chat ? chat.id : null;
     artState.current = current;
     artState.list = list;
+    artState.seriesId = current.seriesId || current.id;
+    artState.versionIndex = current.versionIndex || 0;
+    artState.draftCode = current.code || '';
+    artState.dirty = false;
+    artState.editSession = null;
+    artState.consoleFrame = null;
+    artState.consoleDocKey = '';
+    artState.consoleOwner = '';
+    resetArtifactConsole();
+    if (artState.editTimer) { window.clearTimeout(artState.editTimer); artState.editTimer = 0; }
+    if (artState.previewTimer) { window.clearTimeout(artState.previewTimer); artState.previewTimer = 0; }
     artState.open = true;
-    artPanelEl.setAttribute('aria-hidden', 'false');
+    if (artPanelEl.getAttribute('aria-hidden') !== 'false') artPanelEl.setAttribute('aria-hidden', 'false');
     if ('inert' in artPanelEl) artPanelEl.inert = false;
     if (app) app.classList.add('has-artifacts');
     clampArtifactPanelWidth();
     syncArtifactOverlayBackground();
     syncArtifactPanel();
     focusArtifactClose();
-    announce((current.kindLabel || artifactKindLabel(current.kind)) + ' artifact opened in the preview panel.');
+    announce((current.kindLabel || artifactKindLabel(current.kind)) + ' artifact opened in the live workbench.');
   }
   function closeArtifactPanel(restoreFocus) {
     if (!artState.open) return;
+    flushArtifactEdits();
     var target = artState.returnFocus;
     artState.open = false;
     artState.returnFocus = null;
     artState.current = null;
     artState.list = [];
+    artState.seriesId = null;
     artState.view = 'preview';
     artState.widthMode = 'desktop';
+    artState.diffOpen = false;
+    artState.draftCode = '';
+    artState.dirty = false;
+    artState.editSession = null;
+    artState.console = [];
+    artState.consoleFrame = null;
+    artState.consoleDocKey = '';
+    artState.consoleOwner = '';
     artDrag.active = false;
     artDrag.pointerId = null;
+    if (artState.editTimer) { window.clearTimeout(artState.editTimer); artState.editTimer = 0; }
+    if (artState.previewTimer) { window.clearTimeout(artState.previewTimer); artState.previewTimer = 0; }
     if (app) { app.classList.remove('has-artifacts'); app.classList.remove('is-resizing-artifact'); }
     if (artResizeEl) artResizeEl.classList.remove('is-dragging');
-    syncArtifactOverlayBackground();
     if (artPanelEl) {
       artPanelEl.setAttribute('aria-hidden', 'true');
       if ('inert' in artPanelEl) artPanelEl.inert = true;
     }
-    if (artFrameEl) { artFrameEl.hidden = true; artFrameEl.removeAttribute('srcdoc'); artFrameEl.__artifactDoc = null; }
+    syncArtifactOverlayBackground();
+    detachArtifactFrame(artFrameEl);
+    detachArtifactFrame(artLiveFrameEl);
     if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
-    if (artCodeEl) artCodeEl.hidden = true;
+    if (artBinaryEl) artBinaryEl.hidden = true;
+    if (artLiveMarkdownEl) { artLiveMarkdownEl.hidden = true; clear(artLiveMarkdownEl); }
+    if (artLiveBinaryEl) artLiveBinaryEl.hidden = true;
+    if (artPreviewPaneEl) artPreviewPaneEl.hidden = true;
+    if (artCodeEl) { artCodeEl.hidden = true; artCodeEl.classList.remove('has-diff'); }
+    if (artConsoleEl) artConsoleEl.hidden = true;
+    if (artDiffEl) { artDiffEl.hidden = true; artDiffEl.innerHTML = ''; }
+    if (artEditorReadonlyEl) artEditorReadonlyEl.hidden = true;
+    if (artCodeEditorEl) artCodeEditorEl.value = '';
     if (artCodeContentEl) artCodeContentEl.textContent = '';
+    if (artEditorLinesEl) artEditorLinesEl.textContent = '';
+    if (artVersionsEl) clear(artVersionsEl);
+    if (artTabsEl) { artTabsEl.hidden = true; clear(artTabsEl); }
+    resetArtifactCopyButton();
+    renderArtifactConsole();
     if (restoreFocus && target && document.contains(target) && !target.disabled && typeof target.focus === 'function') {
       try { target.focus({ preventScroll: true }); } catch (error) { try { target.focus(); } catch (e2) {} }
     }
@@ -9685,21 +11378,28 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (!artPanelEl || !artState.open) return;
     var chat = getActiveChat();
     if (!chat || chat.id !== artState.chatId) { closeArtifactPanel(false); return; }
-    var list = collectConversationArtifacts();
+    var list = collectConversationArtifacts(chat);
     var current = null;
-    if (artState.current && artState.current.id) {
-      for (var i = 0; i < list.length; i += 1) if (list[i].id === artState.current.id) { current = list[i]; break; }
-    }
+    if (artState.current) current = findArtifactInList(list, { seriesId: artState.current.seriesId || artState.current.id });
+    if (!current) current = findArtifactInList(list, artState.current);
     if (!current) { closeArtifactPanel(false); return; }
     artState.list = list;
     artState.current = current;
+    artState.versionIndex = current.versionIndex || 0;
+    artState.seriesId = current.seriesId || current.id;
+    if (!artState.dirty) artState.draftCode = current.code || '';
+    else if (document.activeElement === artCodeEditorEl && artState.editSession) {
+      // Keep the user's live draft while they type.
+    }
     syncArtifactPanel();
   }
   function artifactFocusable() {
     if (!artPanelEl) return [];
-    return $$('button, select, iframe, pre[tabindex], a[href], input, textarea, [tabindex]:not([tabindex="-1"])', artPanelEl).filter(function (node) {
+    return $$('button, select, iframe, a[href], input, textarea, [tabindex]:not([tabindex="-1"])', artPanelEl).filter(function (node) {
       if (!node || node.disabled || node.hidden) return false;
       if (node.getAttribute('aria-hidden') === 'true') return false;
+      var target = node.closest ? node.closest('[hidden]') : null;
+      if (target) return false;
       var rect = node.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     });
@@ -9772,63 +11472,386 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       event.preventDefault(); first.focus();
     }
   }
-  if (artCloseEl) artCloseEl.addEventListener('click', function () { closeArtifactPanel(true); });
-  if (artSelectEl) {
-    artSelectEl.addEventListener('change', function () {
-      var selected = null;
-      artState.list.forEach(function (item) { if (item.id === artSelectEl.value) selected = item; });
-      if (!selected) return;
-      artState.current = selected;
+
+  /* ---- One-click actions and AI patches ---- */
+  function artifactPatchPending(seriesId) {
+    if (!seriesId) return false;
+    var chat = getActiveChat();
+    if (!chat || !Array.isArray(chat.messages)) return false;
+    for (var i = chat.messages.length - 1; i >= 0; i -= 1) {
+      var msg = chat.messages[i];
+      if (!msg || msg.role !== 'assistant' || msg.status !== 'pending') continue;
+      if (msg.artifactPatch && msg.artifactPatch.seriesId === seriesId) return true;
+    }
+    return false;
+  }
+  function artifactDocForKind(artifact, code) {
+    var kind = artifact.kind || 'html';
+    if (artifactBinaryOnly(artifact) && !code) return artifactBinarySrcDoc(artifact);
+    if (kind === 'markdown') return artifactMarkdownSrcDoc(code);
+    return artifactPreviewSrcDoc({ id: artifact.id, kind: kind, code: code, title: artifact.title });
+  }
+  function openArtifactPopup() {
+    if (!artState.current) return;
+    flushArtifactEdits();
+    var artifact = artState.current;
+    if (!artifact) return;
+    var code = artifactIsReadOnly(artifact) || artifactBinaryOnly(artifact) ? '' : (artifact.code || '');
+    var popup = null;
+    try { popup = window.open('about:blank', 'proxima-artifact-popout', 'popup=yes,width=980,height=760'); } catch (error) { popup = null; }
+    if (!popup) {
+      announce('Pop out was blocked by the browser. Allow pop-ups for Proxima, then try again.');
+      return;
+    }
+    var title = artifact.title || 'Artifact';
+    var kindLabel = artifact.kindLabel || artifactKindLabel(artifact.kind);
+    var doc = artifactDocForKind(artifact, code);
+    var theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    var shell = '<!doctype html><html lang="en" data-theme="' + theme + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtml(title) + ' · Proxima artifact</title><style>' + ARTIFACT_POPOUT_CSS + '</style></head><body><header class="po-head"><span class="po-kind">' + escapeHtml(kindLabel) + '</span><h1>' + escapeHtml(title) + '</h1><span class="po-note">Proxima workbench · sandboxed preview</span></header><main class="po-main"><iframe title="' + escapeHtml(title) + ' preview" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + artifactAttrEscape(doc) + '"></iframe></main></body></html>';
+    try {
+      popup.document.open();
+      popup.document.write(shell);
+      popup.document.close();
+    } catch (error) {
+      announce('Could not open the pop-out preview.');
+      return;
+    }
+    try { popup.focus(); } catch (error2) {}
+    announce('Artifact opened in a new window.');
+  }
+  function extractArtifactPatchBlocks(text) {
+    var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      var fence = /^(\s{0,3})(`{3,}|~{3,})(.*)$/.exec(lines[i]);
+      if (!fence) { i += 1; continue; }
+      var marker = fence[2].charAt(0);
+      var len = fence[2].length;
+      var info = fence[3].trim();
+      var lang = (info.split(/\s+/)[0] || '').replace(/[^A-Za-z0-9_+#.-]/g, '').slice(0, 24).toLowerCase();
+      i += 1;
+      var buf = [];
+      while (i < lines.length) {
+        var close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(lines[i]);
+        if (close && close[1].charAt(0) === marker && close[1].length >= len) { i += 1; break; }
+        buf.push(lines[i]);
+        i += 1;
+      }
+      if (buf.length) out.push({ lang: lang, code: buf.join('\n') });
+    }
+    return out;
+  }
+  function artifactPatchKindForLang(lang) {
+    var key = String(lang || '').toLowerCase();
+    if (key === 'html' || key === 'htm') return 'html';
+    if (key === 'svg') return 'svg';
+    if (key === 'mermaid' || key === 'mmd') return 'mermaid';
+    if (key === 'markdown' || key === 'md') return 'markdown';
+    if (key === 'scad' || key === 'openscad') return 'scad';
+    if (key === 'python' || key === 'py') return 'python';
+    return null;
+  }
+  function applyArtifactPatchFromMessage(chat, msg) {
+    if (!chat || !msg || !msg.artifactPatch || typeof msg.artifactPatch !== 'object') return false;
+    var patch = msg.artifactPatch;
+    if (patch.applied) return false;
+    var map = chat.artifactVersions;
+    if (!map || typeof map !== 'object') return false;
+    var series = map[patch.seriesId];
+    if (!series || !Array.isArray(series.versions) || !series.versions.length) return false;
+    var text = String(msg.text || (msg.result && msg.result.markdown) || '');
+    var sourceId = msg.id || '';
+    var already = false;
+    series.versions.forEach(function (item) { if (item && sourceId && item.sourceMessageId === sourceId) already = true; });
+    if (already) { patch.applied = true; return false; }
+    var blocks = extractArtifactPatchBlocks(text);
+    var targetKind = patch.kind || series.kind;
+    var chosen = null;
+    var i;
+    for (i = 0; i < blocks.length; i += 1) if (artifactPatchKindForLang(blocks[i].lang) === targetKind) { chosen = blocks[i]; break; }
+    if (!chosen) {
+      for (i = 0; i < blocks.length; i += 1) if (artifactPatchKindForLang(blocks[i].lang)) { chosen = blocks[i]; break; }
+    }
+    if (!chosen) {
+      for (i = 0; i < blocks.length; i += 1) if (!blocks[i].lang) { chosen = blocks[i]; break; }
+    }
+    var appendNote = function (note) {
+      if (!msg.text) msg.text = text;
+      if (msg.text && msg.text.indexOf(note) === -1) msg.text = String(msg.text).replace(/\s+$/, '') + '\n\n_' + note + '_';
+      msg.artifactPatch.applied = true;
+    };
+    if (!chosen || !chosen.code) {
+      appendNote('No fenced code block was found in the AI reply, so the artifact stays at v' + series.versions.length + '.');
+      return false;
+    }
+    var code = chosen.code;
+    var last = series.versions[series.versions.length - 1];
+    if (last && last.code === code) {
+      appendNote('The AI reply matched the current artifact, so no new version was added.');
+      return false;
+    }
+    var now = Date.now();
+    var entry = {
+      version: series.versions.length + 1,
+      code: code,
+      createdAt: now,
+      source: 'ai-patch',
+      artifactId: artifactIdFor(series.kind, code),
+      sourceMessageId: msg.id || null,
+      messageId: msg.id || null,
+      label: 'AI fix'
+    };
+    series.versions.push(entry);
+    series.activeVersion = series.versions.length - 1;
+    series.updatedAt = now;
+    patch.applied = true;
+    patch.version = entry.version;
+    chat.updatedAt = now;
+    persistChats();
+    return true;
+  }
+  function runArtifactFixWithAI() {
+    if (!artState.open || !artState.current || !artFixBtn) return;
+    var artifact = artState.current;
+    if (artifactIsReadOnly(artifact) || artifactBinaryOnly(artifact)) {
+      announce('This binary asset has no source code to fix.');
+      return;
+    }
+    if (artifactPatchPending(artifact.seriesId || artifact.id)) {
+      announce('A fix is already in progress for this artifact.');
+      return;
+    }
+    flushArtifactEdits();
+    artifact = artState.current;
+    if (!artifact) return;
+    var problems = artifactConsoleProblems();
+    if (!problems) {
+      artState.view = 'console';
       syncArtifactPanel();
-      announce((selected.kindLabel || artifactKindLabel(selected.kind)) + ' artifact selected: ' + selected.title + '.');
+      announce('No console errors to fix. Review the Console / Errors tab.');
+      return;
+    }
+    var chat = ensureActiveChat();
+    var existingSeries = artifactSeriesForRaw(chat, artifact);
+    var series = existingSeries || ensureArtifactSeries(chat, artifact);
+    if (!series) return;
+    if (!existingSeries) {
+      chat.updatedAt = Date.now();
+      persistChats();
+    }
+    var kindLabel = artifact.kindLabel || artifactKindLabel(artifact.kind);
+    var fenceLang = artifact.kind === 'html' ? 'html' : artifact.kind === 'svg' ? 'svg' : artifact.kind === 'mermaid' ? 'mermaid' : artifact.kind === 'markdown' ? 'markdown' : artifact.kind === 'scad' ? 'scad' : artifact.kind === 'python' ? 'python' : 'text';
+    var errorLines = problems.entries.slice(-12).map(function (entry) {
+      var where = entry.line ? ' (line ' + entry.line + (entry.column ? ':' + entry.column : '') + ')' : '';
+      var repeat = entry.count > 1 ? ' ×' + entry.count : '';
+      var clean = String(entry.message == null ? '' : entry.message).replace(/\s+/g, ' ').slice(0, 300);
+      return '- [' + entry.level + '] ' + clean + where + repeat;
+    });
+    var codeSource = String(artifact.code || '');
+    var fence = '```';
+    while (codeSource.indexOf(fence) !== -1) fence += '`';
+    var header = 'Fix the ' + kindLabel + ' artifact "' + (artifact.title || 'Artifact') + '" using the console output below.\n' +
+      'Return the complete corrected ' + kindLabel + ' file in one fenced code block tagged ' + fenceLang + '. Keep the same behavior and fix only the reported problems.\n\n' +
+      'Console ' + (problems.level === 'error' ? 'errors' : 'warnings') + ':\n' + errorLines.join('\n') + '\n\n' +
+      'Current code:\n' + fence + fenceLang + '\n';
+    var footer = '\n' + fence + '\n';
+    var codeBudget = Math.max(200, ARTIFACT_FIX_LIMIT - header.length - footer.length);
+    var prompt = header + codeSource.slice(0, codeBudget) + footer;
+    var noun = problems.level === 'error' ? 'console error' : 'console warning';
+    var shortTitle = clip(artifact.title || kindLabel, 48);
+    var display = 'Fix ' + problems.total + ' ' + noun + (problems.total === 1 ? '' : 's') + ' in "' + shortTitle + '" with AI.';
+    var patch = { seriesId: series.id, kind: artifact.kind, title: artifact.title || '' };
+    artFixBtn.dataset.busy = '1';
+    var fixSpan = artFixBtn.querySelector('span');
+    if (fixSpan) fixSpan.textContent = 'Sending…';
+    var assistantMsg = submitRaw(display, 'chat', { apiMessage: prompt, artifactPatch: patch });
+    delete artFixBtn.dataset.busy;
+    if (!assistantMsg) {
+      if (artFixBtn && artFixBtn.querySelector('span')) artFixBtn.querySelector('span').textContent = 'Fix with AI';
+      announce('The fix request was not sent. Check the server connection and try again.');
+      return;
+    }
+    syncArtifactPanel();
+    announce('Sent console errors to chat. The AI patch will save as v' + (series.versions.length + 1) + '.');
+  }
+
+  /* ---- Event wiring ---- */
+  if (artCloseEl) artCloseEl.addEventListener('click', function () { closeArtifactPanel(true); });
+  if (artTabsEl) {
+    artTabsEl.addEventListener('click', function (event) {
+      var tab = event.target && event.target.closest ? event.target.closest('.artifact-tab') : null;
+      if (!tab || !artTabsEl.contains(tab)) return;
+      var tabId = tab.dataset.artifactId;
+      if (tabId) switchArtifactTab(tabId);
+    });
+    artTabsEl.addEventListener('keydown', onArtifactTabKeydown);
+  }
+  if (artVersionsEl) {
+    artVersionsEl.addEventListener('click', function (event) {
+      var chip = event.target && event.target.closest ? event.target.closest('.artifact-version-chip') : null;
+      if (!chip || chip.tagName !== 'BUTTON' || !artVersionsEl.contains(chip)) return;
+      var chipIndex = Number(chip.dataset.versionIndex);
+      if (!isFinite(chipIndex)) return;
+      selectArtifactVersion(chipIndex, false);
     });
   }
   if (artCopyBtn) {
     artCopyBtn.addEventListener('click', function () {
       var target = artState.current;
       if (!target) return;
-      copyText(target.code).then(function (ok) {
-        if (!artState.open || !artState.current || artState.current.id !== target.id) return;
+      if (artifactIsReadOnly(target) || artifactBinaryOnly(target)) {
+        announce('This binary asset has no code to copy.');
+        return;
+      }
+      flushArtifactEdits();
+      target = artState.current || target;
+      var seriesKey = target.seriesId || target.id;
+      artCopyBtn.dataset.busy = '1';
+      copyText(String(target.code || '')).then(function (ok) {
+        delete artCopyBtn.dataset.busy;
+        if (!artState.open || !artState.current || (artState.current.seriesId || artState.current.id) !== seriesKey) return;
         window.clearTimeout(artState.copyTimer);
         artCopyBtn.classList.toggle('is-copied', ok);
         artCopyBtn.innerHTML = (ok ? CHECK_ICON : COPY_ICON) + '<span>' + (ok ? 'Copied!' : 'Copy failed') + '</span>';
-        artCopyBtn.setAttribute('aria-label', ok ? 'Artifact source copied' : 'Copy failed. Open Code view and copy the source manually.');
-        announce(ok ? 'Artifact source copied to clipboard.' : 'Copy failed. Open Code view and copy the source manually.');
+        artCopyBtn.setAttribute('aria-label', ok ? 'Artifact code copied' : 'Copy failed');
+        announce(ok ? 'Artifact code copied to clipboard.' : 'Copy failed. Select the code in the Code Editor and copy it manually.');
         artState.copyTimer = window.setTimeout(function () {
-          if (artState.open && artState.current && artState.current.id === target.id) resetArtifactCopyButton();
+          delete artCopyBtn.dataset.busy;
+          if (artState.open && artState.current) resetArtifactCopyButton();
         }, 1800);
+      }, function () {
+        delete artCopyBtn.dataset.busy;
+        announce('Copy failed. Select the code in the Code Editor and copy it manually.');
       });
     });
   }
   if (artDownloadBtn) {
     artDownloadBtn.addEventListener('click', function () {
+      if (artDownloadBtn.dataset.busy === '1' || !artState.open || !artState.current) return;
+      flushArtifactEdits();
       var artifact = artState.current;
       if (!artifact) return;
       var name = artifactDownloadName(artifact);
-      saveBlob(new Blob([artifact.code], { type: artifact.mime || artifactMime(artifact.kind) }), name);
-      announce('Downloading ' + name + '.');
+      var hasCode = !!artifact.code && !artifactIsReadOnly(artifact);
+      if (hasCode) {
+        saveBlob(new Blob([artifact.code], { type: artifact.mime || artifactMime(artifact.kind) }), name);
+        announce('Downloading ' + name + '.');
+        var span = artDownloadBtn.querySelector('span');
+        if (span) span.textContent = 'Saved';
+        window.setTimeout(function () {
+          if (!artDownloadBtn || !artDownloadBtn.isConnected) return;
+          var label = artDownloadBtn.querySelector('span');
+          if (label && artDownloadBtn.dataset.busy !== '1') label.textContent = 'Download File';
+        }, 1200);
+        return;
+      }
+      if (!artifact.url) {
+        announce('No file data is available to download.');
+        return;
+      }
+      var original = artDownloadBtn.innerHTML;
+      artDownloadBtn.dataset.busy = '1';
+      artDownloadBtn.disabled = true;
+      artDownloadBtn.innerHTML = '<span>Saving…</span>';
+      apiFetch(artifact.url, { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) return errorMessage(response).then(function (message) { throw new Error(message); });
+        return response.blob();
+      }).then(function (blob) {
+        saveBlob(blob, name);
+        announce('Downloading ' + name + '.');
+      }).catch(function (error) {
+        announce('Download failed. ' + (error && error.message ? error.message : 'Try again.'));
+      }).then(function () {
+        delete artDownloadBtn.dataset.busy;
+        artDownloadBtn.innerHTML = original;
+        artDownloadBtn.disabled = false;
+        if (artState.open && artState.current) syncArtifactPanel();
+      });
+    });
+  }
+  if (artPopoutBtn) artPopoutBtn.addEventListener('click', openArtifactPopup);
+  if (artFixBtn) artFixBtn.addEventListener('click', runArtifactFixWithAI);
+  if (artConsoleClearEl) {
+    artConsoleClearEl.addEventListener('click', function () {
+      artState.console = [];
+      renderArtifactConsole();
+      announce('Console output cleared.');
+    });
+  }
+  if (artDiffToggleEl) artDiffToggleEl.addEventListener('click', toggleArtifactDiff);
+  if (artVersionScrubEl) {
+    artVersionScrubEl.addEventListener('input', function () {
+      if (!artState.open || !artState.current) return;
+      selectArtifactVersion(Number(artVersionScrubEl.value), true);
+    });
+    artVersionScrubEl.addEventListener('change', function () {
+      if (!artState.open || !artState.current) return;
+      var artifact = artState.current;
+      var count = artifact && artifact.versions ? artifact.versions.length : 1;
+      persistArtifactChat();
+      announce('Showing version ' + ((artifact.versionIndex || 0) + 1) + ' of ' + count + '.');
     });
   }
   $$('.artifact-seg-btn[data-artifact-view]', artPanelEl).forEach(function (button) {
     button.addEventListener('click', function () {
-      if (!artState.open) return;
-      var next = button.getAttribute('data-artifact-view') === 'code' ? 'code' : 'preview';
+      if (!artState.open || !artState.current) return;
+      var next = button.getAttribute('data-artifact-view');
+      if (next !== 'code' && next !== 'console') next = 'preview';
       if (artState.view === next) return;
+      if (artState.view === 'code') flushArtifactEdits();
       artState.view = next;
       syncArtifactPanel();
-      announce(next === 'code' ? 'Code view.' : 'Preview view.');
+      announce(next === 'code' ? 'Code Editor view with live preview.' : next === 'console' ? 'Console and errors view.' : 'Live Preview view.');
     });
   });
   $$('.artifact-seg-btn[data-artifact-width]', artPanelEl).forEach(function (button) {
     button.addEventListener('click', function () {
       if (!artState.open) return;
-      var next = button.getAttribute('data-artifact-width') === 'mobile' ? 'mobile' : 'desktop';
+      var raw = button.getAttribute('data-artifact-width');
+      var next = raw === 'tablet' ? 'tablet' : raw === 'mobile' ? 'mobile' : 'desktop';
       if (artState.widthMode === next) return;
       artState.widthMode = next;
       syncArtifactPanel();
-      announce(next === 'mobile' ? 'Mobile width preview, 375 pixels.' : 'Desktop width preview.');
+      announce(next === 'tablet' ? 'Tablet viewport preview, 768 pixels.' : next === 'mobile' ? 'Mobile viewport preview, 375 pixels.' : 'Desktop viewport preview, full width.');
     });
   });
+  if (artCodeEditorEl) {
+    artCodeEditorEl.addEventListener('input', onArtifactEditorInput);
+    artCodeEditorEl.addEventListener('scroll', syncArtifactEditorScroll);
+    artCodeEditorEl.addEventListener('focus', function () {
+      if (!artState.open || !artState.current) return;
+      if (artifactIsReadOnly(artState.current) || artifactBinaryOnly(artState.current)) return;
+      if (!artState.editSession) artState.editSession = { versionIndex: null };
+    });
+    artCodeEditorEl.addEventListener('blur', function () {
+      if (!artState.open) return;
+      endArtifactEditSession(true);
+    });
+    artCodeEditorEl.addEventListener('keydown', function (event) {
+      if (event.isComposing || event.keyCode === 229) return;
+      if ((event.ctrlKey || event.metaKey) && (event.key === 's' || event.key === 'Enter')) {
+        event.preventDefault();
+        flushArtifactEdits();
+        if (artState.current) {
+          var info = artState.current;
+          announce('Saved version ' + ((info.versionIndex || 0) + 1) + ' of ' + (info.versions ? info.versions.length : 1) + '.');
+        }
+        return;
+      }
+      if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (!artState.current || artifactIsReadOnly(artState.current) || artifactBinaryOnly(artState.current)) return;
+        event.preventDefault();
+        var start = artCodeEditorEl.selectionStart;
+        var end = artCodeEditorEl.selectionEnd;
+        var value = artCodeEditorEl.value;
+        artCodeEditorEl.value = value.slice(0, start) + '  ' + value.slice(end);
+        artCodeEditorEl.selectionStart = start + 2;
+        artCodeEditorEl.selectionEnd = start + 2;
+        onArtifactEditorInput();
+      }
+    });
+  }
   if (artResizeEl) {
     artResizeEl.addEventListener('pointerdown', startArtifactResize);
     artResizeEl.addEventListener('keydown', onArtifactResizeKeydown);
@@ -9844,9 +11867,20 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     }
   });
   window.addEventListener('message', function (event) {
-    if (!artState.open || !artFrameEl || event.source !== artFrameEl.contentWindow) return;
-    if (event.data !== 'proxima-artifact-escape') return;
-    closeArtifactPanel(true);
+    if (!artState.open || !event) return;
+    if (!isActiveArtifactConsoleSource(event.source)) return;
+    if (event.data === 'proxima-artifact-escape') {
+      closeArtifactPanel(true);
+      return;
+    }
+    var data = event.data;
+    if (!data || typeof data !== 'object' || data.type !== 'proxima-artifact-console') return;
+    var level = data.level === 'error' || data.level === 'warn' || data.level === 'info' || data.level === 'log' ? data.level : 'log';
+    var message = String(data.message == null ? '' : data.message).slice(0, 1200);
+    if (!message) message = level === 'error' ? 'Unknown console error' : '(empty)';
+    var line = Math.max(0, Math.floor(Number(data.line) || 0));
+    var column = Math.max(0, Math.floor(Number(data.column) || 0));
+    addArtifactConsoleEntry({ level: level, message: message, line: line, column: column, count: 1, time: Date.now() });
   });
   document.addEventListener('keydown', onArtifactKeydown);
   document.addEventListener('focusin', function (event) {
@@ -9855,8 +11889,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var focusable = artifactFocusable();
     if (focusable.length) { try { focusable[0].focus(); } catch (error) {} }
   }, true);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && artState.open && artState.dirty) flushArtifactEdits();
+  });
   if (artifactOverlayQuery) {
-    var onArtifactOverlayChange = function () { if (artState.open) { clampArtifactPanelWidth(); syncArtifactOverlayBackground(); } };
+    var onArtifactOverlayChange = function () { if (artState.open) { clampArtifactPanelWidth(); syncArtifactOverlayBackground(); syncArtifactPanel(); } };
     if (artifactOverlayQuery.addEventListener) artifactOverlayQuery.addEventListener('change', onArtifactOverlayChange);
     else if (artifactOverlayQuery.addListener) artifactOverlayQuery.addListener(onArtifactOverlayChange);
   }

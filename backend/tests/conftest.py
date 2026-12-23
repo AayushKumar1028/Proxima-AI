@@ -48,6 +48,8 @@ def client(tmp_path, monkeypatch):
     """A TestClient with isolated MEMORY.md, Ollama settings, and provider store."""
     monkeypatch.setattr(server, "MEMORY_FILE", tmp_path / "MEMORY.md")
     monkeypatch.setattr(server, "TEMPLATES_FILE", tmp_path / "templates.json")
+    monkeypatch.delenv("PROXIMA_HISTORY_DB", raising=False)
+    monkeypatch.setattr(server, "HISTORY_DB_FILE", tmp_path / "proxima_history.db")
     monkeypatch.setenv("PROXIMA_SETTINGS_FILE", str(tmp_path / "settings.json"))
     monkeypatch.setenv("PROXIMA_PROVIDERS_FILE", str(tmp_path / "providers.json"))
     monkeypatch.setenv("PROXIMA_BROWSER_PROFILE_DIR", str(tmp_path / "browser_profile"))

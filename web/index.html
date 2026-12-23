@@ -140,12 +140,12 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .new-chat:hover{background:var(--surface);border-color:var(--line-strong)}
 .new-chat svg{width:16px;height:16px;flex:none;color:var(--muted)}
 .sidebar-nav{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 0;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
-.sidebar-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 8px 4px}
+.sidebar-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 8px 4px}
 .sidebar-label{margin:0;font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
 .link-btn{display:inline-flex;align-items:center;min-height:28px;padding:2px 6px;border-radius:6px;color:var(--muted);font-size:12px;font-weight:550;line-height:1.3;transition:background-color .15s ease,color .15s ease}
 .link-btn:hover{background:var(--surface-2);color:var(--ink)}
 .recent-list{display:flex;flex-direction:column;gap:1px;margin:0;padding:0}
-.recent-empty{padding:8px 10px;font-size:12.5px;color:var(--faint);line-height:1.5}
+.recent-empty{padding:8px 10px;font-size:12.5px;color:var(--muted);line-height:1.5}
 .recent-item{display:flex;align-items:flex-start;gap:9px;width:100%;min-height:44px;padding:8px 10px;border-radius:9px;background:transparent;color:var(--muted);text-align:left;transition:background-color .15s ease,color .15s ease}
 .recent-item:hover{background:var(--surface-2);color:var(--ink)}
 .recent-item[aria-current="true"]{background:var(--surface);color:var(--ink)}
@@ -154,7 +154,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .recent-icon svg{width:15px;height:15px}
 .recent-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .recent-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;line-height:1.45;color:inherit}
-.recent-meta{font-size:11px;line-height:1.45;color:var(--faint)}
+.recent-meta{font-size:11px;line-height:1.45;color:var(--muted)}
 .sidebar-footer{display:flex;flex-direction:column;gap:2px;padding-top:10px;border-top:1px solid var(--line)}
 .net-chip{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;padding:4px 9px 6px;font-size:12px;line-height:1.5;color:var(--muted)}
 .chip-dot{width:6px;height:6px;border-radius:50%;background:var(--faint);flex:none}
@@ -573,10 +573,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .slash-empty{padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
 
 /* History search, rename, delete */
-.history-search{position:relative;margin:0 2px 6px}
+.history-search{position:relative;margin:8px 2px 4px}
 .history-search svg{position:absolute;left:9px;top:50%;width:13px;height:13px;margin-top:-6.5px;color:var(--faint);pointer-events:none}
 .history-search input{display:block;width:100%;height:34px;padding:6px 10px 6px 28px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--ink);font-family:var(--mono);font-size:10.5px;letter-spacing:.03em;outline:none;-webkit-appearance:none;appearance:none}
-.history-search input::placeholder{color:var(--faint);text-transform:uppercase;letter-spacing:.1em;font-size:9.5px}
+.history-search input::placeholder{color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-size:9.5px}
 .history-search input:focus{border-color:var(--accent-border);background:var(--bg)}
 .history-search input:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
 .history-search input::-webkit-search-cancel-button{-webkit-appearance:none}
@@ -600,6 +600,55 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 @media (hover:none){
   .recent-actions{position:static;opacity:1;pointer-events:auto;background:transparent;padding:0 4px 0 0}
   .recent-row .recent-item{padding-right:4px}
+}
+
+.history-search input{padding-right:34px}
+.history-search-clear{position:absolute;right:3px;top:50%;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-top:-14px;border-radius:6px;background:transparent;color:var(--faint);transition:background-color .15s ease,color .15s ease}
+.history-search-clear:hover{background:var(--surface-2);color:var(--ink)}
+.history-search-clear:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
+.history-search-clear svg{position:static;width:12px;height:12px;margin:0;color:inherit;pointer-events:none}
+.history-group-label{margin:6px 8px 3px;padding-top:5px;font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.14em;line-height:1.6;text-transform:uppercase;color:var(--muted);list-style:none}
+.history-group-label.is-pinned{color:var(--accent-text)}
+.history-group-label.is-recent{margin-top:8px}
+.history-group-label.is-recent.has-divider{padding-top:10px;border-top:1px solid var(--line)}
+.history-date-label{margin:5px 10px 2px;font-family:var(--mono);font-size:8px;font-weight:500;letter-spacing:.12em;line-height:1.5;text-transform:uppercase;color:var(--muted);list-style:none}
+.recent-tags{display:block;margin-top:2px;font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;line-height:1.45;color:var(--accent-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-action.recent-menu-btn{width:28px;height:26px;padding:0 0 3px;font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.01em;line-height:1}
+.recent-confirm{display:flex;align-items:center;gap:6px;width:100%;padding:6px 7px;border:1px solid var(--danger-border);border-radius:8px;background:var(--danger-soft)}
+.recent-confirm-text{flex:1;min-width:0;font-size:11px;line-height:1.4;color:var(--ink)}
+.recent-confirm button{flex:none;min-height:28px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.05em;line-height:1.25;text-transform:uppercase}
+.recent-confirm .recent-confirm-cancel:hover{background:var(--hover)}
+.recent-confirm .recent-confirm-delete{border-color:var(--danger-border);background:var(--surface);color:var(--danger)}
+.recent-confirm .recent-confirm-delete:hover{background:var(--danger-soft)}
+.recent-tag-form{width:100%}
+.recent-tag-form .recent-tag-input{font-size:11px}
+.history-menu{position:fixed;z-index:80;display:flex;flex-direction:column;gap:1px;min-width:172px;max-width:calc(100vw - 16px);padding:5px;border:1px solid var(--line-strong);border-radius:10px;background:var(--sidebar);box-shadow:0 16px 36px rgba(0,0,0,.34)}
+[data-theme="light"] .history-menu{background:var(--surface);box-shadow:0 16px 32px rgba(14,14,14,.14)}
+.history-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:7px 9px;border-radius:7px;background:transparent;color:var(--ink-2);font-size:12.5px;font-weight:500;line-height:1.3;text-align:left;white-space:nowrap}
+.history-menu-icon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;color:var(--muted)}
+.history-menu-icon svg{width:14px;height:14px}
+.history-menu-item:hover,.history-menu-item:focus-visible{background:var(--hover);color:var(--ink);outline:none}
+.history-menu-item:focus-visible{box-shadow:inset 0 0 0 1px var(--accent-border)}
+.history-menu-item.is-danger{color:var(--danger)}
+.history-menu-item.is-danger .history-menu-icon{color:var(--danger)}
+.history-menu-item.is-danger:hover,.history-menu-item.is-danger:focus-visible{background:var(--danger-soft)}
+.history-menu-sep{height:1px;margin:3px 4px;background:var(--line)}
+.sync-chip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin:0 9px 2px;padding:1px 0 3px;font-family:var(--mono);font-size:8.5px;font-weight:500;letter-spacing:.14em;line-height:1.6;text-transform:uppercase;color:var(--faint);cursor:default;user-select:none}
+.sync-dot{width:5px;height:5px;border-radius:50%;background:var(--faint);flex:none;transition:background-color .2s ease,box-shadow .2s ease}
+.sync-chip[data-state="synced"]{color:var(--muted)}
+.sync-chip[data-state="synced"] .sync-dot{background:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
+.sync-chip[data-state="local"]{color:var(--accent-text)}
+.sync-chip[data-state="local"] .sync-dot{background:var(--accent)}
+@media (max-width:860px){
+  .history-search input{height:44px;font-size:16px;padding-right:40px}
+  .history-search-clear{width:40px;height:40px;margin-top:-20px}
+  .recent-actions{position:static;opacity:1;pointer-events:auto;background:transparent;padding:0 4px 0 0;flex:none}
+  .recent-row .recent-item{padding-right:4px}
+  .recent-action{width:44px;height:44px;min-width:44px}
+  .recent-action.recent-menu-btn{width:44px;height:44px;font-size:15px;padding-bottom:4px}
+  .recent-rename input{height:44px;font-size:16px}
+  .recent-confirm button{min-height:44px;padding:6px 11px}
+  .history-menu-item{min-height:44px}
 }
 
 /* Code blocks + Run button + Python output */
@@ -1340,13 +1389,16 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     </button>
 
     <nav class="sidebar-nav" aria-label="Chat history">
-      <div class="sidebar-history-head">
-        <p class="sidebar-label">History</p>
-        <button class="link-btn" id="clear-history" type="button" hidden>Clear</button>
-      </div>
       <div class="history-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
         <input id="history-search" type="search" placeholder="Search chats" aria-label="Search chat history" autocomplete="off" spellcheck="false">
+        <button class="history-search-clear" id="history-search-clear" type="button" aria-label="Clear history search" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sidebar-history-head">
+        <p class="sidebar-label">History</p>
+        <button class="link-btn" id="clear-history" type="button" hidden>Clear</button>
       </div>
       <ul class="recent-list" id="recent-list" aria-label="Past chats">
         <li class="recent-empty">No chats yet.</li>
@@ -1355,6 +1407,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 
     <div class="sidebar-footer">
       <span class="net-chip" id="net-chip" data-online="true" data-state="checking" role="status" aria-live="polite" title="LAN server status"><span class="chip-dot" aria-hidden="true"></span><span id="net-label">LAN · Checking…</span></span>
+      <span class="sync-chip" id="sync-chip" data-state="local" role="status" aria-live="polite" title="History saved on this device"><span class="sync-dot" aria-hidden="true"></span><span id="sync-label">LOCAL ONLY</span></span>
       <button class="sidebar-item sidebar-theme" id="theme-toggle" type="button" aria-pressed="false" aria-label="Dark mode is on. Switch to light mode.">
         <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>
         <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
@@ -1367,6 +1420,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       </button>
     </div>
   </aside>
+  <div class="history-menu" id="history-menu" role="menu" aria-label="Chat actions" hidden></div>
   <button class="sidebar-scrim" id="sidebar-scrim" type="button" aria-label="Close sidebar" tabindex="-1" aria-hidden="true"></button>
 
   <main id="main" class="main">
@@ -3425,6 +3479,23 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   function makeId(prefix) {
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
+  var CHAT_TAG_MAX = 32;
+  var CHAT_MAX_TAGS = 12;
+  function normalizeChatTags(raw) {
+    if (!Array.isArray(raw)) return [];
+    var out = [];
+    var seen = {};
+    raw.forEach(function (tag) {
+      if (typeof tag !== 'string') return;
+      var clean = clip(cleanText(tag), CHAT_TAG_MAX).replace(/^#+/, '').trim();
+      if (!clean) return;
+      var key = clean.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(clean);
+    });
+    return out.slice(0, CHAT_MAX_TAGS);
+  }
   function findChat(id) {
     if (!id) return null;
     for (var i = 0; i < chats.length; i += 1) if (chats[i].id === id) return chats[i];
@@ -3498,6 +3569,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
         }
       });
       if (typeof chat.title !== 'string') delete chat.title;
+      chat.pinned = chat.pinned === true;
+      chat.tags = normalizeChatTags(chat.tags);
+      if (!chat.tags.length) delete chat.tags;
       if (!chat.createdAt) chat.createdAt = Date.now();
       if (!chat.updatedAt) chat.updatedAt = chat.createdAt;
       return chat;
@@ -3511,6 +3585,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     for (var attempt = 0; attempt < 8; attempt += 1) {
       try {
         localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+        noteHistoryLocalChange();
         return;
       } catch (error) {
         var removed = false;
@@ -3587,23 +3662,69 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     return Math.floor(hours / 24) + 'd ago';
   }
 
-  /* ---- History list: search, rename, delete ---- */
+  /* ---- History list: search, pinning, tags, menu, sync ---- */
   var recentList = $('recent-list');
   var clearHistoryButton = $('clear-history');
   var historySearchInput = $('history-search');
+  var historySearchClear = $('history-search-clear');
+  var historyMenu = $('history-menu');
+  var historyMenuChatId = null;
+  var historyMenuTrigger = null;
+  var taggingChatId = null;
+  var confirmDeleteChatId = null;
+  var historySearchTimer = 0;
   var EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 5.5l3 3"/></svg>';
   var TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
   var SAVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var CANCEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 15v5"/></svg>';
+  var TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.3"/></svg>';
+  var HISTORY_OUTBOX_KEY = 'proxima-history-outbox-v1';
+  var HISTORY_MIGRATED_KEY = 'proxima-history-migrated-v1';
+  var HISTORY_SYNC_DEBOUNCE_MS = 400;
+  var HISTORY_SYNC_POLL_MS = 12000;
+  var historySyncChip = $('sync-chip');
+  var historySyncLabel = $('sync-label');
+  var historySync = {
+    ready: false,
+    migrated: false,
+    fingerprints: {},
+    dirty: {},
+    deletes: {},
+    timer: 0,
+    retryTimer: 0,
+    retryCount: 0,
+    flushing: false,
+    pulling: false,
+    migrating: false,
+    lastSynced: false,
+    suspend: false,
+    pollTimer: 0
+  };
+
   function chatMatchesQuery(chat, needle) {
     if (!needle) return true;
     if (chatTitle(chat).toLowerCase().indexOf(needle) !== -1) return true;
+    if (normalizeChatTags(chat.tags).some(function (tag) { return tag.toLowerCase().indexOf(needle) !== -1; })) return true;
     return chat.messages.some(function (msg) { return String(msg.text || '').toLowerCase().indexOf(needle) !== -1; });
+  }
+  function historyDateBucket(ts) {
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var value = Number(ts) || Date.now();
+    var date = new Date(value);
+    var dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    var diffDays = Math.round((todayStart - dayStart) / 86400000);
+    if (diffDays <= 0) return 'today';
+    if (diffDays === 1) return 'yesterday';
+    if (diffDays <= 7) return 'week';
+    return 'older';
   }
   function commitRename(chat, value) {
     var next = clip(cleanText(value), 80);
-    if (next) {
+    if (next && next !== chatTitle(chat)) {
       chat.title = next;
+      chat.updatedAt = Date.now();
       announce('Chat renamed.');
     }
     renamingChatId = null;
@@ -3611,21 +3732,193 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     renderHistory();
     updateTopbar();
   }
+  function toggleChatPinned(chatId) {
+    var chat = findChat(chatId);
+    if (!chat) return;
+    chat.pinned = chat.pinned !== true;
+    chat.updatedAt = Date.now();
+    persistChats();
+    renderHistory();
+    updateTopbar();
+    announce(chat.pinned ? 'Chat pinned.' : 'Chat unpinned.');
+  }
+  function saveChatTags(chatId, value) {
+    var tags = normalizeChatTags(String(value == null ? '' : value).split(','));
+    var chat = findChat(chatId);
+    if (!chat) return;
+    chat.tags = tags;
+    if (!tags.length) delete chat.tags;
+    chat.updatedAt = Date.now();
+    taggingChatId = null;
+    persistChats();
+    renderHistory();
+    updateTopbar();
+    announce(tags.length ? 'Chat tags saved.' : 'Chat tags cleared.');
+  }
   function deleteChat(chatId) {
     var chat = findChat(chatId);
     if (!chat) return;
     discardJobsForChat(chatId);
+    closeHistoryMenu(false);
     chats = chats.filter(function (item) { return item.id !== chatId; });
     if (activeChatId === chatId) activeChatId = chats.length ? chats[0].id : null;
     if (renamingChatId === chatId) renamingChatId = null;
+    if (taggingChatId === chatId) taggingChatId = null;
+    if (confirmDeleteChatId === chatId) confirmDeleteChatId = null;
+    queueHistoryDelete(chatId);
     persistChats();
     persistActive();
     renderAll(false);
     announce('Chat deleted.');
   }
+  function focusHistoryRowControl(chatId, selector) {
+    window.setTimeout(function () {
+      if (!recentList) return;
+      var row = null;
+      Array.prototype.forEach.call(recentList.children, function (node) {
+        if (node && node.dataset && node.dataset.chatId === chatId) row = node;
+      });
+      if (!row) return;
+      var target = row.querySelector(selector);
+      if (target) { try { target.focus(); } catch (error) {} }
+    }, 0);
+  }
+  function closeHistoryMenu(restoreFocus) {
+    if (historyMenu && !historyMenu.hidden) {
+      historyMenu.hidden = true;
+      clear(historyMenu);
+    }
+    var trigger = historyMenuTrigger;
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    historyMenuChatId = null;
+    historyMenuTrigger = null;
+    if (restoreFocus && trigger && trigger.isConnected) {
+      try { trigger.focus(); } catch (error) {}
+    }
+  }
+  function historyMenuItem(label, iconHtml, danger) {
+    var button = el('button', 'history-menu-item' + (danger ? ' is-danger' : ''));
+    button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    var icon = el('span', 'history-menu-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = iconHtml;
+    button.appendChild(icon);
+    button.appendChild(el('span', 'history-menu-text', label));
+    return button;
+  }
+  function runHistoryMenuAction(chatId, action) {
+    closeHistoryMenu(false);
+    var chat = findChat(chatId);
+    if (!chat) return;
+    if (action === 'pin') { toggleChatPinned(chatId); return; }
+    renamingChatId = null;
+    taggingChatId = null;
+    confirmDeleteChatId = null;
+    if (action === 'rename') {
+      renamingChatId = chatId;
+      renderHistory();
+      return;
+    }
+    if (action === 'tag') {
+      taggingChatId = chatId;
+      renderHistory();
+      focusHistoryRowControl(chatId, '.recent-tag-input');
+      return;
+    }
+    if (action === 'delete') {
+      confirmDeleteChatId = chatId;
+      renderHistory();
+      focusHistoryRowControl(chatId, '.recent-confirm-cancel');
+    }
+  }
+  function openHistoryMenu(chat, trigger) {
+    if (!historyMenu || !chat || !trigger) return;
+    closeHistoryMenu(false);
+    historyMenuChatId = chat.id;
+    historyMenuTrigger = trigger;
+    clear(historyMenu);
+    var items = [
+      { label: chat.pinned === true ? 'Unpin' : 'Pin', icon: PIN_ICON, action: 'pin' },
+      { label: 'Rename', icon: EDIT_ICON, action: 'rename' },
+      { label: 'Add Tag', icon: TAG_ICON, action: 'tag' },
+      { label: 'Delete', icon: TRASH_ICON, action: 'delete', danger: true }
+    ];
+    items.forEach(function (item) {
+      if (item.danger) {
+        var sep = el('div', 'history-menu-sep');
+        sep.setAttribute('role', 'separator');
+        historyMenu.appendChild(sep);
+      }
+      var button = historyMenuItem(item.label, item.icon, item.danger);
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        runHistoryMenuAction(chat.id, item.action);
+      });
+      historyMenu.appendChild(button);
+    });
+    historyMenu.hidden = false;
+    historyMenu.style.left = '0px';
+    historyMenu.style.top = '0px';
+    var rect = trigger.getBoundingClientRect();
+    var menuRect = historyMenu.getBoundingClientRect();
+    var width = menuRect.width || 172;
+    var height = menuRect.height || 190;
+    var maxLeft = Math.max(8, window.innerWidth - width - 8);
+    var left = Math.min(Math.max(8, rect.right - width), maxLeft);
+    var top = rect.bottom + 6;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6);
+    historyMenu.style.left = Math.round(left) + 'px';
+    historyMenu.style.top = Math.round(top) + 'px';
+    trigger.setAttribute('aria-expanded', 'true');
+    var first = historyMenu.querySelector('.history-menu-item');
+    if (first) { try { first.focus(); } catch (error) {} }
+  }
+  if (historyMenu) {
+    historyMenu.addEventListener('keydown', function (event) {
+      var buttons = Array.prototype.slice.call(historyMenu.querySelectorAll('.history-menu-item'));
+      if (!buttons.length) return;
+      var index = buttons.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        buttons[(index + 1 + buttons.length) % buttons.length].focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        buttons[(index - 1 + buttons.length) % buttons.length].focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        buttons[0].focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        buttons[buttons.length - 1].focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeHistoryMenu(true);
+      } else if (event.key === 'Tab') {
+        closeHistoryMenu(false);
+      }
+    });
+  }
+  document.addEventListener('pointerdown', function (event) {
+    if (!historyMenu || historyMenu.hidden) return;
+    var target = event.target;
+    if (historyMenu.contains(target)) return;
+    if (historyMenuTrigger && (historyMenuTrigger === target || historyMenuTrigger.contains(target))) return;
+    closeHistoryMenu(false);
+  }, true);
+  window.addEventListener('resize', function () { closeHistoryMenu(false); });
+  window.addEventListener('scroll', function (event) {
+    if (!historyMenu || historyMenu.hidden) return;
+    if (event.target === historyMenu) return;
+    closeHistoryMenu(false);
+  }, true);
+
   function renderHistory() {
     if (!recentList) return;
     clear(recentList);
+    if (historySearchClear) historySearchClear.hidden = !(historySearchInput && historySearchInput.value);
     var withMessages = chats.filter(function (chat) { return chat.messages.length > 0; });
     if (clearHistoryButton) clearHistoryButton.hidden = !withMessages.length;
     var needle = cleanText(historyQuery).toLowerCase();
@@ -3638,8 +3931,44 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       recentList.appendChild(el('li', 'recent-empty', 'No chats match “' + clip(cleanText(historyQuery), 28) + '”.'));
       return;
     }
-    visible.forEach(function (chat) {
+    var byUpdated = function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); };
+    var pinnedVisible = visible.filter(function (chat) { return chat.pinned === true; }).sort(byUpdated);
+    var recentVisible = visible.filter(function (chat) { return chat.pinned !== true; }).sort(byUpdated);
+    function appendGroupLabel(text, className) {
+      var label = el('li', 'history-group-label ' + className, text);
+      label.setAttribute('role', 'presentation');
+      recentList.appendChild(label);
+    }
+    function appendRow(chat) {
       var row = el('li', 'recent-row' + (chat.id === activeChatId ? ' is-active' : ''));
+      row.dataset.chatId = chat.id;
+      if (confirmDeleteChatId === chat.id) {
+        var confirm = el('div', 'recent-confirm');
+        confirm.setAttribute('role', 'group');
+        confirm.setAttribute('aria-label', 'Delete chat confirmation');
+        confirm.appendChild(el('span', 'recent-confirm-text', 'Delete chat?'));
+        var cancelDelete = el('button', 'recent-confirm-cancel', 'Cancel');
+        cancelDelete.type = 'button';
+        cancelDelete.addEventListener('mousedown', function (event) { event.preventDefault(); });
+        cancelDelete.addEventListener('click', function (event) {
+          event.stopPropagation();
+          confirmDeleteChatId = null;
+          renderHistory();
+          focusHistoryRowControl(chat.id, '.recent-menu-btn');
+        });
+        var confirmDelete = el('button', 'recent-confirm-delete', 'Delete');
+        confirmDelete.type = 'button';
+        confirmDelete.addEventListener('mousedown', function (event) { event.preventDefault(); });
+        confirmDelete.addEventListener('click', function (event) {
+          event.stopPropagation();
+          deleteChat(chat.id);
+        });
+        confirm.appendChild(cancelDelete);
+        confirm.appendChild(confirmDelete);
+        row.appendChild(confirm);
+        recentList.appendChild(row);
+        return;
+      }
       if (renamingChatId === chat.id) {
         var form = el('div', 'recent-rename');
         var input = el('input', 'recent-rename-input');
@@ -3674,6 +4003,41 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
         window.setTimeout(function () { if (renamingChatId === chat.id && input.isConnected) { input.focus(); input.select(); } }, 0);
         return;
       }
+      if (taggingChatId === chat.id) {
+        var tagForm = el('div', 'recent-rename recent-tag-form');
+        var tagInput = el('input', 'recent-rename-input recent-tag-input');
+        tagInput.type = 'text';
+        tagInput.maxLength = 160;
+        tagInput.value = normalizeChatTags(chat.tags).join(', ');
+        tagInput.placeholder = 'school, coding, cad, research';
+        tagInput.setAttribute('aria-label', 'Chat tags, comma separated');
+        tagInput.autocomplete = 'off';
+        var tagSave = el('button', 'recent-action recent-save');
+        tagSave.type = 'button';
+        tagSave.innerHTML = SAVE_ICON;
+        tagSave.setAttribute('aria-label', 'Save chat tags');
+        var tagCancel = el('button', 'recent-action recent-cancel');
+        tagCancel.type = 'button';
+        tagCancel.innerHTML = CANCEL_ICON;
+        tagCancel.setAttribute('aria-label', 'Cancel tag edit');
+        var finishTags = function (commit) {
+          if (commit) saveChatTags(chat.id, tagInput.value);
+          else { taggingChatId = null; renderHistory(); }
+        };
+        tagSave.addEventListener('mousedown', function (event) { event.preventDefault(); finishTags(true); });
+        tagCancel.addEventListener('mousedown', function (event) { event.preventDefault(); finishTags(false); });
+        tagInput.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishTags(true); }
+          else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishTags(false); }
+        });
+        tagForm.appendChild(tagInput);
+        tagForm.appendChild(tagSave);
+        tagForm.appendChild(tagCancel);
+        row.appendChild(tagForm);
+        recentList.appendChild(row);
+        window.setTimeout(function () { if (taggingChatId === chat.id && tagInput.isConnected) { tagInput.focus(); tagInput.select(); } }, 0);
+        return;
+      }
       var button = el('button', 'recent-item');
       button.type = 'button';
       if (chat.id === activeChatId) button.setAttribute('aria-current', 'true');
@@ -3687,6 +4051,12 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
       var pending = chat.messages.some(function (msg) { return msg.role === 'assistant' && msg.status === 'pending'; });
       var label = TOOL_INFO[tool] ? TOOL_INFO[tool].label : 'Chat';
       body.appendChild(el('span', 'recent-meta', (pending ? 'Working' : label) + ' · ' + timeAgo(chat.updatedAt)));
+      var tags = normalizeChatTags(chat.tags);
+      if (tags.length) {
+        var tagLine = el('span', 'recent-tags', '#' + tags.join(' · #'));
+        tagLine.title = tags.join(', ');
+        body.appendChild(tagLine);
+      }
       button.appendChild(icon);
       button.appendChild(body);
       button.addEventListener('click', function () {
@@ -3694,30 +4064,666 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
         closeMobileSidebar(true);
       });
       var actions = el('div', 'recent-actions');
-      var rename = el('button', 'recent-action recent-rename-btn');
-      rename.type = 'button';
-      rename.innerHTML = EDIT_ICON;
-      rename.setAttribute('aria-label', 'Rename chat: ' + chatTitle(chat));
-      rename.addEventListener('click', function (event) {
+      var more = el('button', 'recent-action recent-menu-btn');
+      more.type = 'button';
+      more.innerHTML = '<span aria-hidden="true">···</span>';
+      more.setAttribute('aria-label', 'Chat actions: ' + chatTitle(chat));
+      more.setAttribute('aria-haspopup', 'menu');
+      more.setAttribute('aria-controls', 'history-menu');
+      more.setAttribute('aria-expanded', 'false');
+      more.title = 'Chat actions';
+      more.addEventListener('click', function (event) {
+        event.preventDefault();
         event.stopPropagation();
-        renamingChatId = chat.id;
-        renderHistory();
+        if (historyMenuChatId === chat.id && historyMenu && !historyMenu.hidden) closeHistoryMenu(true);
+        else openHistoryMenu(chat, more);
       });
-      var remove = el('button', 'recent-action recent-delete-btn');
-      remove.type = 'button';
-      remove.innerHTML = TRASH_ICON;
-      remove.setAttribute('aria-label', 'Delete chat: ' + chatTitle(chat));
-      remove.addEventListener('click', function (event) {
-        event.stopPropagation();
-        deleteChat(chat.id);
-      });
-      actions.appendChild(rename);
-      actions.appendChild(remove);
+      actions.appendChild(more);
       row.appendChild(button);
       row.appendChild(actions);
       recentList.appendChild(row);
+    }
+    if (pinnedVisible.length) {
+      appendGroupLabel('PINNED', 'is-pinned');
+      pinnedVisible.forEach(appendRow);
+    }
+    if (recentVisible.length) {
+      appendGroupLabel('RECENT', 'is-recent' + (pinnedVisible.length ? ' has-divider' : ''));
+      var bucketOrder = ['today', 'yesterday', 'week', 'older'];
+      var bucketLabels = { today: 'Today', yesterday: 'Yesterday', week: 'Previous 7 days', older: 'Older' };
+      var buckets = { today: [], yesterday: [], week: [], older: [] };
+      recentVisible.forEach(function (chat) { buckets[historyDateBucket(chat.updatedAt || chat.createdAt)].push(chat); });
+      bucketOrder.forEach(function (key) {
+        if (!buckets[key].length) return;
+        var dateLabel = el('li', 'history-date-label', bucketLabels[key]);
+        dateLabel.setAttribute('role', 'presentation');
+        recentList.appendChild(dateLabel);
+        buckets[key].forEach(appendRow);
+      });
+    }
+  }
+
+  /* ---- Offline-first conversation sync ---- */
+  function historyStorageGet(key) {
+    try { return localStorage.getItem(key); } catch (error) { return null; }
+  }
+  function historyStorageSet(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch (error) { return false; }
+  }
+  function historyStorageRemove(key) {
+    try { localStorage.removeItem(key); } catch (error) { /* storage optional */ }
+  }
+  function chatSyncFingerprint(chat) {
+    if (!chat) return '';
+    var parts = [
+      Number(chat.updatedAt) || 0,
+      String(chat.title || ''),
+      chat.pinned === true ? '1' : '0',
+      normalizeChatTags(chat.tags).join('\u001f')
+    ];
+    var list = Array.isArray(chat.messages) ? chat.messages : [];
+    for (var i = 0; i < list.length; i += 1) {
+      var msg = list[i] || {};
+      parts.push(
+        String(msg.id || '') + ':' + String(msg.role || '') + ':' + String(msg.status || '') + ':' +
+        String(msg.text || '').length + ':' + (Number(msg.createdAt) || 0)
+      );
+    }
+    return parts.join('|');
+  }
+  function historyHasPendingChanges() {
+    return Object.keys(historySync.dirty).length > 0 || Object.keys(historySync.deletes).length > 0;
+  }
+  function persistHistoryOutbox() {
+    var dirtyIds = Object.keys(historySync.dirty);
+    var deleteIds = Object.keys(historySync.deletes);
+    if (!dirtyIds.length && !deleteIds.length) {
+      historyStorageRemove(HISTORY_OUTBOX_KEY);
+      return;
+    }
+    historyStorageSet(HISTORY_OUTBOX_KEY, JSON.stringify({ v: 1, dirty: dirtyIds, deletes: deleteIds }));
+  }
+  function restoreHistoryOutbox() {
+    var raw = historyStorageGet(HISTORY_OUTBOX_KEY);
+    if (!raw) return;
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.deletes)) {
+        parsed.deletes.forEach(function (id) {
+          if (typeof id === 'string' && id) historySync.deletes[id] = true;
+        });
+      }
+      if (parsed && Array.isArray(parsed.dirty)) {
+        parsed.dirty.forEach(function (id) {
+          if (typeof id === 'string' && id && findChat(id) && !historySync.deletes[id]) historySync.dirty[id] = true;
+        });
+      }
+    } catch (error) { /* ignore corrupt outbox */ }
+  }
+  function markHistoryDeleted(chatId) {
+    if (!chatId) return;
+    delete historySync.dirty[chatId];
+    delete historySync.fingerprints[chatId];
+    historySync.deletes[chatId] = true;
+  }
+  function queueHistoryDelete(chatId) {
+    markHistoryDeleted(chatId);
+    persistHistoryOutbox();
+    if (historySync.ready) scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+  }
+  function noteHistoryLocalChange() {
+    if (historySync.suspend) return;
+    var next = {};
+    var changed = false;
+    chats.forEach(function (chat) {
+      var fingerprint = chatSyncFingerprint(chat);
+      next[chat.id] = fingerprint;
+      if (!historySync.fingerprints[chat.id] || historySync.fingerprints[chat.id] !== fingerprint) {
+        if (!historySync.deletes[chat.id]) {
+          historySync.dirty[chat.id] = true;
+          changed = true;
+        }
+      }
+    });
+    historySync.fingerprints = next;
+    if (changed) persistHistoryOutbox();
+    if (historySync.ready && historyHasPendingChanges()) {
+      scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+    }
+  }
+  function updateHistorySyncIndicator(synced) {
+    if (!historySyncChip || !historySyncLabel) return;
+    historySyncChip.dataset.state = synced ? 'synced' : 'local';
+    historySyncLabel.textContent = synced ? 'SYNCED' : 'LOCAL ONLY';
+    historySyncChip.title = synced
+      ? 'History synced across devices on this LAN.'
+      : 'History is saved on this device and syncs when the LAN server is available.';
+    historySyncChip.setAttribute('aria-label', 'History sync status: ' + (synced ? 'synced' : 'local only'));
+  }
+  function scheduleHistoryFlush(delay) {
+    if (!historySync.ready) return;
+    if (historySync.timer) clearTimeout(historySync.timer);
+    historySync.timer = window.setTimeout(function () {
+      historySync.timer = 0;
+      runHistorySync();
+    }, typeof delay === 'number' ? delay : HISTORY_SYNC_DEBOUNCE_MS);
+  }
+  function runHistorySync() {
+    if (!historySync.migrated) {
+      migrateHistory();
+      return;
+    }
+    if (historyHasPendingChanges()) flushHistoryOutbox();
+    else if (!historySync.pulling && !historySync.migrating) pullRemoteConversations();
+  }
+  function scheduleHistoryRetry() {
+    if (!historySync.ready || historySync.retryTimer) return;
+    var delay = Math.min(10000, 1200 * Math.pow(2, Math.min(historySync.retryCount, 3)));
+    historySync.retryCount += 1;
+    historySync.retryTimer = window.setTimeout(function () {
+      historySync.retryTimer = 0;
+      if (navigator.onLine === false) { scheduleHistoryRetry(); return; }
+      if (!historySync.migrated) migrateHistory();
+      else if (historyHasPendingChanges()) flushHistoryOutbox();
+      else if (!historySync.pulling) pullRemoteConversations();
+    }, delay);
+  }
+  function markHistorySyncFailure() {
+    historySync.lastSynced = false;
+    updateHistorySyncIndicator(false);
+    scheduleHistoryRetry();
+  }
+  function historyPollTick() {
+    if (!historySync.ready || document.hidden) return;
+    if (navigator.onLine === false) {
+      historySync.lastSynced = false;
+      updateHistorySyncIndicator(false);
+      return;
+    }
+    if (!historySync.migrated) {
+      if (!historySync.migrating && !historySync.retryTimer) migrateHistory();
+      return;
+    }
+    if (historyHasPendingChanges() && !historySync.flushing) flushHistoryOutbox();
+    if (!historySync.pulling) pullRemoteConversations();
+  }
+  function chatRouteSummary(chat) {
+    if (chat && typeof chat.routeSummary === 'string' && chat.routeSummary.trim()) {
+      return clip(cleanText(chat.routeSummary), 120);
+    }
+    var badge = '';
+    try { badge = paletteChatBadge(chat); } catch (error) { badge = ''; }
+    if (!badge) {
+      var info = TOOL_INFO[lastTool(chat)] || TOOL_INFO.chat;
+      badge = info && info.badge ? info.badge : 'CHAT';
+    }
+    return clip(cleanText(String(badge).toUpperCase()), 120);
+  }
+  function conversationToApiPayload(chat) {
+    if (!chat || typeof chat.id !== 'string' || !chat.id) return null;
+    var createdAt = Number(chat.createdAt) || Date.now();
+    var updatedAt = Number(chat.updatedAt) || createdAt;
+    var messages = [];
+    var seen = {};
+    (Array.isArray(chat.messages) ? chat.messages : []).forEach(function (msg) {
+      if (!msg || typeof msg.id !== 'string' || (msg.role !== 'user' && msg.role !== 'assistant')) return;
+      if (seen[msg.id]) return;
+      seen[msg.id] = true;
+      var content = typeof msg.text === 'string' ? msg.text : '';
+      if (content.length > 200000) content = content.slice(0, 200000);
+      var artifacts = [];
+      if (Array.isArray(msg.artifacts)) {
+        try {
+          artifacts = JSON.parse(JSON.stringify(msg.artifacts.filter(function (item) {
+            return item && typeof item === 'object' && !Array.isArray(item);
+          })));
+        } catch (error) { artifacts = []; }
+        if (!Array.isArray(artifacts)) artifacts = [];
+        if (artifacts.length > 24) artifacts = artifacts.slice(0, 24);
+      }
+      messages.push({
+        id: msg.id,
+        role: msg.role,
+        content: content,
+        route: String(msg.route || msg.tool || '').trim().slice(0, 64),
+        artifacts: artifacts,
+        created_at: Number(msg.createdAt) || createdAt
+      });
+    });
+    if (messages.length > 500) messages = messages.slice(messages.length - 500);
+    return {
+      id: chat.id,
+      title: clip(cleanText(chatTitle(chat)), 200) || 'New chat',
+      pinned: chat.pinned === true,
+      tags: normalizeChatTags(chat.tags),
+      updated_at: updatedAt,
+      created_at: createdAt,
+      route_summary: chatRouteSummary(chat),
+      messages: messages
+    };
+  }
+  function mergeRemoteConversation(remote) {
+    if (!remote || typeof remote.id !== 'string' || !Array.isArray(remote.messages)) return false;
+    if (historySync.deletes[remote.id]) return false;
+    var remoteUpdated = Number(remote.updated_at) || 0;
+    var index = -1;
+    for (var i = 0; i < chats.length; i += 1) {
+      if (chats[i].id === remote.id) { index = i; break; }
+    }
+    var local = index >= 0 ? chats[index] : null;
+    var localUpdated = local ? (Number(local.updatedAt) || 0) : -1;
+    if (local && remoteUpdated < localUpdated) {
+      if (!historySync.dirty[local.id]) {
+        historySync.dirty[local.id] = true;
+        persistHistoryOutbox();
+      }
+      return false;
+    }
+    if (local && remoteUpdated === localUpdated) return false;
+    var previousMessages = {};
+    if (local && Array.isArray(local.messages)) {
+      local.messages.forEach(function (msg) { if (msg && typeof msg.id === 'string') previousMessages[msg.id] = msg; });
+    }
+    var baseCreated = Number(remote.created_at) || Date.now();
+    var remoteMessages = [];
+    remote.messages.forEach(function (item) {
+      if (!item || typeof item.id !== 'string') return;
+      var role = item.role === 'assistant' ? 'assistant' : (item.role === 'user' ? 'user' : null);
+      if (!role) return;
+      var text = typeof item.content === 'string' ? item.content : '';
+      var createdAt = Number(item.created_at) || baseCreated;
+      var artifacts = Array.isArray(item.artifacts) ? item.artifacts.slice() : [];
+      var route = typeof item.route === 'string' ? item.route.trim() : '';
+      var prev = previousMessages[item.id];
+      if (prev && prev.role === role) {
+        var copy = Object.assign({}, prev);
+        copy.text = text;
+        copy.createdAt = createdAt;
+        copy.artifacts = artifacts;
+        if (route) {
+          copy.route = route;
+          copy.tool = route;
+        }
+        if (role === 'assistant' && (copy.status === 'pending' || copy.status === 'error')) {
+          copy.status = 'done';
+          delete copy.error;
+          delete copy.notice;
+        }
+        remoteMessages.push(copy);
+        return;
+      }
+      if (role === 'user') {
+        remoteMessages.push({ id: item.id, role: 'user', text: text, createdAt: createdAt, artifacts: artifacts });
+      } else {
+        var tool = route || 'chat';
+        remoteMessages.push({
+          id: item.id,
+          role: 'assistant',
+          tool: tool,
+          route: tool,
+          status: 'done',
+          createdAt: createdAt,
+          text: text,
+          artifacts: artifacts
+        });
+      }
+    });
+    var chat = local || { id: remote.id };
+    chat.id = remote.id;
+    if (typeof remote.title === 'string' && remote.title.trim()) chat.title = remote.title.trim();
+    chat.pinned = remote.pinned === true;
+    chat.tags = normalizeChatTags(remote.tags);
+    if (!chat.tags.length) delete chat.tags;
+    chat.createdAt = baseCreated;
+    chat.updatedAt = remoteUpdated;
+    chat.messages = remoteMessages;
+    if (typeof remote.route_summary === 'string' && remote.route_summary.trim()) chat.routeSummary = remote.route_summary.trim();
+    else delete chat.routeSummary;
+    if (!local) chats.unshift(chat);
+    else chats[index] = chat;
+    historySync.fingerprints[chat.id] = chatSyncFingerprint(chat);
+    delete historySync.dirty[chat.id];
+    persistHistoryOutbox();
+    return true;
+  }
+  function applyHistoryTombstone(tombstone) {
+    var result = { changed: false, activeChanged: false, queued: false };
+    if (!tombstone || typeof tombstone.id !== 'string' || !tombstone.id) return result;
+    var id = tombstone.id;
+    var deletedAt = Number(tombstone.deleted_at) || 0;
+    if (historySync.deletes[id]) {
+      delete historySync.deletes[id];
+      persistHistoryOutbox();
+    }
+    var local = findChat(id);
+    if (!local) return result;
+    var localUpdated = Number(local.updatedAt) || 0;
+    if (localUpdated > deletedAt) {
+      if (!historySync.dirty[id]) {
+        historySync.dirty[id] = true;
+        persistHistoryOutbox();
+        result.queued = true;
+      }
+      return result;
+    }
+    discardJobsForChat(id);
+    if (historyMenuChatId === id) closeHistoryMenu(false);
+    if (renamingChatId === id) renamingChatId = null;
+    if (taggingChatId === id) taggingChatId = null;
+    if (confirmDeleteChatId === id) confirmDeleteChatId = null;
+    chats = chats.filter(function (chat) { return chat.id !== id; });
+    if (activeChatId === id) {
+      activeChatId = chats.length ? chats[0].id : null;
+      result.activeChanged = true;
+    }
+    delete historySync.dirty[id];
+    delete historySync.fingerprints[id];
+    persistHistoryOutbox();
+    result.changed = true;
+    return result;
+  }
+  function applyHistoryTombstones(tombstones) {
+    var summary = { changed: false, activeChanged: false, queued: false };
+    if (!Array.isArray(tombstones)) return summary;
+    tombstones.forEach(function (tombstone) {
+      var result = applyHistoryTombstone(tombstone);
+      if (result.changed) summary.changed = true;
+      if (result.activeChanged) summary.activeChanged = true;
+      if (result.queued) summary.queued = true;
+    });
+    return summary;
+  }
+  function afterHistoryMerge(activeChanged) {
+    chats.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); });
+    historySync.suspend = true;
+    persistChats();
+    historySync.suspend = false;
+    persistActive();
+    renderHistory();
+    updateTopbar();
+    if (activeChanged) renderAll(false);
+  }
+  async function pullRemoteConversations() {
+    if (!historySync.ready || !historySync.migrated || historySync.pulling) return;
+    if (historySync.retryTimer) { clearTimeout(historySync.retryTimer); historySync.retryTimer = 0; }
+    historySync.pulling = true;
+    var changed = false;
+    var activeChanged = false;
+    var queuedLocal = false;
+    try {
+      var listed = await apiFetch('/api/conversations?limit=100', { cache: 'no-store' });
+      if (!listed.ok) throw new Error('Pull failed: ' + listed.status);
+      var listData = await listed.json();
+      var tombstoneResult = applyHistoryTombstones(listData.tombstones);
+      if (tombstoneResult.changed) changed = true;
+      if (tombstoneResult.activeChanged) activeChanged = true;
+      if (tombstoneResult.queued) queuedLocal = true;
+      var summaries = Array.isArray(listData.conversations) ? listData.conversations : [];
+      for (var i = 0; i < summaries.length; i += 1) {
+        var summary = summaries[i];
+        if (!summary || typeof summary.id !== 'string') continue;
+        if (historySync.deletes[summary.id]) continue;
+        var local = findChat(summary.id);
+        var remoteUpdated = Number(summary.updated_at) || 0;
+        var localUpdated = local ? (Number(local.updatedAt) || 0) : -1;
+        if (!local || remoteUpdated > localUpdated) {
+          var detailResponse = await apiFetch('/api/conversations/' + encodeURIComponent(summary.id), { cache: 'no-store' });
+          if (detailResponse.status === 404) continue;
+          if (!detailResponse.ok) throw new Error('Pull detail failed: ' + detailResponse.status);
+          var detailData = await detailResponse.json();
+          var remote = detailData && detailData.conversation ? detailData.conversation : detailData;
+          if (!remote || typeof remote.id !== 'string') continue;
+          if (historySync.deletes[remote.id]) continue;
+          var latestLocal = findChat(remote.id);
+          var latestUpdated = latestLocal ? (Number(latestLocal.updatedAt) || 0) : -1;
+          if (latestLocal && latestUpdated > (Number(remote.updated_at) || 0)) {
+            if (!historySync.dirty[remote.id]) {
+              historySync.dirty[remote.id] = true;
+              persistHistoryOutbox();
+              queuedLocal = true;
+            }
+            continue;
+          }
+          if (mergeRemoteConversation(remote)) {
+            changed = true;
+            if (remote.id === activeChatId) activeChanged = true;
+          }
+        } else if (local && localUpdated > remoteUpdated) {
+          if (!historySync.deletes[local.id] && !historySync.dirty[local.id]) {
+            historySync.dirty[local.id] = true;
+            persistHistoryOutbox();
+            queuedLocal = true;
+          }
+        }
+      }
+      if (changed) afterHistoryMerge(activeChanged);
+      if (queuedLocal) scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+      if (historyHasPendingChanges()) {
+        updateHistorySyncIndicator(historySync.lastSynced);
+        if (!historySync.flushing && !historySync.timer) scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+      } else {
+        historySync.lastSynced = true;
+        historySync.retryCount = 0;
+        updateHistorySyncIndicator(true);
+      }
+    } catch (error) {
+      markHistorySyncFailure();
+    } finally {
+      historySync.pulling = false;
+    }
+  }
+  async function flushHistoryOutbox() {
+    if (!historySync.ready || !historySync.migrated || historySync.flushing) return;
+    if (!historyHasPendingChanges()) {
+      if (historySync.lastSynced) updateHistorySyncIndicator(true);
+      return;
+    }
+    if (historySync.retryTimer) { clearTimeout(historySync.retryTimer); historySync.retryTimer = 0; }
+    historySync.flushing = true;
+    var okAll = true;
+    try {
+      var deleteIds = Object.keys(historySync.deletes);
+      for (var i = 0; i < deleteIds.length; i += 1) {
+        var deleteId = deleteIds[i];
+        try {
+          var deleteResponse = await apiFetch('/api/conversations/' + encodeURIComponent(deleteId), { method: 'DELETE', cache: 'no-store' });
+          if (deleteResponse.ok || deleteResponse.status === 404) {
+            delete historySync.deletes[deleteId];
+            delete historySync.fingerprints[deleteId];
+            persistHistoryOutbox();
+          } else {
+            okAll = false;
+            break;
+          }
+        } catch (error) {
+          okAll = false;
+          break;
+        }
+      }
+      if (okAll) {
+        var dirtyIds = Object.keys(historySync.dirty);
+        for (var j = 0; j < dirtyIds.length; j += 1) {
+          var chatId = dirtyIds[j];
+          var chat = findChat(chatId);
+          if (!chat) {
+            delete historySync.dirty[chatId];
+            persistHistoryOutbox();
+            continue;
+          }
+          var payload = conversationToApiPayload(chat);
+          if (!payload) {
+            delete historySync.dirty[chatId];
+            persistHistoryOutbox();
+            continue;
+          }
+          var sentFingerprint = chatSyncFingerprint(chat);
+          try {
+            var putResponse = await apiFetch('/api/conversations/' + encodeURIComponent(chatId), {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              cache: 'no-store'
+            });
+            if (!putResponse.ok) {
+              okAll = false;
+              break;
+            }
+            var currentChat = findChat(chatId);
+            if (currentChat && chatSyncFingerprint(currentChat) !== sentFingerprint) {
+              historySync.fingerprints[chatId] = sentFingerprint;
+            } else {
+              delete historySync.dirty[chatId];
+              if (currentChat) historySync.fingerprints[chatId] = chatSyncFingerprint(currentChat);
+              else delete historySync.fingerprints[chatId];
+            }
+            persistHistoryOutbox();
+          } catch (error) {
+            okAll = false;
+            break;
+          }
+        }
+      }
+    } finally {
+      historySync.flushing = false;
+    }
+    if (okAll) {
+      if (historyHasPendingChanges()) {
+        historySync.lastSynced = true;
+        historySync.retryCount = 0;
+        updateHistorySyncIndicator(true);
+        scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+      } else {
+        historySync.lastSynced = true;
+        historySync.retryCount = 0;
+        updateHistorySyncIndicator(true);
+      }
+    } else {
+      markHistorySyncFailure();
+    }
+  }
+  function historyUtf8ByteLength(text) {
+    if (typeof TextEncoder !== 'undefined') {
+      try { return new TextEncoder().encode(text).length; } catch (error) { /* fall through */ }
+    }
+    try { return encodeURIComponent(text).replace(/%[0-9A-F]{2}|./g, 'x').length; } catch (error) { return text.length * 4; }
+  }
+  function historyChunkSyncPayloads(items) {
+    var maxBytes = 800000;
+    if (!items.length) return [[]];
+    var chunks = [];
+    var current = [];
+    var currentBytes = 2;
+    items.forEach(function (item) {
+      var json = '';
+      try { json = JSON.stringify(item); } catch (error) { json = ''; }
+      var bytes = historyUtf8ByteLength(json);
+      if (current.length && currentBytes + bytes + 1 > maxBytes) {
+        chunks.push(current);
+        current = [];
+        currentBytes = 2;
+      }
+      current.push(item);
+      currentBytes += bytes + (current.length > 1 ? 1 : 0);
+    });
+    if (current.length) chunks.push(current);
+    return chunks.length ? chunks : [[]];
+  }
+  async function migrateHistory() {
+    if (!historySync.ready || historySync.migrating) return;
+    if (historySync.retryTimer) { clearTimeout(historySync.retryTimer); historySync.retryTimer = 0; }
+    historySync.migrating = true;
+    var localPayload = [];
+    var sentFingerprints = {};
+    chats.forEach(function (chat) {
+      var payload = conversationToApiPayload(chat);
+      if (!payload) return;
+      localPayload.push(payload);
+      sentFingerprints[chat.id] = chatSyncFingerprint(chat);
+    });
+    try {
+      var chunks = historyChunkSyncPayloads(localPayload);
+      var data = null;
+      for (var chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+        var response = await apiFetch('/api/conversations/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(chunks[chunkIndex]),
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('Sync failed: ' + response.status);
+        data = await response.json();
+      }
+      if (!data) throw new Error('Sync failed.');
+      var tombstoneResult = applyHistoryTombstones(data.tombstones);
+      var changed = tombstoneResult.changed;
+      var activeChanged = tombstoneResult.activeChanged;
+      if (tombstoneResult.queued) scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+      var merged = Array.isArray(data.conversations) ? data.conversations : [];
+      merged.forEach(function (remote) {
+        if (mergeRemoteConversation(remote)) {
+          changed = true;
+          if (remote.id === activeChatId) activeChanged = true;
+        }
+      });
+      if (changed) afterHistoryMerge(activeChanged);
+      historyStorageSet(HISTORY_MIGRATED_KEY, '1');
+      historySync.migrated = true;
+      var remainingDirty = {};
+      Object.keys(historySync.dirty).forEach(function (id) {
+        var currentChat = findChat(id);
+        if (!currentChat) return;
+        if (!Object.prototype.hasOwnProperty.call(sentFingerprints, id) || sentFingerprints[id] !== chatSyncFingerprint(currentChat)) {
+          remainingDirty[id] = true;
+        }
+      });
+      chats.forEach(function (chat) {
+        if (!Object.prototype.hasOwnProperty.call(sentFingerprints, chat.id)) remainingDirty[chat.id] = true;
+      });
+      historySync.dirty = remainingDirty;
+      historySync.fingerprints = {};
+      chats.forEach(function (chat) { historySync.fingerprints[chat.id] = chatSyncFingerprint(chat); });
+      persistHistoryOutbox();
+      if (historyHasPendingChanges()) {
+        updateHistorySyncIndicator(false);
+        scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
+      } else {
+        historySync.lastSynced = true;
+        historySync.retryCount = 0;
+        updateHistorySyncIndicator(true);
+      }
+    } catch (error) {
+      markHistorySyncFailure();
+    } finally {
+      historySync.migrating = false;
+    }
+  }
+  function initHistorySync() {
+    historySync.lastSynced = false;
+    historySync.migrated = historyStorageGet(HISTORY_MIGRATED_KEY) === '1';
+    updateHistorySyncIndicator(false);
+    restoreHistoryOutbox();
+    historySync.fingerprints = {};
+    chats.forEach(function (chat) { historySync.fingerprints[chat.id] = chatSyncFingerprint(chat); });
+    historySync.ready = true;
+    if (!historySync.migrated) migrateHistory();
+    else pullRemoteConversations();
+    if (historySync.pollTimer) clearInterval(historySync.pollTimer);
+    historySync.pollTimer = window.setInterval(historyPollTick, HISTORY_SYNC_POLL_MS);
+    window.addEventListener('online', function () {
+      if (historySync.retryTimer) { clearTimeout(historySync.retryTimer); historySync.retryTimer = 0; }
+      if (!historySync.migrated) migrateHistory();
+      else if (historyHasPendingChanges()) flushHistoryOutbox();
+      else pullRemoteConversations();
+    });
+    window.addEventListener('offline', function () {
+      historySync.lastSynced = false;
+      updateHistorySyncIndicator(false);
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) historyPollTick();
     });
   }
+
 
   /* ---- Thread rendering ---- */
   var threadEl = $('thread');
@@ -6612,13 +7618,23 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     runChatJob(chat, assistantMsg, run, false);
   }
   function clearHistory() {
-    chats.forEach(function (chat) { discardJobsForChat(chat.id); });
+    closeHistoryMenu(false);
+    chats.forEach(function (chat) {
+      discardJobsForChat(chat.id);
+      markHistoryDeleted(chat.id);
+    });
     chats = [];
     activeChatId = null;
     renamingChatId = null;
+    taggingChatId = null;
+    confirmDeleteChatId = null;
     historyQuery = '';
+    if (historySearchTimer) { clearTimeout(historySearchTimer); historySearchTimer = 0; }
     if (historySearchInput) historySearchInput.value = '';
+    if (historySearchClear) historySearchClear.hidden = true;
+    persistHistoryOutbox();
     persistChats();
+    if (historySync.ready) scheduleHistoryFlush(HISTORY_SYNC_DEBOUNCE_MS);
     persistActive();
     renderAll(false);
     announce('History cleared.');
@@ -7959,14 +8975,43 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     });
     autoGrow();
     syncModePill();
+    initHistorySync();
   }
   var newChatButton = $('new-chat');
   if (newChatButton) newChatButton.addEventListener('click', function () { closeMobileSidebar(false); startNewChat(); });
   if (clearHistoryButton) clearHistoryButton.addEventListener('click', clearHistory);
   if (historySearchInput) {
     historySearchInput.addEventListener('input', function () {
-      historyQuery = historySearchInput.value || '';
-      if (renamingChatId) renamingChatId = null;
+      var value = historySearchInput.value || '';
+      if (historySearchClear) historySearchClear.hidden = !value;
+      if (historySearchTimer) clearTimeout(historySearchTimer);
+      historySearchTimer = window.setTimeout(function () {
+        historySearchTimer = 0;
+        historyQuery = value;
+        if (renamingChatId) renamingChatId = null;
+        if (taggingChatId) taggingChatId = null;
+        if (confirmDeleteChatId) confirmDeleteChatId = null;
+        closeHistoryMenu(false);
+        renderHistory();
+      }, 200);
+    });
+    historySearchInput.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (historySearchTimer) { clearTimeout(historySearchTimer); historySearchTimer = 0; }
+      historySearchInput.value = '';
+      historyQuery = '';
+      if (historySearchClear) historySearchClear.hidden = true;
+      renderHistory();
+    });
+  }
+  if (historySearchClear) {
+    historySearchClear.addEventListener('click', function () {
+      if (historySearchTimer) { clearTimeout(historySearchTimer); historySearchTimer = 0; }
+      if (historySearchInput) { historySearchInput.value = ''; historySearchInput.focus(); }
+      historyQuery = '';
+      if (historySearchClear) historySearchClear.hidden = true;
       renderHistory();
     });
   }
@@ -9777,7 +10822,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     score -= Math.min(10, indices[0]);
     return { score: score, indices: indices };
   }
-  function paletteMessageText(msg) {
+  function paletteMessageText(msg, full) {
     if (!msg) return '';
     var chunks = [];
     if (msg.text) chunks.push(String(msg.text));
@@ -9802,7 +10847,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
         study.quiz.forEach(function (item) { if (item && item.question) chunks.push(String(item.question)); });
       }
     }
-    return cleanText(chunks.join(' ')).slice(0, 700);
+    var value = cleanText(chunks.join(' '));
+    return full ? value : value.slice(0, 700);
   }
   function paletteChatBadge(chat) {
     for (var i = chat.messages.length - 1; i >= 0; i -= 1) {
@@ -9817,16 +10863,23 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   }
   function paletteChatData(chat) {
     var snippets = [];
+    var fullChunks = [];
     var preferred = '';
     (chat.messages || []).forEach(function (msg) {
       if (!msg) return;
-      var text = paletteMessageText(msg);
-      if (!text) return;
-      if (snippets.length < 8) snippets.push(text);
+      var fullText = paletteMessageText(msg, true);
+      if (!fullText) return;
+      fullChunks.push(fullText);
+      var text = fullText.slice(0, 700);
+      snippets.push(text);
       if (!preferred && msg.role === 'assistant') preferred = text;
     });
     if (!preferred && snippets.length) preferred = snippets[0];
-    return { title: chatTitle(chat), badge: paletteChatBadge(chat), snippets: snippets, preferred: preferred };
+    var tags = normalizeChatTags(chat.tags);
+    if (tags.length) snippets.unshift('#' + tags.join(' #'));
+    if (!preferred && snippets.length) preferred = snippets[0];
+    var fullTextAll = (tags.length ? '#' + tags.join(' #') + ' ' : '') + fullChunks.join(' ');
+    return { title: chatTitle(chat), badge: paletteChatBadge(chat), snippets: snippets, preferred: preferred, pinned: chat.pinned === true, fullText: fullTextAll };
   }
   function paletteExcerpt(text, indices) {
     var clean = cleanText(text || '');
@@ -9846,10 +10899,15 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     var items = [];
     chats.filter(function (chat) { return chat && Array.isArray(chat.messages) && chat.messages.length > 0; })
       .slice()
-      .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); })
+      .sort(function (a, b) {
+        var pinA = a.pinned === true ? 1 : 0;
+        var pinB = b.pinned === true ? 1 : 0;
+        if (pinA !== pinB) return pinB - pinA;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      })
       .forEach(function (chat) {
         var data = paletteChatData(chat);
-        items.push({ type: 'chat', id: chat.id, title: data.title, badge: data.badge, snippets: data.snippets, preferred: data.preferred });
+        items.push({ type: 'chat', id: chat.id, title: data.title, badge: data.badge, snippets: data.snippets, preferred: data.preferred, pinned: data.pinned, fullText: data.fullText });
       });
     return items;
   }
@@ -9903,7 +10961,16 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
         bestSnippetText = snippet;
       }
     }
-    if (!titleM && !badgeM && !bestSnippetM) return null;
+    var fullText = typeof item.fullText === 'string' ? item.fullText : '';
+    var fullMatchIndex = query && fullText ? fullText.toLowerCase().indexOf(query) : -1;
+    if (!titleM && !badgeM && !bestSnippetM && fullMatchIndex < 0) return null;
+    if (fullMatchIndex >= 0) {
+      var fullMatch = { score: 70, indices: [fullMatchIndex] };
+      if (!bestSnippetM || fullMatch.score > bestSnippetM.score) {
+        bestSnippetM = fullMatch;
+        bestSnippetText = fullText;
+      }
+    }
     var score = 0;
     if (titleM) score = Math.max(score, titleM.score * 1.2);
     if (badgeM) score = Math.max(score, badgeM.score * 0.8);
@@ -9931,7 +10998,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
         order += 1;
         if (scored) results.push(scored);
       });
-      if (query) results.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
+      if (query) results.sort(function (a, b) {
+        if (key === 'chats') {
+          var pinA = a.item && a.item.pinned === true ? 1 : 0;
+          var pinB = b.item && b.item.pinned === true ? 1 : 0;
+          if (pinA !== pinB) return pinB - pinA;
+        }
+        return (b.score - a.score) || (a.order - b.order);
+      });
       if (results.length) groups.push({ key: key, label: label, items: results });
     }
     collect('Actions', 'actions', PALETTE_ACTIONS, paletteScoreActionlike);

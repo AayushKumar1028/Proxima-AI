@@ -11,6 +11,9 @@ backend/settings.json
 backend/MEMORY.md
 MEMORY.md
 backend/templates.json
+backend/proxima_history.db
+backend/proxima_history.db-wal
+backend/proxima_history.db-shm
 
 # Python & Node/Rust build artifacts
 __pycache__/

@@ -14,6 +14,7 @@ import mimetypes
 import os
 import re
 import shutil
+import sqlite3
 import signal
 import struct
 import subprocess
@@ -26,6 +27,7 @@ import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import OrderedDict, deque
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -40,7 +42,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Req
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError, field_validator, model_validator
 from starlette.background import BackgroundTask
 
 try:
@@ -61,6 +63,7 @@ from playwright_pool import ask_detailed
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR.parent / "web"
 MEMORY_FILE = BASE_DIR / "MEMORY.md"
+HISTORY_DB_FILE = BASE_DIR / "proxima_history.db"
 load_dotenv(BASE_DIR / ".env", override=False)
 LOG = logging.getLogger("proxima")
 
@@ -858,6 +861,7 @@ _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/skills/[^/]+$"), "/api/skills/{name}"),
     (re.compile(r"^/api/mcp/[^/]+$"), "/api/mcp/{name}"),
     (re.compile(r"^/api/templates/[^/]+$"), "/api/templates/{template_id}"),
+    (re.compile(r"^/api/conversations/(?!sync$)[^/]+$"), "/api/conversations/{conversation_id}"),
 )
 
 _RATE_LOCK = threading.Lock()
@@ -1124,6 +1128,678 @@ async def api_logs(
         "level": level,
         "capacity": LOG_BUFFER_MAX,
     }
+
+# ---- Cross-device conversation history (SQLite) -----------------------------
+
+CONVERSATION_TITLE_MAX = 200
+CONVERSATION_TAG_MAX = 32
+CONVERSATION_MAX_TAGS = 12
+CONVERSATION_ROUTE_MAX = 64
+CONVERSATION_ROUTE_SUMMARY_MAX = 120
+CONVERSATION_MESSAGE_MAX_CHARS = 200_000
+CONVERSATION_MAX_MESSAGES = 500
+CONVERSATION_SYNC_MAX_ITEMS = 500
+CONVERSATION_LIST_MAX_LIMIT = 100
+CONVERSATION_ARTIFACTS_JSON_MAX = 200_000
+
+HISTORY_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    updated_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    route_summary TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_conversations_pinned_updated ON conversations (pinned DESC, updated_at DESC);
+CREATE TABLE IF NOT EXISTS messages (
+    id TEXT NOT NULL,
+    conversation_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    route TEXT NOT NULL DEFAULT '',
+    artifacts_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (conversation_id, id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation_created ON messages (conversation_id, created_at);
+CREATE TABLE IF NOT EXISTS conversation_tombstones (
+    id TEXT PRIMARY KEY,
+    deleted_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_conversation_tombstones_deleted ON conversation_tombstones (deleted_at DESC);
+"""
+
+_HISTORY_DB_LOCK = threading.RLock()
+_HISTORY_DB_READY: str | None = None
+
+
+def _history_db_path() -> Path:
+    override = os.environ.get("PROXIMA_HISTORY_DB", "").strip()
+    return Path(override) if override else HISTORY_DB_FILE
+
+
+def _history_now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def init_history_db(path: Path | str | None = None) -> Path:
+    """Create the SQLite schema if needed, safely and idempotently."""
+    global _HISTORY_DB_READY
+    db_path = Path(path) if path is not None else _history_db_path()
+    with _HISTORY_DB_LOCK:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db_path), timeout=10.0)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.executescript(HISTORY_SCHEMA_SQL)
+            conn.commit()
+        finally:
+            conn.close()
+        _HISTORY_DB_READY = str(db_path.resolve())
+    return db_path
+
+
+def _ensure_history_db() -> Path:
+    db_path = _history_db_path()
+    try:
+        resolved = str(db_path.resolve())
+    except OSError:
+        resolved = str(db_path)
+    with _HISTORY_DB_LOCK:
+        if _HISTORY_DB_READY != resolved or not db_path.is_file():
+            init_history_db(db_path)
+    return db_path
+
+
+def _history_connection() -> sqlite3.Connection:
+    db_path = _ensure_history_db()
+    conn = sqlite3.connect(str(db_path), timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
+    return conn
+
+
+def _check_control_chars(value: str, *, allow_newlines: bool = False) -> str:
+    allowed = "\n\t\r" if allow_newlines else ""
+    for char in value:
+        if unicodedata.category(char) == "Cc" and char not in allowed:
+            raise ValueError("Value contains unsupported control characters.")
+    return value
+
+
+ConversationIdText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+ConversationTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CONVERSATION_TITLE_MAX)]
+ConversationTag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CONVERSATION_TAG_MAX)]
+ConversationRoute = Annotated[str, StringConstraints(strip_whitespace=True, max_length=CONVERSATION_ROUTE_MAX)]
+ConversationRouteSummary = Annotated[str, StringConstraints(strip_whitespace=True, max_length=CONVERSATION_ROUTE_SUMMARY_MAX)]
+ConversationContent = Annotated[str, StringConstraints(max_length=CONVERSATION_MESSAGE_MAX_CHARS)]
+HistoryTimestamp = Annotated[int, Field(strict=True, ge=0, le=4102444800000)]
+
+
+def _valid_conversation_id(value: str) -> str:
+    _check_control_chars(value)
+    return value
+
+
+def _valid_conversation_title(value: str) -> str:
+    _check_control_chars(value)
+    return value
+
+
+def _valid_conversation_tags(value: list[str]) -> list[str]:
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for tag in value:
+        _check_control_chars(tag)
+        if tag not in seen:
+            seen.add(tag)
+            cleaned.append(tag)
+    return cleaned
+
+
+def _valid_conversation_route(value: str) -> str:
+    _check_control_chars(value)
+    return value
+
+
+def _valid_conversation_message_content(value: str) -> str:
+    normalized = value.replace("\r\n", "\n").replace("\r", "\n")
+    _check_control_chars(normalized, allow_newlines=True)
+    return normalized
+
+
+class ConversationMessageInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: ConversationIdText
+    role: Literal["user", "assistant", "system", "tool"]
+    content: ConversationContent = Field(validation_alias=AliasChoices("content", "text"))
+    route: ConversationRoute = ""
+    artifacts: list[dict[str, Any]] = Field(default_factory=list, max_length=24)
+    created_at: HistoryTimestamp | None = Field(default=None, validation_alias=AliasChoices("created_at", "createdAt"))
+    conversation_id: ConversationIdText | None = None
+
+    @field_validator("id")
+    @classmethod
+    def check_id(cls, value: str) -> str:
+        return _valid_conversation_id(value)
+
+    @field_validator("content")
+    @classmethod
+    def check_content(cls, value: str) -> str:
+        return _valid_conversation_message_content(value)
+
+    @field_validator("route")
+    @classmethod
+    def check_route(cls, value: str) -> str:
+        return _valid_conversation_route(value)
+
+    @field_validator("artifacts")
+    @classmethod
+    def check_artifacts(cls, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        try:
+            encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("artifacts must be JSON-serializable values.") from exc
+        if len(encoded) > CONVERSATION_ARTIFACTS_JSON_MAX:
+            raise ValueError("artifacts payload is too large.")
+        return value
+
+
+class _ConversationFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: ConversationTitle = "New chat"
+    pinned: StrictBool = False
+    tags: list[ConversationTag] = Field(
+        default_factory=list,
+        max_length=CONVERSATION_MAX_TAGS,
+        validation_alias=AliasChoices("tags", "tags_json"),
+    )
+    route_summary: ConversationRouteSummary = Field(
+        default="",
+        validation_alias=AliasChoices("route_summary", "routeSummary"),
+    )
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, value: str) -> str:
+        return _valid_conversation_title(value)
+
+    @field_validator("tags")
+    @classmethod
+    def check_tags(cls, value: list[str]) -> list[str]:
+        return _valid_conversation_tags(value)
+
+    @field_validator("route_summary")
+    @classmethod
+    def check_route_summary(cls, value: str) -> str:
+        return _valid_conversation_route(value)
+
+
+class ConversationUpsert(_ConversationFields):
+    id: ConversationIdText | None = None
+    updated_at: HistoryTimestamp | None = Field(default=None, validation_alias=AliasChoices("updated_at", "updatedAt"))
+    created_at: HistoryTimestamp | None = Field(default=None, validation_alias=AliasChoices("created_at", "createdAt"))
+    messages: list[ConversationMessageInput] = Field(default_factory=list, max_length=CONVERSATION_MAX_MESSAGES)
+
+    @field_validator("id")
+    @classmethod
+    def check_conversation_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_conversation_id(value)
+
+    @model_validator(mode="after")
+    def validate_messages(self) -> "ConversationUpsert":
+        seen: set[str] = set()
+        for message in self.messages:
+            if message.id in seen:
+                raise ValueError("Message ids must be unique within a conversation.")
+            seen.add(message.id)
+            if self.id is not None and message.conversation_id is not None and message.conversation_id != self.id:
+                raise ValueError("Message conversation_id must match the conversation id.")
+        return self
+
+
+class ConversationSyncItem(ConversationUpsert):
+    id: ConversationIdText
+
+    @field_validator("id")
+    @classmethod
+    def check_sync_id(cls, value: str) -> str:
+        return _valid_conversation_id(value)
+
+
+class ConversationPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: ConversationTitle | None = None
+    pinned: StrictBool | None = None
+    tags: list[ConversationTag] | None = Field(default=None, max_length=CONVERSATION_MAX_TAGS)
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_conversation_title(value)
+
+    @field_validator("tags")
+    @classmethod
+    def check_tags(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return _valid_conversation_tags(value)
+
+    @model_validator(mode="after")
+    def require_change(self) -> "ConversationPatch":
+        if self.title is None and self.pinned is None and self.tags is None:
+            raise ValueError("Provide at least one of title, pinned, or tags.")
+        return self
+
+
+def _parse_history_limit(raw: str) -> int:
+    if not isinstance(raw, str) or re.fullmatch(r"[1-9][0-9]*", raw) is None:
+        raise HTTPException(status_code=422, detail=f"limit must be an integer between 1 and {CONVERSATION_LIST_MAX_LIMIT}.")
+    value = int(raw)
+    if value < 1 or value > CONVERSATION_LIST_MAX_LIMIT:
+        raise HTTPException(status_code=422, detail=f"limit must be an integer between 1 and {CONVERSATION_LIST_MAX_LIMIT}.")
+    return value
+
+
+def _path_conversation_id(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned or len(cleaned) > 128 or any(unicodedata.category(ch) == "Cc" for ch in cleaned):
+        raise HTTPException(status_code=422, detail="Conversation id must be 1-128 characters without control characters.")
+    return cleaned
+
+
+def _history_json_list(raw: Any) -> list[Any]:
+    try:
+        value = json.loads(raw) if isinstance(raw, str) else raw
+    except (TypeError, ValueError):
+        return []
+    return value if isinstance(value, list) else []
+
+
+def _history_tags_list(raw: Any) -> list[str]:
+    return [item for item in _history_json_list(raw) if isinstance(item, str)]
+
+
+def _message_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "conversation_id": row["conversation_id"],
+        "role": row["role"],
+        "content": row["content"],
+        "route": row["route"],
+        "artifacts": _history_json_list(row["artifacts_json"]),
+        "created_at": int(row["created_at"]),
+    }
+
+
+def _summary_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    summary = {
+        "id": row["id"],
+        "title": row["title"],
+        "pinned": bool(row["pinned"]),
+        "tags": _history_tags_list(row["tags_json"]),
+        "updated_at": int(row["updated_at"]),
+        "created_at": int(row["created_at"]),
+        "route_summary": row["route_summary"],
+    }
+    try:
+        summary["message_count"] = int(row["message_count"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        summary["message_count"] = 0
+    return summary
+
+
+def _fetch_conversation(conn: sqlite3.Connection, conversation_id: str, *, include_messages: bool = True) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary,
+               (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
+        FROM conversations c
+        WHERE c.id = ?
+        """,
+        (conversation_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    conversation = _summary_from_row(row)
+    if include_messages:
+        message_rows = conn.execute(
+            """
+            SELECT id, conversation_id, role, content, route, artifacts_json, created_at
+            FROM messages
+            WHERE conversation_id = ?
+            ORDER BY created_at ASC, rowid ASC
+            """,
+            (conversation_id,),
+        ).fetchall()
+        conversation["messages"] = [_message_from_row(item) for item in message_rows]
+    return conversation
+
+
+def _single_conversation_payload(conversation: dict[str, Any]) -> dict[str, Any]:
+    return {**conversation, "conversation": conversation}
+
+
+def _write_conversation_record(conn: sqlite3.Connection, item: ConversationUpsert, conversation_id: str) -> None:
+    now = _history_now_ms()
+    existing = conn.execute("SELECT created_at FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
+    if item.created_at is not None:
+        created_at = int(item.created_at)
+    elif existing is not None:
+        created_at = int(existing["created_at"])
+    else:
+        created_at = now
+    updated_at = int(item.updated_at) if item.updated_at is not None else now
+    tags_json = json.dumps(_valid_conversation_tags(list(item.tags)), ensure_ascii=False, separators=(",", ":"))
+    conn.execute("DELETE FROM conversation_tombstones WHERE id = ?", (conversation_id,))
+    conn.execute(
+        """
+        INSERT INTO conversations (id, title, pinned, tags_json, updated_at, created_at, route_summary)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title,
+            pinned = excluded.pinned,
+            tags_json = excluded.tags_json,
+            updated_at = excluded.updated_at,
+            created_at = excluded.created_at,
+            route_summary = excluded.route_summary
+        """,
+        (conversation_id, item.title, 1 if item.pinned else 0, tags_json, updated_at, created_at, item.route_summary),
+    )
+    conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
+    for message in item.messages:
+        message_created = int(message.created_at) if message.created_at is not None else created_at
+        artifacts_json = json.dumps(message.artifacts, ensure_ascii=False, separators=(",", ":"))
+        conn.execute(
+            """
+            INSERT INTO messages (id, conversation_id, role, content, route, artifacts_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (message.id, conversation_id, message.role, message.content, message.route or "", artifacts_json, message_created),
+        )
+
+
+def _history_like_pattern(value: str) -> str:
+    escaped = value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+@app.get("/api/conversations")
+async def api_conversations_list(
+    q: Annotated[str, Query(max_length=200)] = "",
+    tag: Annotated[str, Query(max_length=64)] = "",
+    pinned_only: bool = False,
+    limit: Annotated[str, Query(description="Maximum conversations to return (integer 1-100).")] = "50",
+) -> dict[str, Any]:
+    parsed_limit = _parse_history_limit(limit)
+    term = (q or "").strip()
+    tag_term = (tag or "").strip()
+    where: list[str] = []
+    params: list[Any] = []
+    if pinned_only:
+        where.append("c.pinned = 1")
+    if term:
+        where.append(
+            "(LOWER(c.title) LIKE ? ESCAPE '\\' OR EXISTS ("
+            "SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND LOWER(m.content) LIKE ? ESCAPE '\\'))"
+        )
+        pattern = _history_like_pattern(term)
+        params.extend([pattern, pattern])
+    if tag_term:
+        where.append("EXISTS (SELECT 1 FROM json_each(c.tags_json) j WHERE LOWER(CAST(j.value AS TEXT)) = LOWER(?))")
+        params.append(tag_term)
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            total = int(conn.execute("SELECT COUNT(*) FROM conversations c" + where_sql, params).fetchone()[0])
+            rows = conn.execute(
+                """
+                SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary,
+                       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
+                FROM conversations c
+                """
+                + where_sql
+                + " ORDER BY c.pinned DESC, c.updated_at DESC, c.id ASC LIMIT ?",
+                [*params, parsed_limit],
+            ).fetchall()
+            tombstone_rows = conn.execute(
+                "SELECT id, deleted_at FROM conversation_tombstones ORDER BY deleted_at DESC, id ASC LIMIT 500"
+            ).fetchall()
+        finally:
+            conn.close()
+    conversations = [_summary_from_row(row) for row in rows]
+    tombstones = [{"id": row["id"], "deleted_at": int(row["deleted_at"])} for row in tombstone_rows]
+    return {
+        "conversations": conversations,
+        "count": len(conversations),
+        "total": total,
+        "limit": parsed_limit,
+        "q": term,
+        "tag": tag_term,
+        "pinned_only": pinned_only,
+        "tombstones": tombstones,
+    }
+
+
+@app.get("/api/conversations/{conversation_id}")
+async def api_conversation_get(conversation_id: str) -> dict[str, Any]:
+    conv_id = _path_conversation_id(conversation_id)
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conversation = _fetch_conversation(conn, conv_id, include_messages=True)
+        finally:
+            conn.close()
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return _single_conversation_payload(conversation)
+
+
+@app.put("/api/conversations/{conversation_id}")
+async def api_conversation_put(conversation_id: str, req: ConversationUpsert) -> dict[str, Any]:
+    conv_id = _path_conversation_id(conversation_id)
+    if req.id is not None and req.id != conv_id:
+        raise HTTPException(status_code=422, detail="Conversation id in body must match the URL.")
+    for message in req.messages:
+        if message.conversation_id is not None and message.conversation_id != conv_id:
+            raise HTTPException(status_code=422, detail="Message conversation_id must match the conversation id.")
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            _write_conversation_record(conn, req, conv_id)
+            conn.commit()
+            conversation = _fetch_conversation(conn, conv_id, include_messages=True)
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    if conversation is None:
+        raise HTTPException(status_code=500, detail="Could not save conversation.")
+    return _single_conversation_payload(conversation)
+
+
+@app.patch("/api/conversations/{conversation_id}")
+async def api_conversation_patch(conversation_id: str, req: ConversationPatch) -> dict[str, Any]:
+    conv_id = _path_conversation_id(conversation_id)
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT title, pinned, tags_json, updated_at FROM conversations WHERE id = ?",
+                (conv_id,),
+            ).fetchone()
+            if row is None:
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            title = req.title if req.title is not None else row["title"]
+            pinned = (1 if req.pinned else 0) if req.pinned is not None else int(row["pinned"])
+            if req.tags is not None:
+                tags_json = json.dumps(_valid_conversation_tags(list(req.tags)), ensure_ascii=False, separators=(",", ":"))
+            else:
+                tags_json = row["tags_json"]
+            updated_at = max(_history_now_ms(), int(row["updated_at"]) + 1)
+            conn.execute(
+                "UPDATE conversations SET title = ?, pinned = ?, tags_json = ?, updated_at = ? WHERE id = ?",
+                (title, pinned, tags_json, updated_at, conv_id),
+            )
+            conn.commit()
+            conversation = _fetch_conversation(conn, conv_id, include_messages=True)
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return _single_conversation_payload(conversation)
+
+
+@app.delete("/api/conversations/{conversation_id}")
+async def api_conversation_delete(conversation_id: str) -> dict[str, Any]:
+    conv_id = _path_conversation_id(conversation_id)
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT id, updated_at FROM conversations WHERE id = ?", (conv_id,)).fetchone()
+            if row is None:
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            deleted_at = max(_history_now_ms(), int(row["updated_at"]) + 1)
+            conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conv_id,))
+            conn.execute("DELETE FROM conversations WHERE id = ?", (conv_id,))
+            conn.execute(
+                """
+                INSERT INTO conversation_tombstones (id, deleted_at)
+                VALUES (?, ?)
+                ON CONFLICT(id) DO UPDATE SET deleted_at = excluded.deleted_at
+                """,
+                (conv_id, deleted_at),
+            )
+            conn.commit()
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    return {"deleted": True, "id": conv_id}
+
+
+@app.post("/api/conversations/sync")
+async def api_conversations_sync(payload: list[ConversationSyncItem]) -> dict[str, Any]:
+    if len(payload) > CONVERSATION_SYNC_MAX_ITEMS:
+        raise HTTPException(status_code=422, detail=f"At most {CONVERSATION_SYNC_MAX_ITEMS} conversations can sync at once.")
+    created = 0
+    updated = 0
+    skipped = 0
+    results: list[dict[str, Any]] = []
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            for item in payload:
+                conv_id = item.id
+                for message in item.messages:
+                    if message.conversation_id is not None and message.conversation_id != conv_id:
+                        raise HTTPException(status_code=422, detail="Message conversation_id must match the conversation id.")
+                incoming_updated = int(item.updated_at) if item.updated_at is not None else _history_now_ms()
+                tombstone = conn.execute("SELECT deleted_at FROM conversation_tombstones WHERE id = ?", (conv_id,)).fetchone()
+                if tombstone is not None and incoming_updated <= int(tombstone["deleted_at"]):
+                    skipped += 1
+                    results.append({"id": conv_id, "action": "deleted", "updated_at": int(tombstone["deleted_at"])})
+                    continue
+                existing = conn.execute("SELECT updated_at FROM conversations WHERE id = ?", (conv_id,)).fetchone()
+                if existing is None:
+                    _write_conversation_record(conn, item, conv_id)
+                    created += 1
+                    results.append({"id": conv_id, "action": "created", "updated_at": incoming_updated})
+                elif incoming_updated > int(existing["updated_at"]):
+                    _write_conversation_record(conn, item, conv_id)
+                    updated += 1
+                    results.append({"id": conv_id, "action": "updated", "updated_at": incoming_updated})
+                else:
+                    skipped += 1
+                    results.append({"id": conv_id, "action": "skipped", "updated_at": int(existing["updated_at"])})
+            conn.commit()
+            rows = conn.execute(
+                """
+                SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary,
+                       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
+                FROM conversations c
+                ORDER BY c.pinned DESC, c.updated_at DESC, c.id ASC
+                """
+            ).fetchall()
+            merged = []
+            for row in rows:
+                full = _fetch_conversation(conn, row["id"], include_messages=True)
+                if full is not None:
+                    merged.append(full)
+            tombstone_rows = conn.execute(
+                "SELECT id, deleted_at FROM conversation_tombstones ORDER BY deleted_at DESC, id ASC LIMIT 500"
+            ).fetchall()
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    return {
+        "synced": created + updated,
+        "merged": created + updated,
+        "created": created,
+        "updated": updated,
+        "skipped": skipped,
+        "total": len(payload),
+        "results": results,
+        "conversations": merged,
+        "tombstones": [{"id": row["id"], "deleted_at": int(row["deleted_at"])} for row in tombstone_rows],
+    }
+
+
+_previous_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def _proxima_lifespan(application: FastAPI):
+    init_history_db()
+    async with _previous_lifespan(application):
+        yield
+
+
+app.router.lifespan_context = _proxima_lifespan
+
 
 def _web_file(*parts: str) -> Path:
     """Resolve a static file and reject any path that escapes web/."""

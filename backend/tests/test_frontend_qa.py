@@ -53,7 +53,8 @@ def test_web_and_desktop_no_horizontal_overflow_guards():
 
 def test_service_worker_cache_invalidation_contract():
     sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
-    assert "var CACHE = 'proxima-v7';" in sw
+    assert "var CACHE = 'proxima-v8';" in sw
+    assert "proxima-v7" not in sw
     assert "proxima-v6" not in sw
     assert "self.skipWaiting()" in sw
     assert "self.clients.claim()" in sw
@@ -72,6 +73,68 @@ def test_service_worker_cache_invalidation_contract():
         "/vendor/STLLoader.js",
     ):
         assert shell_asset in sw
+
+
+def test_web_command_palette_contract():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    for token in (
+        'id="palette-trigger"',
+        'id="palette-trigger-key">Ctrl+K</kbd>',
+        'id="command-palette" hidden',
+        'role="dialog" aria-modal="true" aria-labelledby="palette-title"',
+        'role="combobox"',
+        'aria-controls="palette-listbox"',
+        'aria-activedescendant=""',
+        'id="palette-listbox" role="listbox"',
+        'No matching commands or chats',
+        'id="palette-input"',
+        'id="palette-backdrop"',
+        'id="palette-empty"',
+        'data-palette-action',
+        'data-palette-command',
+        'data-chat-id',
+        "title: 'New chat'",
+        "title: 'Toggle Dark / Light mode'",
+        "title: 'Open Settings'",
+        "title: 'Open Memory'",
+        "title: 'Open System Telemetry'",
+        "title: 'Export current chat (.md)'",
+        "'/' + entry.cmd",
+        'function fuzzyMatch(',
+        'consecutive',
+        'paletteIsBoundary',
+        "markNode.className = 'palette-mark'",
+        "option.setAttribute('role', 'option')",
+        "option.setAttribute('aria-selected', 'false')",
+        "paletteInput.setAttribute('aria-activedescendant', active.id)",
+        "window.addEventListener('keydown', onPaletteKeydown, true)",
+        "if (key === 'Tab')",
+        'function focusPaletteInput()',
+        'function restorePaletteFocus()',
+        'function openPalette()',
+        'function closePalette(options)',
+        'function paletteIsMac()',
+        'function paletteShortcutMatches(event)',
+        'reducedMotionQuery && reducedMotionQuery.matches ? 0 : PALETTE_ANIM_MS',
+        'event.preventDefault();',
+        'event.stopPropagation();',
+        'prefers-reduced-motion:reduce',
+        '.palette-backdrop,.palette-panel{transition:none!important}',
+        'transition:opacity 180ms cubic-bezier(.2,.6,.2,1),transform 180ms cubic-bezier(.2,.6,.2,1)',
+        'transform:translate3d(0,-8px,0) scale(.985)',
+        'height:100%;max-height:none;border:0;border-radius:0',
+        '.palette-root{display:none !important}',
+        'chatInput.value = prefix + rest',
+        "chatInput.dispatchEvent(new Event('input', { bubbles: true }))",
+        'openChat(item.id)',
+        'aria-selected',
+    ):
+        assert token in html, token
+    palette_css = html.split("/* Global command palette */", 1)[1].split("/* Print-ready chat transcript */", 1)[0]
+    assert 'backdrop-filter' not in palette_css
+    assert 'cubic-bezier(.2,.6,.2,1)' in palette_css
+    assert '.palette-trigger{' in palette_css
+    assert '⌘K' in html and 'Ctrl+K' in html
 
 
 def test_desktop_escape_focus_and_rewrite_limits():
@@ -93,13 +156,13 @@ def test_desktop_escape_focus_and_rewrite_limits():
     assert "Save rewritten…" in index
 
 
-def test_readme_documents_security_rewriter_and_cache_v7():
+def test_readme_documents_security_rewriter_and_cache_v8():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "proxima-v6" not in readme
-    assert "proxima-v7" in readme
+    assert "proxima-v7" not in readme
+    assert "proxima-v8" in readme
     assert "Website rewriter" in readme
     assert "POST /api/rewrite" in readme
-    assert "248" in readme
+    assert "249" in readme
     for phrase in (
         "Rate limits and body caps",
         "Path containment and safe downloads",

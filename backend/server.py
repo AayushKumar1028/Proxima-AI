@@ -5,6 +5,7 @@ import asyncio
 import base64
 import copy
 import csv
+import hashlib
 import io
 import json
 import logging
@@ -347,6 +348,32 @@ def _normalize_study(raw: dict[str, Any], topic: str, notes: str, count: int) ->
     spec.flashcards = spec.flashcards[:count]
     spec.quiz = spec.quiz[:count]
     return spec
+
+
+def _study_topic_key(topic: str) -> str:
+    """Stable, collision-safe per-topic key: readable slug plus a hash of the normalized topic."""
+    normalized = " ".join(topic.split()).casefold()
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
+    return f"{slugify(topic, 'study')}-{digest}"
+
+
+def _study_item_id(prefix: str, *parts: str) -> str:
+    raw = "\x1f".join(parts).encode("utf-8")
+    return f"{prefix}-{hashlib.sha256(raw).hexdigest()[:10]}"
+
+
+def _assign_study_item_ids(items: list[dict[str, Any]], prefix: str, key_parts) -> None:
+    """Add content-derived IDs so browser progress survives reloads and regenerated kits."""
+    seen: set[str] = set()
+    for item in items:
+        base = _study_item_id(prefix, *key_parts(item))
+        item_id = base
+        suffix = 2
+        while item_id in seen:
+            item_id = f"{base}-{suffix}"
+            suffix += 1
+        seen.add(item_id)
+        item["id"] = item_id
 
 
 # ---- 3D model: OpenSCAD source -> compiled STL ------------------------------
@@ -2949,6 +2976,15 @@ async def _execute_study(
         spec = _normalize_study(extract_json(result.text), topic, notes, count)
         extra = {"badge": badge}
     kit = spec.model_dump()
+    topic_key = _study_topic_key(topic)
+    kit["topic_key"] = topic_key
+    kit["progress_key"] = f"proxima-study-progress-v1:{topic_key}"
+    _assign_study_item_ids(kit["flashcards"], "card", lambda card: (card["front"], card["back"]))
+    _assign_study_item_ids(
+        kit["quiz"],
+        "quiz",
+        lambda item: (item["question"], "\x1f".join(item["choices"]), str(item["answer_index"])),
+    )
     kit["mode_label"] = "Built from your notes" if spec.mode == "notes" else "Study framework"
     kit["markdown"] = _study_markdown(kit)
     kit["filename"] = filename

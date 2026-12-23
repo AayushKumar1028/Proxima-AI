@@ -283,6 +283,73 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .quiz-feedback{margin-top:9px;padding:9px 11px;border-left:2px solid var(--accent);border-radius:0 8px 8px 0;background:var(--surface-2);font-size:13px;line-height:1.6;color:var(--muted)}
 .quiz-answer-print{display:none}
 .quiz-feedback strong{color:var(--ink);font-weight:600}
+.quiz-feedback.is-correct{border-left-color:var(--ok)}
+.quiz-feedback.is-wrong{border-left-color:var(--danger)}
+
+/* Study app: interactive flashcards and quiz mode */
+.study-section{display:grid;gap:10px;min-width:0}
+.study-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;min-width:0}
+.study-section-head .study-section-title{margin-bottom:0}
+.study-progress-line{margin:0;font-family:var(--mono);font-size:10px;letter-spacing:.04em;line-height:1.6;color:var(--muted)}
+.study-empty{margin:0;padding:13px 14px;border:1px dashed var(--line-strong);border-radius:11px;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.study-deck{display:grid;gap:10px;min-width:0}
+.deck-meta{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;min-height:20px}
+.deck-counter,.deck-tally{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;line-height:1.5;color:var(--muted)}
+.deck-counter{color:var(--accent-text)}
+.deck-stage{perspective:1200px;min-width:0}
+.flip-card{position:relative;display:block;width:100%;border:0;background:transparent;text-align:left;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.flip-card:focus-visible .flip-inner{outline:2px solid var(--accent-text);outline-offset:3px}
+.flip-inner{display:grid;width:100%;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.2,.6,.2,1)}
+.flip-card.is-flipped .flip-inner{transform:rotateY(180deg)}
+.flip-face{grid-area:1/1;display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:206px;padding:18px 18px 14px;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);color:var(--ink);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip-back{transform:rotateY(180deg);border-color:var(--accent-border)}
+.flip-kicker{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;line-height:1.5;color:var(--accent-text)}
+.flip-text{flex:1;min-width:0;font-size:clamp(1rem,2vw,1.18rem);line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+.flip-text.md p{margin:0 0 8px}
+.flip-text.md p:last-child{margin-bottom:0}
+.flip-text.md ul,.flip-text.md ol{margin:6px 0 0;padding-left:20px}
+.flip-text.md li{margin:3px 0}
+.flip-text.md code{font-family:var(--mono);font-size:.88em}
+.flip-hint{margin-top:2px;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;line-height:1.5;color:var(--faint)}
+.deck-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.deck-nav{min-height:40px;padding:7px 12px;gap:6px;flex:none}
+.deck-dots{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0}
+.deck-dot{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--faint);font-family:var(--mono);font-size:10px;line-height:1;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.deck-dot:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+.deck-dot.is-got{border-color:var(--ok-border);background:var(--ok-soft);color:var(--ok)}
+.deck-dot.is-review{border-color:var(--danger-border);background:var(--danger-soft);color:var(--danger)}
+.deck-dot[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px;color:var(--ink);font-weight:650}
+.deck-grade{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.deck-grade .btn{flex:1 1 160px;min-height:44px}
+.deck-grade .btn[aria-pressed="true"]{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.deck-grade .btn-primary[aria-pressed="true"]{border-color:var(--accent-solid);background:var(--accent-solid);color:var(--on-accent)}
+.deck-help{margin:0;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;line-height:1.6;color:var(--faint)}
+.quiz-mode{display:grid;gap:10px;min-width:0}
+.quiz-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;min-width:0}
+.quiz-counter,.quiz-best{font-family:var(--mono);font-size:10px;letter-spacing:.06em;line-height:1.5;color:var(--muted)}
+.quiz-counter{color:var(--accent-text);text-transform:uppercase}
+.quiz-bar{height:3px;border:0;border-radius:999px;background:var(--line);overflow:hidden}
+.quiz-bar-fill{display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
+.quiz-stage{min-width:0}
+.quiz-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:11px;min-height:36px}
+.quiz-hint{margin:0;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;line-height:1.6;color:var(--faint)}
+.quiz-summary{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.quiz-summary:focus{outline:none}
+.quiz-summary:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.quiz-summary-kicker{margin:0;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;line-height:1.5;color:var(--accent-text)}
+.quiz-summary-score{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0;font-family:var(--display);line-height:1.1;color:var(--ink)}
+.quiz-summary-score strong{font-size:clamp(2rem,4vw,2.6rem);font-weight:700;letter-spacing:-.03em}
+.quiz-summary-score span{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.quiz-summary-note{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.quiz-summary-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;line-height:1.6;color:var(--faint)}
+.quiz-missed{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line);min-width:0}
+.quiz-missed-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.quiz-missed-item{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:13px;line-height:1.55;color:var(--muted);min-width:0}
+.quiz-missed-item strong{display:block;margin-bottom:2px;font-weight:600;color:var(--ink)}
+.quiz-missed-answer{display:block;font-family:var(--mono);font-size:10.5px;line-height:1.6;color:var(--accent-text)}
+.quiz-summary-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quiz-summary-actions .btn{min-height:42px;flex:1 1 180px}
+.flash-print,.quiz-print{display:none}
 
 /* Composer */
 .composer-dock{flex:none;padding:8px 24px calc(18px + env(safe-area-inset-bottom));background:var(--bg);position:relative;z-index:2}
@@ -805,7 +872,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 @media (prefers-reduced-motion:reduce){
   .preloader{transition:none}
   .preloader-line::after{animation:none;transform:scaleX(1);opacity:.7}
-  .btn,.new-chat,.suggest,.send-btn{transition:none!important}
+  .btn,.new-chat,.suggest,.send-btn,.flip-inner,.quiz-bar-fill{transition:none!important}
 }
 
 /* Print-ready chat transcript */
@@ -826,7 +893,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   *,*::before,*::after{box-shadow:none !important;text-shadow:none !important;animation:none !important;transition:none !important}
   html,body{height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important;color:#111 !important}
   body{font-size:11pt;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.welcome,.chat-menu,.file-actions-note,.quiz-feedback{display:none !important}
+  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.welcome,.chat-menu,.file-actions-note,.quiz-feedback{display:none !important}
   .app,.main{display:block !important;width:auto !important;height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important}
   .chat-scroll{position:static !important;overflow:visible !important;height:auto !important;padding:0 !important;margin:0 !important}
   .reading{width:auto !important;max-width:none !important;margin:0 !important}
@@ -864,7 +931,14 @@ input:focus-visible,textarea:focus-visible{outline:none}
   .study-summary{border:0 !important;border-left:2pt solid #b4542f !important;background:#fff !important;color:#111 !important}
   .study-points li::before{background:#9a3f1f !important}
   .flash summary::after{display:none !important}
-  .quiz-answer-print{display:block !important;margin-top:5pt !important;padding:4pt 6pt !important;border-left:2pt solid #b4542f !important;background:#fbf0ea !important;font-family:var(--mono) !important;font-size:9pt !important;line-height:1.5 !important;color:#111 !important;break-inside:avoid-page}
+  .quiz-answer-print{display:block !important;margin:4pt 0 0 !important;padding:4pt 6pt !important;border-left:2pt solid #b4542f !important;background:#fbf0ea !important;font-family:var(--mono) !important;font-size:9pt !important;line-height:1.5 !important;color:#111 !important;break-inside:avoid-page}
+  .flash-print,.quiz-print{display:grid !important;gap:8pt !important;margin-top:8pt !important}
+  .flash-print-item,.quiz-print-item{margin:0 !important;padding:7pt 9pt !important;border:1pt solid #cfcfc8 !important;border-radius:4pt !important;background:#fff !important;color:#111 !important;break-inside:avoid-page;page-break-inside:avoid}
+  .flash-print-item.md p,.quiz-print-item p{margin:0 0 4pt !important;font-size:10.5pt !important;line-height:1.55 !important;color:#111 !important}
+  .flash-print-item.md p:last-child,.quiz-print-item p:last-child{margin-bottom:0 !important}
+  .flash-print-item.md strong,.quiz-print-item strong{color:#111 !important;font-weight:700 !important}
+  .quiz-print-choices{margin:3pt 0 0 !important;font-family:var(--mono) !important;font-size:9.5pt !important;line-height:1.55 !important;color:#333 !important}
+  .flash-print-item.md code{font-family:var(--mono) !important;border:0.5pt solid #d5d5cf !important;background:#f4f4f1 !important;color:#111 !important}
   .flash summary,.quiz-item,.file-card{break-inside:avoid-page}
   .file-icon{background:#fbf0ea !important;border-color:#d6a28b !important;color:#9a3f1f !important}
   .file-meta span{background:#fff !important;border-color:#b9b9b2 !important;color:#111 !important}
@@ -3465,7 +3539,126 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (fileQa) card.appendChild(fileQa);
     return card;
   }
+  /* ---- Study app: saved progress, flip deck, quiz mode ---- */
+  var STUDY_PROGRESS_PREFIX = 'proxima-study-progress-v1:';
+  var studyAppSeq = 0;
+
+  function studyTopicSlug(value) {
+    var text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    var normalized = text.toLowerCase();
+    var raw = text;
+    try { raw = raw.normalize('NFKD'); } catch (error) { /* normalize optional */ }
+    var stem = raw.replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/g, '');
+    var hash = 2166136261;
+    for (var i = 0; i < normalized.length; i += 1) {
+      hash ^= normalized.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return (stem || 'study') + '-' + ('00000000' + hash.toString(16)).slice(-8);
+  }
+  function studyItemFallbackId(prefix, parts) {
+    var raw = (parts || []).map(function (part) { return String(part == null ? '' : part); }).join('\u001f');
+    var hash = 2166136261;
+    for (var i = 0; i < raw.length; i += 1) {
+      hash ^= raw.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return prefix + '-' + ('00000000' + hash.toString(16)).slice(-8);
+  }
+  function studyProgressKeyFor(data) {
+    if (data && typeof data.progress_key === 'string' && data.progress_key.trim()) return data.progress_key.trim();
+    var topicKey = data && typeof data.topic_key === 'string' && data.topic_key.trim() ? data.topic_key.trim() : studyTopicSlug(data && data.topic ? data.topic : 'study');
+    return STUDY_PROGRESS_PREFIX + topicKey;
+  }
+  function defaultStudyProgress() {
+    return { version: 1, flashIndex: 0, flashMarks: {}, quiz: { session: null, best: null, attempts: [] } };
+  }
+  function cleanStudyProgress(raw) {
+    var progress = defaultStudyProgress();
+    if (!raw || typeof raw !== 'object') return progress;
+    if (typeof raw.flashIndex === 'number' && isFinite(raw.flashIndex) && raw.flashIndex >= 0) progress.flashIndex = Math.floor(raw.flashIndex);
+    if (raw.flashMarks && typeof raw.flashMarks === 'object' && !Array.isArray(raw.flashMarks)) {
+      Object.keys(raw.flashMarks).forEach(function (id) {
+        var mark = raw.flashMarks[id];
+        if (mark === 'got' || mark === 'review') progress.flashMarks[id] = mark;
+      });
+    }
+    if (raw.quiz && typeof raw.quiz === 'object') {
+      if (raw.quiz.session && typeof raw.quiz.session === 'object') {
+        var session = raw.quiz.session;
+        var ids = Array.isArray(session.ids) ? session.ids.filter(function (id) { return typeof id === 'string' && id; }) : [];
+        var answers = {};
+        if (session.answers && typeof session.answers === 'object' && !Array.isArray(session.answers)) {
+          Object.keys(session.answers).forEach(function (id) {
+            var value = session.answers[id];
+            if (typeof value === 'number' && isFinite(value) && value >= 0) answers[id] = Math.floor(value);
+          });
+        }
+        if (ids.length) {
+          progress.quiz.session = {
+            ids: ids,
+            index: typeof session.index === 'number' && isFinite(session.index) ? Math.max(0, Math.min(ids.length - 1, Math.floor(session.index))) : 0,
+            answers: answers,
+            finished: !!session.finished,
+            retry: !!session.retry,
+            startedAt: typeof session.startedAt === 'number' ? session.startedAt : Date.now()
+          };
+        }
+      }
+      if (Array.isArray(raw.quiz.attempts)) {
+        progress.quiz.attempts = raw.quiz.attempts.filter(function (attempt) {
+          return attempt && typeof attempt === 'object' && typeof attempt.score === 'number' && typeof attempt.total === 'number' && attempt.total > 0;
+        }).slice(-10).map(function (attempt) {
+          return {
+            score: Math.max(0, Math.min(Math.floor(attempt.total), Math.floor(attempt.score))),
+            total: Math.floor(attempt.total),
+            percent: Math.max(0, Math.min(100, Math.round(attempt.percent == null ? (attempt.score / attempt.total) * 100 : attempt.percent))),
+            missed: Array.isArray(attempt.missed) ? attempt.missed.filter(function (id) { return typeof id === 'string'; }) : [],
+            retry: !!attempt.retry,
+            at: typeof attempt.at === 'number' ? attempt.at : Date.now()
+          };
+        });
+      }
+      if (raw.quiz.best && typeof raw.quiz.best === 'object' && typeof raw.quiz.best.score === 'number' && typeof raw.quiz.best.total === 'number' && raw.quiz.best.total > 0) {
+        progress.quiz.best = {
+          score: Math.max(0, Math.min(Math.floor(raw.quiz.best.total), Math.floor(raw.quiz.best.score))),
+          total: Math.floor(raw.quiz.best.total),
+          percent: Math.max(0, Math.min(100, Math.round(raw.quiz.best.percent == null ? (raw.quiz.best.score / raw.quiz.best.total) * 100 : raw.quiz.best.percent))),
+          at: typeof raw.quiz.best.at === 'number' ? raw.quiz.best.at : Date.now()
+        };
+      }
+    }
+    return progress;
+  }
+  function loadStudyProgress(key) {
+    try { return cleanStudyProgress(JSON.parse(localStorage.getItem(key) || 'null')); }
+    catch (error) { return defaultStudyProgress(); }
+  }
+  function saveStudyProgress(key, progress) {
+    try { localStorage.setItem(key, JSON.stringify(progress)); return true; }
+    catch (error) { return false; }
+  }
+  function mergeStudyAttempts(existing, incoming) {
+    var seen = {};
+    var merged = [];
+    (Array.isArray(existing) ? existing : []).concat(Array.isArray(incoming) ? incoming : []).forEach(function (attempt) {
+      if (!attempt) return;
+      var key = [attempt.at || 0, attempt.score, attempt.total, attempt.retry ? 1 : 0, (attempt.missed || []).join(',')].join('|');
+      if (seen[key]) return;
+      seen[key] = true;
+      merged.push(attempt);
+    });
+    merged.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    return merged.slice(-10);
+  }
+  function focusStudyControl(node) {
+    if (!node) return;
+    try { node.focus({ preventScroll: true }); }
+    catch (error) { try { node.focus(); } catch (ignored) { /* focus optional */ } }
+  }
+
   function buildStudyNode(data) {
+    data = data || {};
     var wrap = el('div', 'study-result');
     var head = el('div', 'result-head');
     var titles = el('div', 'result-titles');
@@ -3496,81 +3689,571 @@ input:focus-visible,textarea:focus-visible{outline:none}
     });
     wrap.appendChild(points);
 
+    var progressKey = studyProgressKeyFor(data);
+    var initialProgress = loadStudyProgress(progressKey);
+    var cards = Array.isArray(data.flashcards) ? data.flashcards : [];
+    var cardSeen = {};
+    var cardIds = cards.map(function (rawCard) {
+      var card = rawCard || {};
+      var baseId = typeof card.id === 'string' && card.id ? card.id : studyItemFallbackId('card', [card.front || '', card.back || '']);
+      var id = baseId;
+      var suffix = 2;
+      while (cardSeen[id]) { id = baseId + '-' + suffix; suffix += 1; }
+      cardSeen[id] = true;
+      return id;
+    });
+    var quizItems = [];
+    var quizIds = [];
+    var quizById = {};
+    (Array.isArray(data.quiz) ? data.quiz : []).forEach(function (rawItem) {
+      var item = rawItem || {};
+      var choices = Array.isArray(item.choices) ? item.choices : [];
+      var baseId = typeof item.id === 'string' && item.id ? item.id : studyItemFallbackId('quiz', [item.question || '', choices.join('\u001f'), String(item.answer_index)]);
+      var id = baseId;
+      var suffix = 2;
+      while (quizById[id]) { id = baseId + '-' + suffix; suffix += 1; }
+      var clean = { id: id, question: item.question || '', choices: choices, answer_index: item.answer_index, explanation: item.explanation || '' };
+      quizItems.push(clean);
+      quizIds.push(id);
+      quizById[id] = clean;
+    });
+
+    /* Flashcard deck */
+    var flashSection = el('section', 'study-section study-flash-section');
+    var flashHead = el('div', 'study-section-head');
     var cardsTitle = el('div', 'study-section-title');
     cardsTitle.appendChild(document.createTextNode('Flashcards'));
-    cardsTitle.appendChild(el('span', 'count', (data.flashcards || []).length));
-    wrap.appendChild(cardsTitle);
-    var flashGrid = el('div', 'flash-grid');
-    (data.flashcards || []).forEach(function (card, index) {
-      var details = el('details', 'flash');
-      var summaryEl = el('summary');
-      summaryEl.appendChild(el('span', 'q-tag', 'Q' + (index + 1)));
-      var front = el('span', 'flash-q');
-      front.innerHTML = renderInline(card.front || '');
-      summaryEl.appendChild(front);
-      details.appendChild(summaryEl);
-      var back = el('div', 'flash-back md');
-      renderMarkdownInto(back, card.back || '');
-      details.appendChild(back);
-      flashGrid.appendChild(details);
-    });
-    wrap.appendChild(flashGrid);
+    cardsTitle.appendChild(el('span', 'count', cards.length));
+    flashHead.appendChild(cardsTitle);
+    var flashProgressLine = el('p', 'study-progress-line');
+    flashHead.appendChild(flashProgressLine);
+    flashSection.appendChild(flashHead);
 
+    if (cards.length) {
+      var flashIndex = Math.min(Math.max(0, Math.floor(initialProgress.flashIndex || 0)), cards.length - 1);
+      var flashMarks = initialProgress.flashMarks;
+      var flashFlipped = false;
+      var deck = el('div', 'study-deck study-interactive');
+      deck.setAttribute('role', 'group');
+      deck.setAttribute('aria-label', 'Flashcards');
+      deck.setAttribute('aria-keyshortcuts', 'Space ArrowLeft ArrowRight');
+      var deckMeta = el('div', 'deck-meta');
+      var deckCounter = el('span', 'deck-counter');
+      var deckTally = el('span', 'deck-tally');
+      deckMeta.appendChild(deckCounter);
+      deckMeta.appendChild(deckTally);
+      var deckStage = el('div', 'deck-stage');
+      var flipCard = el('div', 'flip-card');
+      flipCard.setAttribute('role', 'button');
+      flipCard.tabIndex = 0;
+      flipCard.setAttribute('aria-pressed', 'false');
+      flipCard.setAttribute('aria-keyshortcuts', 'Space');
+      var flipInner = el('div', 'flip-inner');
+      var frontFace = el('div', 'flip-face flip-front');
+      frontFace.setAttribute('aria-hidden', 'false');
+      var frontKicker = el('span', 'flip-kicker');
+      var frontText = el('div', 'flip-text md');
+      frontFace.appendChild(frontKicker);
+      frontFace.appendChild(frontText);
+      frontFace.appendChild(el('span', 'flip-hint', 'Space or click to flip'));
+      var backFace = el('div', 'flip-face flip-back');
+      backFace.setAttribute('aria-hidden', 'true');
+      backFace.setAttribute('inert', '');
+      var backKicker = el('span', 'flip-kicker');
+      var backText = el('div', 'flip-text md');
+      backFace.appendChild(backKicker);
+      backFace.appendChild(backText);
+      backFace.appendChild(el('span', 'flip-hint', 'Space or click to flip back'));
+      flipInner.appendChild(frontFace);
+      flipInner.appendChild(backFace);
+      flipCard.appendChild(flipInner);
+      deckStage.appendChild(flipCard);
+      var controls = el('div', 'deck-controls');
+      var prevBtn = el('button', 'btn btn-secondary deck-nav', '← Previous');
+      prevBtn.type = 'button';
+      prevBtn.setAttribute('aria-label', 'Previous flashcard');
+      var dots = el('div', 'deck-dots');
+      var nextBtn = el('button', 'btn btn-secondary deck-nav', 'Next →');
+      nextBtn.type = 'button';
+      nextBtn.setAttribute('aria-label', 'Next flashcard');
+      var dotButtons = cardIds.map(function (id, index) {
+        var dot = el('button', 'deck-dot', String(index + 1));
+        dot.type = 'button';
+        dot.addEventListener('click', function () {
+          flashIndex = index;
+          saveFlashState();
+          renderFlashCard();
+          focusStudyControl(flipCard);
+          deckAnnounce.textContent = 'Card ' + (index + 1) + ' of ' + cards.length + '.';
+        });
+        dots.appendChild(dot);
+        return dot;
+      });
+      controls.appendChild(prevBtn);
+      controls.appendChild(dots);
+      controls.appendChild(nextBtn);
+      var gradeRow = el('div', 'deck-grade');
+      var reviewBtn = el('button', 'btn btn-secondary deck-grade-btn deck-review', 'Review again');
+      reviewBtn.type = 'button';
+      reviewBtn.setAttribute('aria-pressed', 'false');
+      var gotBtn = el('button', 'btn btn-primary deck-grade-btn deck-got', 'Got it');
+      gotBtn.type = 'button';
+      gotBtn.setAttribute('aria-pressed', 'false');
+      gradeRow.appendChild(reviewBtn);
+      gradeRow.appendChild(gotBtn);
+      var deckHelp = el('p', 'deck-help', 'Space flips the card. ← and → move between cards.');
+      deckHelp.id = 'study-deck-help-' + (++studyAppSeq);
+      flipCard.setAttribute('aria-describedby', deckHelp.id);
+      var deckAnnounce = el('div', 'sr-only');
+      deckAnnounce.setAttribute('role', 'status');
+      deckAnnounce.setAttribute('aria-live', 'polite');
+      deck.appendChild(deckMeta);
+      deck.appendChild(deckStage);
+      deck.appendChild(controls);
+      deck.appendChild(gradeRow);
+      deck.appendChild(deckHelp);
+      deck.appendChild(deckAnnounce);
+
+      function saveFlashState() {
+        var latest = loadStudyProgress(progressKey);
+        var mergedMarks = Object.assign({}, latest.flashMarks, flashMarks);
+        flashMarks = mergedMarks;
+        latest.flashMarks = mergedMarks;
+        latest.flashIndex = flashIndex;
+        saveStudyProgress(progressKey, latest);
+      }
+      function flashCounts() {
+        var got = 0;
+        var review = 0;
+        cardIds.forEach(function (id) {
+          if (flashMarks[id] === 'got') got += 1;
+          else if (flashMarks[id] === 'review') review += 1;
+        });
+        return { got: got, review: review };
+      }
+      function updateFlashProgressUI() {
+        var counts = flashCounts();
+        deckTally.textContent = counts.got + ' got · ' + counts.review + ' review';
+        flashProgressLine.textContent = counts.got + ' of ' + cards.length + ' got it' + (counts.review ? ' · ' + counts.review + ' to review' : '');
+        dotButtons.forEach(function (dot, index) {
+          var mark = flashMarks[cardIds[index]];
+          dot.classList.toggle('is-got', mark === 'got');
+          dot.classList.toggle('is-review', mark === 'review');
+          dot.setAttribute('aria-current', index === flashIndex ? 'true' : 'false');
+          dot.setAttribute('aria-label', 'Go to flashcard ' + (index + 1) + ' of ' + cards.length + (mark === 'got' ? ', marked Got it' : mark === 'review' ? ', marked Review again' : ', not marked'));
+        });
+      }
+      function updateFlipCardLabel() {
+        var card = cards[flashIndex] || {};
+        var raw = flashFlipped ? card.back : card.front;
+        var plain = plainSpeechText(String(raw == null ? '' : raw)) || 'No text.';
+        if (plain.length > 140) plain = plain.slice(0, 137).trim() + '…';
+        var mark = flashMarks[cardIds[flashIndex]];
+        flipCard.setAttribute('aria-label', 'Flashcard ' + (flashIndex + 1) + ' of ' + cards.length + '. ' + (flashFlipped ? 'Answer' : 'Question') + ': ' + plain + (mark === 'got' ? ' Marked Got it.' : mark === 'review' ? ' Marked Review again.' : '') + ' Press Space to flip.');
+      }
+      function setFlipped(next, announceChange) {
+        flashFlipped = !!next;
+        flipCard.classList.toggle('is-flipped', flashFlipped);
+        flipCard.setAttribute('aria-pressed', flashFlipped ? 'true' : 'false');
+        frontFace.setAttribute('aria-hidden', flashFlipped ? 'true' : 'false');
+        backFace.setAttribute('aria-hidden', flashFlipped ? 'false' : 'true');
+        if (flashFlipped) {
+          frontFace.setAttribute('inert', '');
+          backFace.removeAttribute('inert');
+        } else {
+          backFace.setAttribute('inert', '');
+          frontFace.removeAttribute('inert');
+        }
+        updateFlipCardLabel();
+        if (announceChange) deckAnnounce.textContent = flashFlipped ? 'Answer shown.' : 'Question shown.';
+      }
+      function renderFlashCard() {
+        var card = cards[flashIndex] || {};
+        var number = flashIndex + 1;
+        var mark = flashMarks[cardIds[flashIndex]];
+        deckCounter.textContent = 'Card ' + number + ' / ' + cards.length;
+        frontKicker.textContent = 'Question ' + (number < 10 ? '0' : '') + number;
+        backKicker.textContent = 'Answer ' + (number < 10 ? '0' : '') + number;
+        renderMarkdownInto(frontText, card.front || '');
+        renderMarkdownInto(backText, card.back || '');
+        flipCard.dataset.cardId = cardIds[flashIndex];
+        setFlipped(false, false);
+        reviewBtn.setAttribute('aria-pressed', mark === 'review' ? 'true' : 'false');
+        gotBtn.setAttribute('aria-pressed', mark === 'got' ? 'true' : 'false');
+        prevBtn.disabled = flashIndex <= 0;
+        nextBtn.disabled = flashIndex >= cards.length - 1;
+        updateFlashProgressUI();
+      }
+      function goFlash(delta) {
+        var target = flashIndex + delta;
+        if (target < 0 || target >= cards.length) return;
+        flashIndex = target;
+        saveFlashState();
+        renderFlashCard();
+        deckAnnounce.textContent = 'Card ' + (flashIndex + 1) + ' of ' + cards.length + '.';
+      }
+      function gradeFlash(mark) {
+        flashMarks[cardIds[flashIndex]] = mark;
+        var advanced = false;
+        if (flashIndex < cards.length - 1) {
+          flashIndex += 1;
+          advanced = true;
+        }
+        saveFlashState();
+        renderFlashCard();
+        focusStudyControl(flipCard);
+        deckAnnounce.textContent = (mark === 'got' ? 'Marked Got it. ' : 'Marked Review again. ') + (advanced ? 'Card ' + (flashIndex + 1) + ' of ' + cards.length + '.' : 'You are on the last card.');
+      }
+      flipCard.addEventListener('click', function (event) {
+        if (event.target && event.target.closest && event.target.closest('a')) return;
+        focusStudyControl(flipCard);
+        setFlipped(!flashFlipped, true);
+      });
+      prevBtn.addEventListener('click', function () { goFlash(-1); focusStudyControl(flipCard); });
+      nextBtn.addEventListener('click', function () { goFlash(1); focusStudyControl(flipCard); });
+      reviewBtn.addEventListener('click', function () { gradeFlash('review'); });
+      gotBtn.addEventListener('click', function () { gradeFlash('got'); });
+      deck.addEventListener('keydown', function (event) {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        var key = event.key;
+        if (key === 'ArrowLeft') { event.preventDefault(); goFlash(-1); return; }
+        if (key === 'ArrowRight') { event.preventDefault(); goFlash(1); return; }
+        if (key === ' ' || key === 'Spacebar' || event.code === 'Space') {
+          if (event.target && event.target.closest && event.target.closest('button')) return;
+          event.preventDefault();
+          setFlipped(!flashFlipped, true);
+          return;
+        }
+        if (key === 'Enter' && event.target === flipCard) {
+          event.preventDefault();
+          setFlipped(!flashFlipped, true);
+        }
+      });
+      renderFlashCard();
+      flashSection.appendChild(deck);
+    } else {
+      flashProgressLine.textContent = 'No cards';
+      flashSection.appendChild(el('p', 'study-empty', 'No flashcards in this kit. Run the prompt again for a new set.'));
+    }
+
+    var flashPrint = el('div', 'flash-print');
+    cards.forEach(function (card, index) {
+      card = card || {};
+      var number = index + 1;
+      var item = el('div', 'flash-print-item md');
+      renderMarkdownInto(item, '**Q' + number + ':** ' + String(card.front || '') + '\n\n**A' + number + ':** ' + String(card.back || ''));
+      flashPrint.appendChild(item);
+    });
+    flashSection.appendChild(flashPrint);
+    wrap.appendChild(flashSection);
+
+    /* Quiz mode */
+    var quizSection = el('section', 'study-section study-quiz-section');
+    var quizHead = el('div', 'study-section-head');
     var quizTitle = el('div', 'study-section-title');
     quizTitle.appendChild(document.createTextNode('Mini quiz'));
-    quizTitle.appendChild(el('span', 'count', (data.quiz || []).length));
-    wrap.appendChild(quizTitle);
-    var quizList = el('div', 'quiz-list');
-    (data.quiz || []).forEach(function (item, qIndex) {
-      var card = el('div', 'quiz-item');
-      var question = el('p', 'quiz-q');
-      question.appendChild(el('span', 'quiz-num', (qIndex + 1 < 10 ? '0' : '') + (qIndex + 1)));
-      var questionText = el('span', 'quiz-q-text');
-      questionText.innerHTML = renderInline(item.question || '');
-      question.appendChild(questionText);
-      card.appendChild(question);
-      var choices = el('div', 'choices');
-      var feedback = el('p', 'quiz-feedback');
-      feedback.hidden = true;
-      feedback.setAttribute('aria-live', 'polite');
-      var answerLine = null;
-      if (typeof item.answer_index === 'number' && Array.isArray(item.choices) && item.choices[item.answer_index] != null) {
-        answerLine = el('p', 'quiz-answer-print');
+    quizTitle.appendChild(el('span', 'count', quizItems.length));
+    quizHead.appendChild(quizTitle);
+    quizSection.appendChild(quizHead);
+
+    var quizPrint = el('div', 'quiz-print');
+    quizItems.forEach(function (item, index) {
+      var block = el('div', 'quiz-print-item');
+      var question = el('p', 'quiz-print-q');
+      question.innerHTML = '<strong>' + (index + 1) + '. </strong>' + renderInline(item.question || '');
+      block.appendChild(question);
+      var choices = el('p', 'quiz-print-choices');
+      choices.innerHTML = item.choices.map(function (choice, cIndex) { return String.fromCharCode(65 + cIndex) + '. ' + renderInline(choice == null ? '' : choice); }).join(' · ');
+      block.appendChild(choices);
+      if (typeof item.answer_index === 'number' && item.choices[item.answer_index] != null) {
+        var answerLine = el('p', 'quiz-answer-print');
         answerLine.innerHTML = 'Answer: ' + renderInline(String.fromCharCode(65 + item.answer_index) + ') ' + String(item.choices[item.answer_index])) + (item.explanation ? ' — ' + renderInline(item.explanation) : '');
+        block.appendChild(answerLine);
       }
-      var answered = false;
-      (item.choices || []).forEach(function (choice, cIndex) {
-        var button = el('button', 'choice');
-        button.type = 'button';
-        button.appendChild(el('span', 'choice-letter', String.fromCharCode(65 + cIndex)));
-        var choiceText = el('span', 'choice-text');
-        choiceText.innerHTML = renderInline(choice || '');
-        button.appendChild(choiceText);
-        button.addEventListener('click', function () {
-          if (answered) return;
-          answered = true;
-          Array.prototype.forEach.call(choices.children, function (other, otherIndex) {
-            other.disabled = true;
-            if (otherIndex === item.answer_index) other.classList.add('is-correct');
-          });
-          var explanation = renderInline(item.explanation || '');
-          if (cIndex === item.answer_index) {
-            button.classList.add('is-correct');
-            feedback.innerHTML = 'Correct. ' + explanation;
-          } else {
-            button.classList.add('is-wrong');
-            feedback.innerHTML = 'Not quite. The answer is ' + String.fromCharCode(65 + item.answer_index) + '. ' + explanation;
-          }
-          feedback.hidden = false;
-        });
-        choices.appendChild(button);
-      });
-      card.appendChild(choices);
-      card.appendChild(feedback);
-      if (answerLine) card.appendChild(answerLine);
-      quizList.appendChild(card);
+      quizPrint.appendChild(block);
     });
-    wrap.appendChild(quizList);
+
+    if (quizItems.length) {
+      var quizMode = el('div', 'quiz-mode study-interactive');
+      var quizTop = el('div', 'quiz-top');
+      var quizCounter = el('span', 'quiz-counter');
+      var quizBest = el('span', 'quiz-best');
+      quizTop.appendChild(quizCounter);
+      quizTop.appendChild(quizBest);
+      var quizBar = el('div', 'quiz-bar');
+      quizBar.setAttribute('role', 'progressbar');
+      quizBar.setAttribute('aria-label', 'Quiz progress');
+      quizBar.setAttribute('aria-valuemin', '0');
+      var quizBarFill = el('span', 'quiz-bar-fill');
+      quizBar.appendChild(quizBarFill);
+      var quizStage = el('div', 'quiz-stage');
+      var quizAnnounce = el('div', 'sr-only');
+      quizAnnounce.setAttribute('role', 'status');
+      quizAnnounce.setAttribute('aria-live', 'polite');
+      quizMode.appendChild(quizTop);
+      quizMode.appendChild(quizBar);
+      quizMode.appendChild(quizStage);
+      quizMode.appendChild(quizAnnounce);
+
+      var quizSession = null;
+      function makeQuizSession(ids, retry) {
+        return { ids: ids.slice(), index: 0, answers: {}, finished: false, retry: !!retry, startedAt: Date.now() };
+      }
+      function validQuizIds(ids) {
+        return (Array.isArray(ids) ? ids : []).filter(function (id) { return !!quizById[id]; });
+      }
+      function saveQuizState() {
+        var latest = loadStudyProgress(progressKey);
+        if (quizSession) latest.quiz.session = Object.assign({}, quizSession, { updatedAt: Date.now() });
+        saveStudyProgress(progressKey, latest);
+        return latest;
+      }
+      function restoreQuizSession() {
+        var stored = (loadStudyProgress(progressKey).quiz || {}).session;
+        if (!stored) return null;
+        var ids = validQuizIds(stored.ids);
+        if (!ids.length) return null;
+        var answers = {};
+        ids.forEach(function (id) {
+          var value = stored.answers && stored.answers[id];
+          var choices = quizById[id].choices || [];
+          if (typeof value === 'number' && value >= 0 && value < choices.length) answers[id] = Math.floor(value);
+        });
+        var index = Math.max(0, Math.min(ids.length - 1, typeof stored.index === 'number' && isFinite(stored.index) ? Math.floor(stored.index) : 0));
+        return { ids: ids, index: index, answers: answers, finished: !!stored.finished, retry: !!stored.retry, startedAt: stored.startedAt || Date.now() };
+      }
+      function quizResultFor(session) {
+        var total = session.ids.length;
+        var score = 0;
+        var missed = [];
+        var details = [];
+        session.ids.forEach(function (id) {
+          var item = quizById[id];
+          var answer = session.answers[id];
+          var correct = typeof answer === 'number' && item && answer === item.answer_index;
+          if (correct) score += 1;
+          else missed.push(id);
+          details.push({ id: id, item: item, answer: typeof answer === 'number' ? answer : null, correct: correct });
+        });
+        return { score: score, total: total, percent: total ? Math.round((score / total) * 100) : 0, missed: missed, details: details };
+      }
+      function updateQuizBestLabel() {
+        var best = (loadStudyProgress(progressKey).quiz || {}).best;
+        if (best && best.total) {
+          quizBest.textContent = 'Best full score: ' + best.score + ' / ' + best.total + ' (' + best.percent + '%)';
+          quizBest.title = 'Saved on this device';
+        } else {
+          quizBest.textContent = 'No full score saved yet';
+          quizBest.title = '';
+        }
+      }
+      function startQuiz(ids, retry) {
+        var clean = validQuizIds(ids);
+        if (!clean.length) clean = quizIds.slice();
+        quizSession = makeQuizSession(clean, retry);
+        saveQuizState();
+        renderQuiz('choice');
+        quizAnnounce.textContent = (retry ? 'Retry started. ' : 'Quiz restarted. ') + 'Question 1 of ' + clean.length + '.';
+      }
+      function answerQuizQuestion(choiceIndex) {
+        if (!quizSession || quizSession.finished) return;
+        var qid = quizSession.ids[quizSession.index];
+        var item = quizById[qid];
+        if (!item || typeof quizSession.answers[qid] === 'number') return;
+        if (choiceIndex < 0 || choiceIndex >= item.choices.length) return;
+        quizSession.answers[qid] = choiceIndex;
+        saveQuizState();
+        renderQuiz('next');
+        quizAnnounce.textContent = choiceIndex === item.answer_index
+          ? 'Correct.'
+          : 'Not quite. The answer is ' + String.fromCharCode(65 + item.answer_index) + '.';
+      }
+      function finishQuiz() {
+        if (!quizSession) return;
+        quizSession.finished = true;
+        var result = quizResultFor(quizSession);
+        var attempt = { score: result.score, total: result.total, percent: result.percent, missed: result.missed.slice(), retry: !!quizSession.retry, at: Date.now() };
+        var latest = loadStudyProgress(progressKey);
+        latest.quiz.attempts = mergeStudyAttempts(latest.quiz.attempts, [attempt]);
+        var best = latest.quiz.best;
+        if (!quizSession.retry || !best) {
+          if (!best || result.score * best.total > best.score * result.total) {
+            latest.quiz.best = { score: result.score, total: result.total, percent: result.percent, at: attempt.at };
+          }
+        }
+        latest.quiz.session = Object.assign({}, quizSession, { updatedAt: Date.now() });
+        saveStudyProgress(progressKey, latest);
+        renderQuiz('summary');
+        quizAnnounce.textContent = 'Quiz complete. Score ' + result.score + ' out of ' + result.total + '.';
+      }
+      function renderQuizSummary(result, focusTarget) {
+        var summaryNode = el('div', 'quiz-summary');
+        summaryNode.tabIndex = -1;
+        summaryNode.appendChild(el('p', 'quiz-summary-kicker', quizSession.retry ? 'Retry complete' : 'Quiz complete'));
+        var scoreLine = el('p', 'quiz-summary-score');
+        scoreLine.appendChild(el('strong', '', result.score + ' / ' + result.total));
+        scoreLine.appendChild(el('span', '', result.percent + '% correct'));
+        summaryNode.appendChild(scoreLine);
+        var note;
+        if (result.total && result.score === result.total) note = 'Perfect score. You got every question right.';
+        else if (result.percent >= 80) note = 'Strong pass. Review the missed questions to lock them in.';
+        else if (result.percent >= 50) note = 'Good start. Run the missed questions again.';
+        else note = 'Keep going. Retry the missed questions to build recall.';
+        summaryNode.appendChild(el('p', 'quiz-summary-note', note));
+        var meta = el('p', 'quiz-summary-meta');
+        var latest = loadStudyProgress(progressKey);
+        var best = latest.quiz.best;
+        if (best && best.total) meta.appendChild(el('span', '', 'Best full score: ' + best.score + ' / ' + best.total + ' (' + best.percent + '%)'));
+        else meta.appendChild(el('span', '', 'No full score saved yet'));
+        var attemptCount = (latest.quiz.attempts || []).length;
+        if (attemptCount) meta.appendChild(el('span', '', attemptCount + (attemptCount === 1 ? ' saved attempt' : ' saved attempts')));
+        summaryNode.appendChild(meta);
+        if (result.missed.length) {
+          var missedBox = el('div', 'quiz-missed');
+          var missedTitle = el('div', 'study-section-title');
+          missedTitle.appendChild(document.createTextNode('Missed questions'));
+          missedTitle.appendChild(el('span', 'count', result.missed.length));
+          missedBox.appendChild(missedTitle);
+          var missedList = el('ul', 'quiz-missed-list');
+          result.details.forEach(function (detail) {
+            if (detail.correct || !detail.item) return;
+            var li = el('li', 'quiz-missed-item');
+            var heading = document.createElement('strong');
+            heading.innerHTML = renderInline(detail.item.question || '');
+            li.appendChild(heading);
+            var answerText = el('span', 'quiz-missed-answer');
+            var correctChoice = detail.item.choices[detail.item.answer_index] != null ? String(detail.item.choices[detail.item.answer_index]) : '';
+            answerText.innerHTML = 'Correct answer: ' + renderInline(String.fromCharCode(65 + detail.item.answer_index) + ') ' + correctChoice) + (detail.item.explanation ? ' — ' + renderInline(detail.item.explanation) : '');
+            li.appendChild(answerText);
+            missedList.appendChild(li);
+          });
+          missedBox.appendChild(missedList);
+          summaryNode.appendChild(missedBox);
+        }
+        var actions = el('div', 'quiz-summary-actions');
+        var retryBtn = el('button', 'btn btn-primary quiz-retry-missed', 'Retry missed questions');
+        retryBtn.type = 'button';
+        retryBtn.disabled = !result.missed.length;
+        if (!result.missed.length) retryBtn.title = 'No missed questions to retry.';
+        retryBtn.addEventListener('click', function () {
+          if (!result.missed.length) return;
+          startQuiz(result.missed, true);
+        });
+        var restartBtn = el('button', 'btn btn-secondary quiz-restart', 'Restart full quiz');
+        restartBtn.type = 'button';
+        restartBtn.addEventListener('click', function () { startQuiz(quizIds, false); });
+        actions.appendChild(retryBtn);
+        actions.appendChild(restartBtn);
+        summaryNode.appendChild(actions);
+        quizStage.appendChild(summaryNode);
+        if (focusTarget === 'summary') focusStudyControl(summaryNode);
+      }
+      function renderQuiz(focusTarget) {
+        if (!quizSession) return;
+        updateQuizBestLabel();
+        clear(quizStage);
+        if (quizSession.finished) {
+          quizCounter.textContent = quizSession.retry ? 'Retry complete' : 'Quiz complete';
+          quizBar.setAttribute('aria-valuemax', String(quizSession.ids.length));
+          quizBar.setAttribute('aria-valuenow', String(quizSession.ids.length));
+          quizBarFill.style.width = '100%';
+          renderQuizSummary(quizResultFor(quizSession), focusTarget);
+          return;
+        }
+        var total = quizSession.ids.length;
+        var index = Math.max(0, Math.min(total - 1, quizSession.index));
+        quizSession.index = index;
+        var qid = quizSession.ids[index];
+        var item = quizById[qid];
+        if (!item) {
+          quizSession = makeQuizSession(quizIds, false);
+          saveQuizState();
+          renderQuiz(focusTarget);
+          return;
+        }
+        var answer = quizSession.answers[qid];
+        var hasAnswer = typeof answer === 'number';
+        var correctSoFar = quizResultFor({ ids: quizSession.ids.slice(0, index + 1), answers: quizSession.answers }).score;
+        quizCounter.textContent = (quizSession.retry ? 'Retry · ' : '') + 'Question ' + (index + 1) + ' of ' + total;
+        var progressNow = index + (hasAnswer ? 1 : 0);
+        quizBar.setAttribute('aria-valuemax', String(total));
+        quizBar.setAttribute('aria-valuenow', String(progressNow));
+        quizBarFill.style.width = (total ? Math.round((progressNow / total) * 100) : 0) + '%';
+
+        var card = el('div', 'quiz-item quiz-card');
+        var question = el('p', 'quiz-q');
+        question.appendChild(el('span', 'quiz-num', (index + 1 < 10 ? '0' : '') + (index + 1)));
+        var questionText = el('span', 'quiz-q-text');
+        questionText.innerHTML = renderInline(item.question || '');
+        question.appendChild(questionText);
+        card.appendChild(question);
+        var choices = el('div', 'choices');
+        choices.setAttribute('role', 'group');
+        choices.setAttribute('aria-label', 'Answer choices for question ' + (index + 1));
+        item.choices.forEach(function (choice, cIndex) {
+          var button = el('button', 'choice');
+          button.type = 'button';
+          button.appendChild(el('span', 'choice-letter', String.fromCharCode(65 + cIndex)));
+          var choiceText = el('span', 'choice-text');
+          choiceText.innerHTML = renderInline(choice == null ? '' : choice);
+          button.appendChild(choiceText);
+          if (hasAnswer) {
+            button.disabled = true;
+            if (cIndex === item.answer_index) button.classList.add('is-correct');
+            if (cIndex === answer && answer !== item.answer_index) button.classList.add('is-wrong');
+            if (cIndex === answer) button.setAttribute('aria-label', (cIndex === item.answer_index ? 'Correct answer' : 'Your answer, incorrect') + ': ' + String(choice == null ? '' : choice));
+          } else {
+            button.addEventListener('click', function () { answerQuizQuestion(cIndex); });
+          }
+          choices.appendChild(button);
+        });
+        card.appendChild(choices);
+        if (hasAnswer) {
+          var correct = answer === item.answer_index;
+          var feedback = el('p', 'quiz-feedback' + (correct ? ' is-correct' : ' is-wrong'));
+          feedback.setAttribute('role', 'status');
+          var explanation = renderInline(item.explanation || '');
+          feedback.innerHTML = correct
+            ? '<strong>Correct.</strong> ' + explanation
+            : '<strong>Not quite.</strong> The answer is ' + String.fromCharCode(65 + item.answer_index) + '. ' + explanation;
+          card.appendChild(feedback);
+        }
+        var actions = el('div', 'quiz-actions');
+        var nextControl = null;
+        if (!hasAnswer) {
+          actions.appendChild(el('p', 'quiz-hint', 'Choose one answer. It grades right away.'));
+        } else {
+          actions.appendChild(el('p', 'quiz-hint', correctSoFar + ' correct so far'));
+          var isLast = index >= total - 1;
+          nextControl = el('button', 'btn btn-primary quiz-next', isLast ? 'See score' : 'Next question');
+          nextControl.type = 'button';
+          nextControl.addEventListener('click', function () {
+            if (isLast) { finishQuiz(); return; }
+            quizSession.index = index + 1;
+            saveQuizState();
+            renderQuiz('choice');
+            quizAnnounce.textContent = 'Question ' + (quizSession.index + 1) + ' of ' + total + '.';
+          });
+          actions.appendChild(nextControl);
+        }
+        card.appendChild(actions);
+        quizStage.appendChild(card);
+        if (focusTarget === 'next') focusStudyControl(nextControl);
+        else if (focusTarget === 'choice') {
+          var firstChoice = choices.querySelector('.choice:not(:disabled)');
+          focusStudyControl(firstChoice);
+        }
+      }
+
+      quizSession = restoreQuizSession();
+      if (!quizSession) quizSession = makeQuizSession(quizIds, false);
+      renderQuiz();
+      quizSection.appendChild(quizMode);
+    } else {
+      quizSection.appendChild(el('p', 'study-empty', 'No quiz questions in this kit. Run the prompt again for a new set.'));
+    }
+    quizSection.appendChild(quizPrint);
+    wrap.appendChild(quizSection);
     return wrap;
   }
   /* ---- Requests, chat jobs, artifacts, inline Python ---- */

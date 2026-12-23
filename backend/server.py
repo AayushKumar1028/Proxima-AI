@@ -59,6 +59,7 @@ import playwright_pool
 import pptx_design
 import providers
 import setup_config
+import web_stack
 from local_ai import AIError, AIFormatError, AIResult, AIUnavailable, extract_json
 from playwright_pool import ask_detailed
 
@@ -228,6 +229,13 @@ DEFAULT_TEMPLATES = (
         "id": "compare-options",
         "title": "Compare Options",
         "body": "/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.",
+        "builtIn": True,
+        "pinned": False,
+    },
+    {
+        "id": web_stack.WEBSITE_TEMPLATE_ID,
+        "title": web_stack.WEBSITE_TEMPLATE_TITLE,
+        "body": web_stack.WEBSITE_TEMPLATE_BODY,
         "builtIn": True,
         "pinned": False,
     },
@@ -3029,6 +3037,15 @@ def _read_templates_unlocked() -> list[dict[str, Any]]:
         seen.add(item["id"])
         if len(cleaned) >= TEMPLATES_MAX:
             break
+    # Upgrade older default-template files: when the stored file contains built-ins,
+    # append any newly shipped built-in templates while preserving user edits.
+    if cleaned and any(item.get("builtIn") for item in cleaned):
+        for default in _default_templates():
+            if len(cleaned) >= TEMPLATES_MAX:
+                break
+            if default["id"] not in seen:
+                cleaned.append(default)
+                seen.add(default["id"])
     return cleaned
 
 

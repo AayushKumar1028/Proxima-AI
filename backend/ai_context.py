@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import local_ai
+import web_stack
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent
@@ -28,6 +29,8 @@ MIN_SKILL_SCORE = 3
 BASE_SYSTEM = (
     "You are Proxima, a calm, practical AI assistant. Follow the project rules in AGENTS.md, "
     "the matching skill playbook, the MCP server list, and the user memory below. "
+    "When you generate any website, landing page, portfolio, web UI, or single-file HTML page, "
+    "you MUST follow the mandatory Website creative & motion stack supplied in the system context. "
     "Use clean Markdown with short paragraphs, lists, and fenced code blocks that include a language tag. "
     "Never invent sources, links, prices, quotes, or statistics. If you are unsure, say so plainly."
 )
@@ -37,12 +40,19 @@ ROUTE_SKILLS = {
     "study": "school-study-prep",
     "model": "openscad-cad",
     "research": "research",
+    "web": "web-design",
 }
 
 SKILL_HINTS = {
     "web-design": (
-        "website", "landing page", "portfolio", "three.js", "gsap", "lenis",
-        "scrollytelling", "web design", "hero section",
+        "website", "web site", "webpage", "web page", "build a website", "create a website",
+        "design a website", "website for", "build a site", "create a site", "design a site",
+        "make a site", "personal site", "single-page site", "single page site", "one-page site",
+        "one page site", "portfolio site", "business site", "site for", "landing page", "portfolio",
+        "homepage", "single-file html", "html page",
+        "react app", "react page", "next.js", "nextjs", "tailwind", "three.js", "gsap",
+        "p5.js", "magic ui", "motion.dev", "lenis", "scrollytelling", "web design",
+        "web builder", "hero section", "webgl", "webgpu",
     ),
     "research": (
         "research", "investigate", "fact check", "fact-check", "sources", "cite",
@@ -344,6 +354,19 @@ def build_context(
     if agents:
         parts.append("Project rules from AGENTS.md:\n<agents>\n" + agents + "\n</agents>")
     skills = match_skills(message, route=route, skill=skill)
+    web_skill_matched = any(info.name == "web-design" for info in skills)
+    explicit_web_skill = str(skill or "").strip() == "web-design"
+    if web_skill_matched or (
+        (skill is None or explicit_web_skill)
+        and web_stack.is_website_request(message)
+        and (not skills or web_stack.has_website_build_intent(message))
+    ):
+        parts.append(
+            "Website generation system prompt: every website output must use this 5-part "
+            "creative and motion stack.\n<website_creative_stack>\n"
+            + web_stack.WEBSITE_CREATIVE_STACK_PROMPT
+            + "\n</website_creative_stack>"
+        )
     skills_root = local_ai.get_config().skills_dir
     skill_names: list[str] = []
     for info in skills:

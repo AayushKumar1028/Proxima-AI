@@ -53,6 +53,21 @@ def test_web_chat_uses_local_ollama_with_agents_skill_and_mcp_context(client, mo
     assert "Installed Skills" not in system  # long index stays out of the prompt
     assert 'skill name="web-design"' in system
     assert "Anti-Template Manifesto" in system  # web-design SKILL.md playbook
+    assert "MANDATORY WEBSITE CREATIVE & MOTION STACK" in system
+    assert "<website_creative_stack>" in system
+    for marker in (
+        "p5.js 2.4.0",
+        "Three.js r188+",
+        "WebGPURenderer",
+        "GSAP 3.15.1+",
+        "Magic UI",
+        "Motion v15+",
+        "prefers-reduced-motion",
+        "IntersectionObserver",
+        "Math.min(window.devicePixelRatio || 1, 2)",
+        "GSAP 3.15.1",
+    ):
+        assert marker in system, marker
     assert "<mcp>" in system and "playwright" in system and "filesystem" in system
 
 

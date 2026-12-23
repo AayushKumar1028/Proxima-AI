@@ -10372,7 +10372,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     { id: 'debug-traceback', title: 'Debug Traceback', body: 'Analyze this error traceback, identify the exact root cause, and give the minimal fix:\n\n```\n{{error}}\n```', builtIn: true, pinned: false },
     { id: 'study-kit-from-notes', title: 'Study Kit from Notes', body: '/study Turn these notes into a concise summary, 8 flashcards, and a 5-question quiz:\n\n{{notes}}', builtIn: true, pinned: false },
     { id: '3d-print-bracket', title: '3D Print Bracket', body: '/cad Design a parametric OpenSCAD part for {{part}} with wall thickness {{thickness}}mm and clean mounting holes.', builtIn: true, pinned: false },
-    { id: 'compare-options', title: 'Compare Options', body: '/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.', builtIn: true, pinned: false }
+    { id: 'compare-options', title: 'Compare Options', body: '/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.', builtIn: true, pinned: false },
+    { id: 'build-website', title: 'Build Website', body: "Build a complete, responsive website for {{brand_or_product}} with the main goal: {{goal}}. Automatically include the full Proxima 5-part creative & motion stack: p5.js 2.4.0 generative canvas background, Three.js r188+ WebGPURenderer hero with WebGL 2 fallback, GSAP 3.15.1 ScrollTrigger + SplitText choreography, Magic UI component patterns, and Motion v15 micro-interactions. Add the prefers-reduced-motion guard, cap devicePixelRatio at 2, pause offscreen loops with IntersectionObserver, keep GSAP on scroll/timelines and Motion on component state/gestures with no same-property conflicts, and return complete working single-file HTML (or React + Tailwind with real Magic UI components if requested) using verified CDN URLs and zero console errors.", builtIn: true, pinned: false }
   ];
   var TEMPLATE_PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5z"/><path d="M12 14v6"/></svg>';
   function cloneDefaultTemplates() {
@@ -10400,6 +10401,16 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         var normalized = normalizeTemplate(item);
         if (normalized) clean.push(normalized);
       });
+      var hasBuiltIn = clean.some(function (item) { return item.builtIn === true; });
+      if (hasBuiltIn) {
+        var cachedIds = {};
+        clean.forEach(function (item) { cachedIds[item.id] = true; });
+        DEFAULT_TEMPLATES.forEach(function (item) {
+          if (!cachedIds[item.id]) {
+            clean.push({ id: item.id, title: item.title, body: item.body, builtIn: true, pinned: false });
+          }
+        });
+      }
       return clean;
     } catch (error) { return null; }
   }

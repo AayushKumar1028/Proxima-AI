@@ -21,6 +21,7 @@ DEFAULT_BODIES = {
     'Study Kit from Notes': '/study Turn these notes into a concise summary, 8 flashcards, and a 5-question quiz:' + NL + NL + '{{notes}}',
     '3D Print Bracket': '/cad Design a parametric OpenSCAD part for {{part}} with wall thickness {{thickness}}mm and clean mounting holes.',
     'Compare Options': '/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.',
+    'Build Website': "Build a complete, responsive website for {{brand_or_product}} with the main goal: {{goal}}. Automatically include the full Proxima 5-part creative & motion stack: p5.js 2.4.0 generative canvas background, Three.js r188+ WebGPURenderer hero with WebGL 2 fallback, GSAP 3.15.1 ScrollTrigger + SplitText choreography, Magic UI component patterns, and Motion v15 micro-interactions. Add the prefers-reduced-motion guard, cap devicePixelRatio at 2, pause offscreen loops with IntersectionObserver, keep GSAP on scroll/timelines and Motion on component state/gestures with no same-property conflicts, and return complete working single-file HTML (or React + Tailwind with real Magic UI components if requested) using verified CDN URLs and zero console errors.",
 }
 
 
@@ -50,8 +51,8 @@ def test_default_templates_are_exact_and_built_in(client):
         assert entry['pinned'] is False
         assert entry['body'] == DEFAULT_BODIES[entry['title']]
         assert re.fullmatch(server.TEMPLATE_ID_PATTERN, entry['id'])
-    assert len({entry['id'] for entry in templates}) == 5
-    assert data['count'] == 5
+    assert len({entry['id'] for entry in templates}) == 6
+    assert data['count'] == 6
     assert data['max_title_length'] == server.TEMPLATE_TITLE_MAX
     assert data['max_body_length'] == server.TEMPLATE_BODY_MAX
     assert data['path'] == 'backend/templates.json'
@@ -87,7 +88,7 @@ def test_create_template_writes_json_and_survives_reload(client):
     with TestClient(server.app) as fresh:
         fetched = fresh.get('/api/templates').json()['templates']
     assert fetched[-1] == created
-    assert len(fetched) == 6
+    assert len(fetched) == 7
 
 
 def test_duplicate_via_post_gets_new_id_and_is_not_built_in(client):
@@ -157,14 +158,14 @@ def test_delete_template_persists_and_protects_built_in_defaults(client):
     assert all(entry['id'] != created['id'] for entry in data['templates'])
     stored = json.loads(server.TEMPLATES_FILE.read_text(encoding='utf-8'))['templates']
     assert all(entry['id'] != created['id'] for entry in stored)
-    assert len(stored) == 5
+    assert len(stored) == 6
 
-    for template_id in ('explain-simply', 'debug-traceback', 'study-kit-from-notes', '3d-print-bracket', 'compare-options'):
+    for template_id in ('explain-simply', 'debug-traceback', 'study-kit-from-notes', '3d-print-bracket', 'compare-options', 'build-website'):
         blocked = client.delete('/api/templates/' + template_id)
         assert blocked.status_code == 409
         assert 'Built-in templates can be edited or duplicated' in blocked.json()['detail']
-    assert len(client.get('/api/templates').json()['templates']) == 5
-    assert len(json.loads(server.TEMPLATES_FILE.read_text(encoding='utf-8'))['templates']) == 5
+    assert len(client.get('/api/templates').json()['templates']) == 6
+    assert len(json.loads(server.TEMPLATES_FILE.read_text(encoding='utf-8'))['templates']) == 6
 
     missing = client.delete('/api/templates/does-not-exist')
     assert missing.status_code == 404
@@ -202,7 +203,7 @@ def test_create_rejects_invalid_payloads(client, payload):
     response = client.post('/api/templates', json=payload)
     assert response.status_code == 422, (payload, response.text)
     assert not server.TEMPLATES_FILE.exists()
-    assert len(_titles(client)) == 5
+    assert len(_titles(client)) == 6
 
 
 def test_create_accepts_max_lengths(client):
@@ -275,12 +276,12 @@ def test_ids_reject_traversal_and_unsafe_characters(client, bad_id):
 
 
 def test_template_limit_returns_conflict(client, monkeypatch):
-    monkeypatch.setattr(server, 'TEMPLATES_MAX', 6)
+    monkeypatch.setattr(server, 'TEMPLATES_MAX', 7)
     assert _create(client).status_code == 201
     blocked = _create(client, title='One Too Many')
     assert blocked.status_code == 409
     assert 'Template limit reached' in blocked.json()['detail']
-    assert len(client.get('/api/templates').json()['templates']) == 6
+    assert len(client.get('/api/templates').json()['templates']) == 7
 
 
 def test_corrupt_templates_file_falls_back_to_defaults(client):

@@ -519,6 +519,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 /* Thread typography */
 .chat-reading{display:flex;flex-direction:column;min-height:100%}
 .thread{gap:26px}
+.thread:focus{outline:none}
 .msg-content.md,.msg-body .md{font-size:15px;line-height:1.65;max-width:740px}
 .msg-user-bubble{border-radius:14px 14px 4px 14px;background:var(--surface);border-color:var(--line);font-size:15px;line-height:1.6;max-width:min(82%,600px);padding:10px 15px}
 .msg-avatar{width:24px;height:24px;margin-top:3px}
@@ -889,6 +890,73 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .read-aloud-btn.is-speaking{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
 .read-status{font-family:var(--mono);font-size:10px;line-height:1.5;letter-spacing:.04em;color:var(--muted)}
 .read-status[data-tone="warn"]{color:var(--danger)}
+.msg-user-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px;width:fit-content;max-width:min(82%,600px);min-width:0}
+.msg-user-wrap .msg-user-bubble{max-width:100%;min-width:0}
+.msg-user-wrap.is-editing{width:100%}
+.msg-user-wrap.is-editing .msg-actions{display:none}
+.msg-user-wrap.is-editing .msg-user-bubble{width:100%;max-width:100%;padding:10px;border-radius:12px;background:var(--surface);border-color:var(--line-strong)}
+.msg-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px 3px;min-width:0;min-height:26px;opacity:0;pointer-events:none;transition:opacity .16s ease}
+.msg:hover .msg-actions,.msg:focus-within .msg-actions,.msg-actions:focus-within{opacity:1;pointer-events:auto}
+.msg-actions-assistant{margin-top:-3px}
+.msg-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:26px;padding:3px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--faint);font-family:var(--mono);font-size:10px;font-weight:500;line-height:1.3;letter-spacing:.02em;white-space:nowrap;cursor:pointer;appearance:none;-webkit-appearance:none}
+.msg-action svg{width:13px;height:13px;flex:none}
+.msg-action .btn-label{display:inline}
+.msg-action:hover{background:var(--hover);border-color:var(--line);color:var(--ink)}
+.msg-action:focus-visible{background:var(--hover);color:var(--ink);outline:2px solid var(--accent-text);outline-offset:2px}
+.msg-action.is-copied{color:var(--ok)}
+.msg-action:disabled{opacity:.42;cursor:not-allowed}
+.msg-action:disabled:hover{background:transparent;border-color:transparent;color:var(--faint)}
+.msg-actions .read-aloud{margin:0;gap:4px 6px;flex-wrap:wrap}
+.msg-actions .read-aloud-btn{min-height:26px;padding:3px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--faint);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.02em;text-transform:none}
+.msg-actions .read-aloud-btn svg{width:13px;height:13px}
+.msg-actions .read-aloud-btn:hover{background:var(--hover);border-color:var(--line);color:var(--ink)}
+.msg-actions .read-aloud-btn:focus-visible{background:var(--hover);color:var(--ink);outline:2px solid var(--accent-text);outline-offset:2px}
+.msg-actions .read-aloud-btn.is-speaking{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.msg-actions .read-status{flex-basis:100%;font-size:9.5px}
+.msg-regen-wrap{position:relative;display:inline-flex;align-items:center;min-width:0}
+.msg-regen-wrap .msg-action-regenerate{border-radius:6px 0 0 6px;padding-right:5px}
+.msg-action-caret{min-width:24px;padding:3px 4px;border-radius:0 6px 6px 0;border-left-color:var(--line)}
+.msg-action-caret svg{width:12px;height:12px}
+.msg-action-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:30;display:flex;flex-direction:column;gap:1px;width:max-content;min-width:220px;max-width:min(276px,calc(100vw - 24px));padding:6px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface);box-shadow:0 18px 40px rgba(0,0,0,.42)}
+[data-theme="light"] .msg-action-menu{box-shadow:0 18px 40px rgba(30,24,20,.16)}
+.msg-action-menu[hidden]{display:none}
+.msg-action-menu.is-up{top:auto;bottom:calc(100% + 5px)}
+.msg-menu-title{margin:3px 8px 4px;font-family:var(--mono);font-size:9px;font-weight:600;line-height:1.5;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.msg-menu-item{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;min-height:36px;padding:6px 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--ink-2);text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none}
+.msg-menu-item:hover{background:var(--hover);border-color:var(--line);color:var(--ink)}
+.msg-menu-item:focus-visible{background:var(--hover);border-color:var(--line);color:var(--ink);outline:2px solid var(--accent-text);outline-offset:-2px}
+.msg-menu-item:disabled{opacity:.45;cursor:not-allowed}
+.msg-menu-item:disabled:hover{background:transparent;border-color:transparent;color:var(--ink-2)}
+.msg-menu-name{font-family:var(--sans);font-size:12px;font-weight:550;line-height:1.4}
+.msg-menu-cmd{font-family:var(--mono);font-size:11px;font-weight:600;line-height:1.5;color:var(--accent-text)}
+.msg-menu-desc{font-family:var(--mono);font-size:9.5px;line-height:1.5;letter-spacing:.03em;color:var(--muted)}
+.msg-menu-sep{height:1px;margin:4px 3px;background:var(--line)}
+.msg-action-error{flex-basis:100%;font-family:var(--mono);font-size:10px;line-height:1.5;color:var(--danger)}
+.msg-edit{display:flex;flex-direction:column;gap:6px;min-width:0}
+.msg-edit-input{display:block;width:100%;min-height:44px;max-height:260px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.55;resize:none;overflow-y:hidden;overflow-wrap:anywhere}
+.msg-edit-input:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.msg-edit-error{margin:0;font-size:11.5px;line-height:1.5;color:var(--danger)}
+.msg-edit-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.msg-edit-actions .btn{min-height:34px;padding:6px 11px;border-radius:8px;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.03em}
+.msg-edit-hint{font-family:var(--mono);font-size:9.5px;line-height:1.5;letter-spacing:.02em;color:var(--faint)}
+@media (max-width:860px),(hover:none){
+  .msg-actions{opacity:1;pointer-events:auto}
+}
+@media (max-width:860px){
+  .msg-action,.msg-actions .read-aloud-btn{min-height:44px;padding:6px 9px;font-size:10.5px}
+  .msg-regen-wrap .msg-action-regenerate{padding-right:7px}
+  .msg-action-caret{min-width:44px;padding:6px 7px}
+  .msg-edit-actions .btn{min-height:44px;padding:8px 12px}
+  .msg-menu-item{min-height:44px;padding:8px 10px}
+}
+@media (max-width:560px){
+  .msg-user-wrap{max-width:90%}
+  .msg-user-wrap.is-editing{max-width:94%}
+  .msg-action-menu{position:fixed;top:auto;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;min-width:0;max-width:none;max-height:min(70vh,430px);overflow-y:auto;z-index:70;border-radius:14px;padding:8px;box-shadow:0 22px 60px rgba(0,0,0,.55)}
+  [data-theme="light"] .msg-action-menu{box-shadow:0 22px 60px rgba(30,24,20,.22)}
+  .msg-menu-title{margin:5px 10px}
+  .msg-edit-hint{font-size:9px}
+}
 .attachment-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .attachment-drop-hint{display:none;position:absolute;inset:6px;z-index:6;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px dashed var(--accent-border);border-radius:10px;background:var(--surface);color:var(--accent-text);font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.08em;line-height:1.5;text-align:center;text-transform:uppercase;pointer-events:none}
 .composer-box.is-dragover .attachment-drop-hint{display:flex}
@@ -1075,7 +1143,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   *,*::before,*::after{box-shadow:none !important;text-shadow:none !important;animation:none !important;transition:none !important}
   html,body{height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important;color:#111 !important}
   body{font-size:11pt;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.cad-collapse,.cad-viewport,.welcome,.chat-menu,.file-actions-note,.quiz-feedback{display:none !important}
+  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.cad-collapse,.cad-viewport,.welcome,.chat-menu,.file-actions-note,.quiz-feedback,.msg-actions,.msg-action-menu,.msg-edit-actions,.msg-edit-hint{display:none !important}
   .palette-root{display:none !important}
   .app,.main{display:block !important;width:auto !important;height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important}
   .chat-scroll{position:static !important;overflow:visible !important;height:auto !important;padding:0 !important;margin:0 !important}
@@ -1529,6 +1597,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   var RUN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>';
   var SPEAK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 3.5V6L7.5 9.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
   var SPEAK_STOP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="none" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>';
+  var PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 5.5l3 3"/></svg>';
+  var REGENERATE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.2-4.2L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.2 4.2L20 15.5"/><path d="M20 20v-4.5h-4.5"/></svg>';
+  var FORK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-4 4-8 4.5"/></svg>';
+  var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var codeBlockSeq = 0;
 
   function legacyCopyText(text) {
@@ -3457,6 +3529,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   var welcomeEl = $('welcome');
   var chatScrollEl = $('workspace');
   var mainEl = $('main');
+  var activeMessageEdit = null;
+  var forkCooldownUntil = 0;
   function updateTopbar() {
     var chat = getActiveChat();
     var title = chat ? chatTitle(chat) : 'New chat';
@@ -3477,6 +3551,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   }
   function renderAll(forceScroll) {
     resetSpeechControls();
+    activeMessageEdit = null;
+    closeRegenerateMenus(false);
     closeChatMenu(false);
     var chat = getActiveChat();
     var hasMessages = !!(chat && chat.messages.length);
@@ -3501,6 +3577,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     if (!old) { renderAll(false); return; }
     var nearBottom = chatScrollEl ? chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight < 180 : false;
     if (activeRead && activeRead.button && old.contains(activeRead.button)) stopReadAloud({ silent: true });
+    if (activeMessageEdit && activeMessageEdit.bubble && old.contains(activeMessageEdit.bubble)) activeMessageEdit = null;
+    closeRegenerateMenus(false);
     disposeCadViewersIn(old);
     old.parentNode.replaceChild(buildMessageNode(msg), old);
     if (scroll && nearBottom) scrollToBottom(true);
@@ -3531,18 +3609,12 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     var article = el('article', 'msg ' + (msg.role === 'user' ? 'msg-user' : 'msg-assistant'));
     article.dataset.msgId = msg.id;
     if (msg.role === 'user') {
+      var wrap = el('div', 'msg-user-wrap');
       var bubble = el('div', 'msg-user-bubble');
-      if (msg.text) bubble.appendChild(el('div', 'msg-user-text', msg.text));
-      var userAttachments = normalizeHistoryAttachments(msg.attachments);
-      if (userAttachments.length) {
-        var attachmentList = el('div', 'msg-attachments');
-        attachmentList.setAttribute('aria-label', 'Attached files');
-        userAttachments.forEach(function (item) {
-          attachmentList.appendChild(attachmentChipNode(item, false));
-        });
-        bubble.appendChild(attachmentList);
-      }
-      article.appendChild(bubble);
+      fillUserBubbleContent(bubble, msg);
+      wrap.appendChild(bubble);
+      wrap.appendChild(buildUserMessageActions(msg));
+      article.appendChild(wrap);
       return article;
     }
     var avatar = el('span', 'msg-avatar');
@@ -3551,12 +3623,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     article.appendChild(avatar);
     var body = el('div', 'msg-body');
     if (msg.status === 'pending') body.appendChild(buildPendingNode(msg));
-    else if (msg.status === 'error') body.appendChild(buildProblemNode(msg, 'error'));
-    else if (msg.status === 'stopped') body.appendChild(buildProblemNode(msg, 'notice'));
     else {
-      fillDoneMessage(body, msg);
-      var spoken = speechTextForMessage(msg);
-      if (spoken) body.appendChild(buildReadAloud(spoken));
+      if (msg.status === 'error') body.appendChild(buildProblemNode(msg, 'error'));
+      else if (msg.status === 'stopped') body.appendChild(buildProblemNode(msg, 'notice'));
+      else fillDoneMessage(body, msg);
+      body.appendChild(buildAssistantMessageActions(msg));
     }
     article.appendChild(body);
     return article;
@@ -3565,6 +3636,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     var info = TOOL_INFO[msg.tool] || TOOL_INFO.chat;
     var status = el('div', 'status status-pending');
     status.setAttribute('role', 'status');
+    status.tabIndex = -1;
     status.dataset.route = msg.tool || 'chat';
     var dot = el('span', 'pulse-dot');
     dot.setAttribute('aria-hidden', 'true');
@@ -3602,14 +3674,674 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     }
     status.appendChild(text);
     box.appendChild(status);
-    if (isNewJobMessage(msg)) {
-      var retry = el('button', 'btn btn-secondary retry-btn', 'Try again');
-      retry.type = 'button';
-      retry.addEventListener('click', function () { retryMessage(msg.id); });
-      box.appendChild(retry);
-    }
     return box;
   }
+
+  /* ---- Message actions: copy, edit, regenerate, fork ---- */
+  var REGEN_OTHER_ROUTES = [
+    { mode: 'research', command: '/research', label: 'Research brief' },
+    { mode: 'study', command: '/study', label: 'Study kit' },
+    { mode: 'model', command: '/cad', label: '3D CAD' },
+    { mode: 'pptx', command: '/pptx', label: 'PowerPoint' },
+    { mode: 'chat', command: '/chat', label: 'Plain Markdown reply' }
+  ];
+  var REGEN_ALLOWED = { chat: true, pptx: true, study: true, model: true, research: true, python: true };
+
+  function requestAttachmentsFromUser(userMsg) {
+    var list = normalizeHistoryAttachments(userMsg && userMsg.attachments);
+    return list.filter(function (item) { return item && item.id; }).map(function (item) {
+      return { id: item.id, name: item.name, mime: item.mime, size: item.size, kind: item.kind };
+    });
+  }
+  function makePendingAssistant(promptText, tool, routeOverride, userMsg, requestMessage) {
+    var now = Date.now();
+    var messageText = String(requestMessage == null ? promptText : requestMessage).trim();
+    var assistantMsg = {
+      id: makeId('m'),
+      role: 'assistant',
+      tool: tool || 'chat',
+      route: tool || 'chat',
+      job: true,
+      status: 'pending',
+      startedAt: now,
+      createdAt: now,
+      promptText: String(promptText == null ? '' : promptText).trim(),
+      jobId: null,
+      request: { message: messageText }
+    };
+    if (routeOverride) assistantMsg.request.route = routeOverride;
+    var attachments = requestAttachmentsFromUser(userMsg);
+    if (attachments.length) assistantMsg.request.attachments = attachments;
+    return assistantMsg;
+  }
+  function fillUserBubbleContent(bubble, msg) {
+    if (!bubble) return;
+    clear(bubble);
+    bubble.classList.remove('is-editing');
+    if (msg && msg.text) bubble.appendChild(el('div', 'msg-user-text', msg.text));
+    var userAttachments = normalizeHistoryAttachments(msg && msg.attachments);
+    if (userAttachments.length) {
+      var attachmentList = el('div', 'msg-attachments');
+      attachmentList.setAttribute('aria-label', 'Attached files');
+      userAttachments.forEach(function (item) { attachmentList.appendChild(attachmentChipNode(item, false)); });
+      bubble.appendChild(attachmentList);
+    }
+  }
+  function actionButton(classes, icon, label, ariaLabel, title) {
+    var button = el('button', classes);
+    button.type = 'button';
+    button.innerHTML = icon + (label ? '<span class="btn-label">' + label + '</span>' : '');
+    if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+    if (title) button.title = title;
+    return button;
+  }
+  function bindCopyButton(button, options) {
+    button.addEventListener('click', function () {
+      if (button.dataset.busy === '1' || button.disabled) return;
+      var text = options.getText();
+      if (!text) {
+        announce(options.emptyMessage || 'There is nothing to copy.');
+        return;
+      }
+      button.dataset.busy = '1';
+      copyText(text).then(function (ok) {
+        delete button.dataset.busy;
+        window.clearTimeout(button.__actionCopyTimer);
+        button.classList.toggle('is-copied', ok);
+        button.innerHTML = (ok ? CHECK_ICON : COPY_ICON) + '<span class="btn-label">' + (ok ? 'Copied!' : 'Copy failed') + '</span>';
+        button.setAttribute('aria-label', ok ? 'Copied to clipboard' : 'Copy failed. Select the text and copy it manually.');
+        announce(ok ? options.announceOk : options.announceFail);
+        button.__actionCopyTimer = window.setTimeout(function () {
+          if (!button.isConnected) return;
+          button.classList.remove('is-copied');
+          button.innerHTML = options.icon + '<span class="btn-label">' + options.label + '</span>';
+          button.setAttribute('aria-label', options.ariaLabel);
+          if (options.title) button.title = options.title;
+        }, 1800);
+      }, function () {
+        delete button.dataset.busy;
+        announce(options.announceFail);
+      });
+    });
+  }
+  function showMessageActionError(msgId, message) {
+    if (!threadEl) { announce(message); return; }
+    var article = threadEl.querySelector('.msg-assistant[data-msg-id="' + msgId + '"]');
+    var actions = article ? article.querySelector('.msg-actions-assistant') : null;
+    if (!actions) { announce(message); return; }
+    var note = actions.querySelector('.msg-action-error');
+    if (!note) {
+      note = el('span', 'msg-action-error');
+      note.setAttribute('role', 'alert');
+      actions.appendChild(note);
+    }
+    note.textContent = message || '';
+    note.hidden = !message;
+    if (message) {
+      announce(message);
+      window.clearTimeout(note.__actionErrorTimer);
+      note.__actionErrorTimer = window.setTimeout(function () {
+        if (!note || !note.isConnected) return;
+        note.hidden = true;
+        note.textContent = '';
+      }, 6000);
+    }
+  }
+  function closeRegenerateMenus(restoreFocus) {
+    if (!threadEl) return;
+    $$('.msg-action-menu', threadEl).forEach(function (menu) {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      var wrap = menu.closest ? menu.closest('.msg-regen-wrap') : null;
+      var caret = wrap ? wrap.querySelector('.msg-action-caret') : null;
+      if (caret) {
+        caret.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && caret.isConnected && !caret.disabled) {
+          try { caret.focus({ preventScroll: true }); } catch (error) { caret.focus(); }
+        }
+      }
+    });
+  }
+  function positionRegenerateMenu(menu, caret) {
+    if (!menu || !caret || !chatScrollEl) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 560px)').matches) return;
+    var scrollerRect = chatScrollEl.getBoundingClientRect();
+    var caretRect = caret.getBoundingClientRect();
+    var menuRect = menu.getBoundingClientRect();
+    var gap = 8;
+    var spaceBelow = scrollerRect.bottom - caretRect.bottom;
+    var spaceAbove = caretRect.top - scrollerRect.top;
+    if (spaceBelow < menuRect.height + gap && spaceAbove > spaceBelow) menu.classList.add('is-up');
+  }
+  function openRegenerateMenu(menu, caret) {
+    if (!menu || !caret || caret.disabled) return;
+    closeRegenerateMenus(false);
+    menu.classList.remove('is-up');
+    menu.hidden = false;
+    caret.setAttribute('aria-expanded', 'true');
+    positionRegenerateMenu(menu, caret);
+    var first = menu.querySelector('.msg-menu-item:not(:disabled)');
+    if (first) {
+      try { first.focus({ preventScroll: true }); } catch (error) { first.focus(); }
+    }
+  }
+  function runRegenMenuItem(item, msgId, mode) {
+    if (!item || item.disabled || item.dataset.busy === '1') return;
+    item.dataset.busy = '1';
+    closeRegenerateMenus(false);
+    var ok = regenerateMessage(msgId, mode);
+    if (!ok) delete item.dataset.busy;
+  }
+  function focusActionBarStep(actions, anchor, backwards) {
+    if (!actions) return;
+    var nodes = $$('button:not(:disabled)', actions).filter(function (node) {
+      return !node.classList.contains('msg-menu-item') && node.offsetParent !== null;
+    });
+    var index = nodes.indexOf(anchor);
+    if (index === -1) return;
+    var next = nodes[index + (backwards ? -1 : 1)];
+    if (next) {
+      try { next.focus({ preventScroll: true }); } catch (error) { next.focus(); }
+    } else if (backwards) {
+      try { anchor.focus({ preventScroll: true }); } catch (error) { anchor.focus(); }
+    }
+  }
+  function focusRegenerateControl(msgId) {
+    if (!threadEl) return;
+    var trigger = threadEl.querySelector('.msg-assistant[data-msg-id="' + msgId + '"] .msg-action-regenerate');
+    if (trigger && trigger.isConnected && !trigger.disabled) {
+      try { trigger.focus({ preventScroll: true }); } catch (error) { trigger.focus(); }
+    }
+  }
+  function buildUserMessageActions(msg) {
+    var actions = el('div', 'msg-actions msg-actions-user');
+    actions.setAttribute('role', 'group');
+    actions.setAttribute('aria-label', 'Message actions');
+    var copy = actionButton('msg-action msg-action-copy', COPY_ICON, 'Copy', 'Copy message', 'Copy message');
+    if (!String(msg.text || '').trim()) {
+      copy.disabled = true;
+      copy.title = 'Nothing to copy';
+    } else {
+      bindCopyButton(copy, {
+        icon: COPY_ICON,
+        label: 'Copy',
+        ariaLabel: 'Copy message',
+        title: 'Copy message',
+        getText: function () { return String(msg.text || ''); },
+        emptyMessage: 'There is nothing to copy.',
+        announceOk: 'Message copied to clipboard.',
+        announceFail: 'Copy failed. Select the message text and copy it manually.'
+      });
+    }
+    actions.appendChild(copy);
+    var edit = actionButton('msg-action msg-action-edit', PENCIL_ICON, 'Edit & Resend', 'Edit & Resend', 'Edit & Resend');
+    edit.addEventListener('click', function () {
+      if (edit.dataset.busy === '1') return;
+      edit.dataset.busy = '1';
+      var ok = startUserEdit(msg.id);
+      if (!ok) delete edit.dataset.busy;
+    });
+    actions.appendChild(edit);
+    return actions;
+  }
+  function buildAssistantMessageActions(msg) {
+    var actions = el('div', 'msg-actions msg-actions-assistant');
+    actions.setAttribute('role', 'group');
+    actions.setAttribute('aria-label', 'Assistant message actions');
+    var markdown = '';
+    try { markdown = String(assistantContentMarkdown(msg) || ''); } catch (error) { markdown = ''; }
+    if (markdown.trim()) {
+      var copyMd = actionButton('msg-action msg-action-copy-md', COPY_ICON, 'Copy Markdown', 'Copy Markdown', 'Copy reply as Markdown');
+      bindCopyButton(copyMd, {
+        icon: COPY_ICON,
+        label: 'Copy Markdown',
+        ariaLabel: 'Copy Markdown',
+        title: 'Copy reply as Markdown',
+        getText: function () { return markdown; },
+        emptyMessage: 'There is nothing to copy.',
+        announceOk: 'Markdown copied to clipboard.',
+        announceFail: 'Copy failed. Select the reply text and copy it manually.'
+      });
+      actions.appendChild(copyMd);
+    }
+    var spoken = speechTextForMessage(msg);
+    if (spoken) actions.appendChild(buildReadAloud(spoken));
+    var ctx = findRegenerateContext(msg.id);
+    var canRegen = !!(ctx && ctx.prompt);
+    var sameTool = msg.tool || (msg.request && msg.request.route) || 'chat';
+    if (!REGEN_ALLOWED[sameTool]) sameTool = 'chat';
+    var wrap = el('div', 'msg-regen-wrap');
+    var regen = actionButton('msg-action msg-action-regenerate', REGENERATE_ICON, 'Regenerate', 'Regenerate reply', 'Regenerate reply');
+    regen.disabled = !canRegen;
+    if (!canRegen) regen.title = 'No earlier prompt to regenerate';
+    regen.addEventListener('click', function () {
+      if (regen.disabled || regen.dataset.busy === '1') return;
+      regen.dataset.busy = '1';
+      closeRegenerateMenus(false);
+      var ok = regenerateMessage(msg.id, 'same');
+      if (!ok) delete regen.dataset.busy;
+    });
+    wrap.appendChild(regen);
+    var caret = actionButton('msg-action msg-action-caret', CHEVRON_ICON, '', 'More regenerate options', 'Retry with another route');
+    caret.setAttribute('aria-haspopup', 'menu');
+    caret.setAttribute('aria-expanded', 'false');
+    caret.disabled = !canRegen;
+    if (!canRegen) caret.title = 'No earlier prompt to regenerate';
+    var menu = el('div', 'msg-action-menu');
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Regenerate options');
+    var sameItem = el('button', 'msg-menu-item');
+    sameItem.type = 'button';
+    sameItem.setAttribute('role', 'menuitem');
+    sameItem.dataset.regenMode = 'same';
+    sameItem.disabled = !canRegen;
+    sameItem.appendChild(el('span', 'msg-menu-name', 'Retry same route'));
+    sameItem.appendChild(el('span', 'msg-menu-desc', (MODE_LABELS[sameTool] || 'Chat') + ' · current route'));
+    sameItem.addEventListener('click', function () { runRegenMenuItem(sameItem, msg.id, 'same'); });
+    menu.appendChild(sameItem);
+    var menuSep = el('div', 'msg-menu-sep');
+    menuSep.setAttribute('role', 'separator');
+    menu.appendChild(menuSep);
+    var menuTitle = el('p', 'msg-menu-title', 'Retry with another route');
+    menuTitle.setAttribute('role', 'presentation');
+    menu.appendChild(menuTitle);
+    REGEN_OTHER_ROUTES.forEach(function (route) {
+      var item = el('button', 'msg-menu-item');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.dataset.regenMode = route.mode;
+      item.disabled = !canRegen;
+      item.setAttribute('aria-label', 'Retry with ' + route.command);
+      item.appendChild(el('span', 'msg-menu-cmd', route.command));
+      item.appendChild(el('span', 'msg-menu-desc', route.label));
+      item.addEventListener('click', function () { runRegenMenuItem(item, msg.id, route.mode); });
+      menu.appendChild(item);
+    });
+    wrap.appendChild(caret);
+    wrap.appendChild(menu);
+    caret.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (caret.disabled) return;
+      if (!menu.hidden) {
+        closeRegenerateMenus(false);
+        try { caret.focus({ preventScroll: true }); } catch (error) { caret.focus(); }
+      } else {
+        openRegenerateMenu(menu, caret);
+      }
+    });
+    menu.addEventListener('keydown', function (event) {
+      var items = $$('.msg-menu-item', menu).filter(function (item) { return !item.disabled; });
+      if (!items.length) return;
+      var index = items.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown') { event.preventDefault(); items[(index + 1 + items.length) % items.length].focus(); }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
+      else if (event.key === 'Home') { event.preventDefault(); items[0].focus(); }
+      else if (event.key === 'End') { event.preventDefault(); items[items.length - 1].focus(); }
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRegenerateMenus(true); }
+      else if (event.key === 'Tab') { event.preventDefault(); closeRegenerateMenus(false); focusActionBarStep(actions, caret, event.shiftKey); }
+    });
+    wrap.addEventListener('focusout', function (event) {
+      var next = event.relatedTarget;
+      if (next && wrap.contains(next)) return;
+      window.setTimeout(function () {
+        if (!menu.hidden && (!wrap.contains(document.activeElement))) closeRegenerateMenus(false);
+      }, 0);
+    });
+    actions.appendChild(wrap);
+    var fork = actionButton('msg-action msg-action-fork', FORK_ICON, 'Fork Chat', 'Fork Chat', 'Fork chat from this reply');
+    fork.addEventListener('click', function () {
+      if (fork.dataset.busy === '1') return;
+      fork.dataset.busy = '1';
+      var ok = forkChatFromMessage(msg.id);
+      if (!ok) delete fork.dataset.busy;
+    });
+    actions.appendChild(fork);
+    return actions;
+  }
+  function cancelActiveMessageEdit(restoreFocus) {
+    var edit = activeMessageEdit;
+    if (!edit) return;
+    activeMessageEdit = null;
+    if (edit.wrap) edit.wrap.classList.remove('is-editing');
+    if (edit.bubble) edit.bubble.classList.remove('is-editing');
+    fillUserBubbleContent(edit.bubble, edit.msg);
+    if (edit.wrap) {
+      var button = edit.wrap.querySelector('.msg-action-edit');
+      if (button) {
+        delete button.dataset.busy;
+        if (restoreFocus) {
+          try { button.focus({ preventScroll: true }); } catch (error) { button.focus(); }
+        }
+      }
+    }
+  }
+  function startUserEdit(msgId) {
+    var chat = getActiveChat();
+    if (!chat) return false;
+    var msg = findMessage(chat, msgId);
+    if (!msg || msg.role !== 'user') return false;
+    if (activeMessageEdit) {
+      if (activeMessageEdit.chatId === chat.id && activeMessageEdit.msgId === msgId) {
+        activeMessageEdit.textarea.focus();
+        return true;
+      }
+      cancelActiveMessageEdit(false);
+    }
+    if (!threadEl) return false;
+    var article = threadEl.querySelector('.msg-user[data-msg-id="' + msgId + '"]');
+    if (!article) return false;
+    var wrap = article.querySelector('.msg-user-wrap');
+    var bubble = article.querySelector('.msg-user-bubble');
+    if (!wrap || !bubble) return false;
+    stopReadAloud({ silent: true });
+    closeRegenerateMenus(false);
+    wrap.classList.add('is-editing');
+    bubble.classList.add('is-editing');
+    clear(bubble);
+    var editor = el('div', 'msg-edit');
+    var textarea = el('textarea', 'msg-edit-input');
+    textarea.value = String(msg.text || '');
+    textarea.rows = 1;
+    textarea.maxLength = 20100;
+    textarea.setAttribute('aria-label', 'Edit message');
+    var error = el('p', 'msg-edit-error');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    var buttons = el('div', 'msg-edit-actions');
+    var saveBtn = el('button', 'btn btn-primary msg-edit-save', 'Save & Resend');
+    saveBtn.type = 'button';
+    var cancelBtn = el('button', 'btn btn-secondary msg-edit-cancel', 'Cancel');
+    cancelBtn.type = 'button';
+    var hint = el('p', 'msg-edit-hint', 'Enter saves · Shift+Enter adds a line · Esc cancels');
+    buttons.appendChild(saveBtn);
+    buttons.appendChild(cancelBtn);
+    editor.appendChild(textarea);
+    editor.appendChild(error);
+    editor.appendChild(buttons);
+    editor.appendChild(hint);
+    bubble.appendChild(editor);
+    var saving = false;
+    function showError(message) {
+      error.textContent = message || '';
+      error.hidden = !message;
+    }
+    function resize() {
+      if (!textarea.isConnected) return;
+      textarea.style.height = 'auto';
+      var maxHeight = 260;
+      var border = Math.max(0, textarea.offsetHeight - textarea.clientHeight);
+      var contentHeight = (textarea.scrollHeight || 0) + border;
+      var next = Math.min(Math.max(contentHeight, 44), maxHeight);
+      textarea.style.height = next + 'px';
+      textarea.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
+    }
+    function saveEdit() {
+      if (saving || !activeMessageEdit || activeMessageEdit.chatId !== chat.id || activeMessageEdit.msgId !== msgId) return;
+      var nextText = String(textarea.value || '').trim();
+      if (!nextText) {
+        showError('Message cannot be empty.');
+        announce('Message cannot be empty.');
+        textarea.focus();
+        return;
+      }
+      if (nextText.length > 20100) {
+        showError('Message must be 20,100 characters or less.');
+        announce('Message is too long.');
+        textarea.focus();
+        return;
+      }
+      var liveChat = getActiveChat();
+      var liveMsg = liveChat ? findMessage(liveChat, msgId) : null;
+      if (!liveChat || liveChat.id !== chat.id || !liveMsg || liveMsg.role !== 'user') {
+        showError('This message is no longer available.');
+        announce('This message is no longer available.');
+        return;
+      }
+      var route = routeMessage(nextText, 'auto');
+      if (route.error) {
+        showError(route.error);
+        announce(route.error);
+        textarea.focus();
+        return;
+      }
+      var liveIndex = liveChat.messages.indexOf(liveMsg);
+      if (liveIndex === -1) {
+        showError('This message is no longer available.');
+        return;
+      }
+      saving = true;
+      saveBtn.disabled = true;
+      cancelBtn.disabled = true;
+      textarea.readOnly = true;
+      stopReadAloud({ silent: true });
+      abortChatJobs(liveChat.id);
+      activeMessageEdit = null;
+      liveMsg.text = nextText;
+      var nextAssistant = makePendingAssistant(nextText, route.tool, null, liveMsg, nextText);
+      liveChat.messages = liveChat.messages.slice(0, liveIndex + 1);
+      liveChat.messages.push(nextAssistant);
+      liveChat.updatedAt = nextAssistant.createdAt;
+      chats = chats.filter(function (item) { return item !== liveChat; });
+      chats.unshift(liveChat);
+      persistChats();
+      persistActive();
+      closeModeMenu(false);
+      renderAll(true);
+      var run = { chatId: liveChat.id, msgId: nextAssistant.id, chat: liveChat, msg: nextAssistant, controller: new AbortController(), stopped: false, timedOut: false, discard: false, jobId: null };
+      jobs[nextAssistant.id] = run;
+      runChatJob(liveChat, nextAssistant, run, false);
+      focusPendingStatus(nextAssistant.id);
+      announce('Message updated. Resending.');
+    }
+    saveBtn.addEventListener('click', function (event) { event.preventDefault(); saveEdit(); });
+    cancelBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      cancelActiveMessageEdit(true);
+      announce('Edit cancelled.');
+    });
+    textarea.addEventListener('input', function () { showError(''); resize(); });
+    editor.addEventListener('keydown', function (event) {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelActiveMessageEdit(true);
+        announce('Edit cancelled.');
+        return;
+      }
+      if (event.target === textarea && event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        saveEdit();
+      }
+    });
+    activeMessageEdit = {
+      chatId: chat.id,
+      msgId: msgId,
+      msg: msg,
+      wrap: wrap,
+      bubble: bubble,
+      textarea: textarea
+    };
+    textarea.focus();
+    try { textarea.setSelectionRange(textarea.value.length, textarea.value.length); } catch (error) { /* focus optional */ }
+    resize();
+    window.requestAnimationFrame(resize);
+    return true;
+  }
+  function findRegenerateContext(msgId) {
+    var chat = getActiveChat();
+    if (!chat || !Array.isArray(chat.messages)) return null;
+    var assistantIndex = -1;
+    for (var i = 0; i < chat.messages.length; i += 1) {
+      if (chat.messages[i] && chat.messages[i].id === msgId) { assistantIndex = i; break; }
+    }
+    if (assistantIndex === -1) return null;
+    var assistant = chat.messages[assistantIndex];
+    if (!assistant || assistant.role !== 'assistant') return null;
+    for (var j = assistantIndex - 1; j >= 0; j -= 1) {
+      var candidate = chat.messages[j];
+      if (candidate && candidate.role === 'user') {
+        return { chat: chat, assistant: assistant, assistantIndex: assistantIndex, user: candidate, userIndex: j, prompt: String(candidate.text || '').trim() };
+      }
+    }
+    return null;
+  }
+  function abortChatJobs(chatId) {
+    discardJobsForChat(chatId);
+    Object.keys(jobs).forEach(function (msgId) {
+      var run = jobs[msgId];
+      if (run && run.chatId === chatId) delete jobs[msgId];
+    });
+  }
+  function focusPendingStatus(msgId) {
+    if (!threadEl) return;
+    window.requestAnimationFrame(function () {
+      if (!threadEl) return;
+      var node = threadEl.querySelector('.msg-assistant[data-msg-id="' + msgId + '"] .status-pending');
+      if (!node) return;
+      try { node.focus({ preventScroll: true }); } catch (error) { node.focus(); }
+    });
+  }
+  function regenerateMessage(msgId, requestedMode) {
+    closeRegenerateMenus(false);
+    var chat = getActiveChat();
+    if (!chat || !Array.isArray(chat.messages)) return false;
+    var ctx = findRegenerateContext(msgId);
+    if (!ctx || !ctx.chat || ctx.chat.id !== chat.id) {
+      announce('There is no earlier prompt to regenerate.');
+      return false;
+    }
+    var assistant = ctx.assistant;
+    if (!assistant || assistant.status === 'pending') return false;
+    var prompt = ctx.prompt;
+    if (!prompt) {
+      showMessageActionError(msgId, 'There is no earlier prompt to regenerate.');
+      focusRegenerateControl(msgId);
+      return false;
+    }
+    var sameTool = String(assistant.tool || (assistant.request && assistant.request.route) || 'chat');
+    if (!REGEN_ALLOWED[sameTool]) sameTool = 'chat';
+    var mode = requestedMode && requestedMode !== 'same' ? String(requestedMode) : sameTool;
+    if (!REGEN_ALLOWED[mode]) mode = sameTool;
+    var sendText = prompt;
+    var routeOverride = sameTool;
+    if (mode !== sameTool) {
+      var parsed = parseSlash(prompt);
+      if (parsed && parsed.body) sendText = parsed.body;
+      routeOverride = mode;
+    }
+    if (!String(sendText || '').trim()) {
+      showMessageActionError(msgId, 'Add a message or topic after the slash command.');
+      focusRegenerateControl(msgId);
+      return false;
+    }
+    var preview = routeMessage(sendText, mode);
+    if (preview.error) {
+      showMessageActionError(msgId, preview.error);
+      focusRegenerateControl(msgId);
+      return false;
+    }
+    abortChatJobs(chat.id);
+    stopReadAloud({ silent: true });
+    var nextTool = preview.tool || mode;
+    var nextAssistant = makePendingAssistant(prompt, nextTool, routeOverride, ctx.user, sendText);
+    chat.messages = chat.messages.slice(0, ctx.userIndex + 1);
+    chat.messages.push(nextAssistant);
+    chat.updatedAt = nextAssistant.createdAt;
+    chats = chats.filter(function (item) { return item !== chat; });
+    chats.unshift(chat);
+    persistChats();
+    persistActive();
+    closeModeMenu(false);
+    renderAll(true);
+    var run = { chatId: chat.id, msgId: nextAssistant.id, chat: chat, msg: nextAssistant, controller: new AbortController(), stopped: false, timedOut: false, discard: false, jobId: null };
+    jobs[nextAssistant.id] = run;
+    runChatJob(chat, nextAssistant, run, false);
+    focusPendingStatus(nextAssistant.id);
+    announce(mode === sameTool ? 'Regenerating reply.' : 'Retrying prompt with ' + (MODE_LABELS[mode] || mode) + '.');
+    return true;
+  }
+  function forkChatFromMessage(msgId) {
+    if (Date.now() < forkCooldownUntil) return false;
+    var chat = getActiveChat();
+    if (!chat || !Array.isArray(chat.messages)) return false;
+    var index = -1;
+    for (var i = 0; i < chat.messages.length; i += 1) {
+      if (chat.messages[i] && chat.messages[i].id === msgId) { index = i; break; }
+    }
+    if (index === -1) return false;
+    var source = chat.messages[index];
+    if (!source || source.role !== 'assistant' || source.status === 'pending') {
+      announce('Wait for this reply to finish before forking.');
+      return false;
+    }
+    var cloned;
+    try { cloned = JSON.parse(JSON.stringify(chat.messages.slice(0, index + 1))); } catch (error) { cloned = null; }
+    if (!Array.isArray(cloned) || !cloned.length) {
+      announce('Could not fork this chat.');
+      return false;
+    }
+    cloned.forEach(function (item) {
+      if (!item || typeof item !== 'object') return;
+      if (item.role === 'assistant' && item.status === 'pending') {
+        item.status = 'stopped';
+        item.jobId = null;
+        item.job = true;
+        item.notice = (TOOL_INFO[item.tool] || TOOL_INFO.chat).stopped;
+      }
+    });
+    var now = Date.now();
+    var fork = {
+      id: makeId('chat'),
+      title: chatTitle(chat) + ' (Fork)',
+      createdAt: now,
+      updatedAt: now,
+      messages: cloned
+    };
+    forkCooldownUntil = now + 450;
+    stopReadAloud({ silent: true });
+    closeRegenerateMenus(false);
+    chats.unshift(fork);
+    while (chats.length > MAX_CHATS) {
+      var removeIndex = -1;
+      for (var k = chats.length - 1; k >= 0; k -= 1) {
+        if (chats[k] !== fork && chats[k] !== chat) { removeIndex = k; break; }
+      }
+      if (removeIndex === -1) break;
+      var removed = chats.splice(removeIndex, 1)[0];
+      if (removed) discardJobsForChat(removed.id);
+    }
+    activeChatId = fork.id;
+    renamingChatId = null;
+    persistChats();
+    persistActive();
+    closeModeMenu(false);
+    closeSlashMenu(false);
+    renderAll(true);
+    announce('Chat forked. You are now in the new chat.');
+    if (threadEl) {
+      threadEl.tabIndex = -1;
+      try { threadEl.focus({ preventScroll: true }); } catch (error) { threadEl.focus(); }
+    }
+    return true;
+  }
+  window.addEventListener('resize', function () { closeRegenerateMenus(false); });
+  document.addEventListener('pointerdown', function (event) {
+    if (!threadEl) return;
+    if (!threadEl.querySelector('.msg-action-menu:not([hidden])')) return;
+    var target = event.target;
+    if (target && target.closest && target.closest('.msg-regen-wrap')) return;
+    closeRegenerateMenus(false);
+  }, true);
+  window.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!threadEl) return;
+    if (threadEl.querySelector('.msg-action-menu:not([hidden])')) {
+      event.preventDefault();
+      closeRegenerateMenus(true);
+    }
+  });
   function messageRouteBadge(msg) {
     if (!msg) return '';
     if (msg.route_badge) return String(msg.route_badge);
@@ -5681,31 +6413,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
     var run = { chatId: chat.id, msgId: assistantMsg.id, chat: chat, msg: assistantMsg, controller: new AbortController(), stopped: false, timedOut: false, discard: false, jobId: null };
     jobs[assistantMsg.id] = run;
     runChatJob(chat, assistantMsg, run, false);
-  }
-  function retryMessage(msgId) {
-    var chat = getActiveChat();
-    var msg = findMessage(chat, msgId);
-    if (!chat || !msg || msg.role !== 'assistant' || msg.status === 'pending') return;
-    if (!isNewJobMessage(msg)) return;
-    msg.status = 'pending';
-    msg.startedAt = Date.now();
-    msg.error = null;
-    msg.notice = null;
-    msg.text = '';
-    msg.study = null;
-    msg.file = null;
-    msg.python = null;
-    msg.result = null;
-    msg.artifacts = [];
-    msg.provider = '';
-    msg.jobId = null;
-    msg.job = true;
-    chat.updatedAt = Date.now();
-    persistChats();
-    refreshMessage(chat, msg, true);
-    var run = { chatId: chat.id, msgId: msg.id, chat: chat, msg: msg, controller: new AbortController(), stopped: false, timedOut: false, discard: false, jobId: null };
-    jobs[msg.id] = run;
-    runChatJob(chat, msg, run, false);
   }
   function clearHistory() {
     chats.forEach(function (chat) { discardJobsForChat(chat.id); });

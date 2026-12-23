@@ -79,7 +79,7 @@ def test_index_and_manifest_served(client):
     assert manifest.status_code == 200
     sw = client.get("/sw.js")
     assert sw.status_code == 200
-    assert "proxima-v5" in sw.text
+    assert "proxima-v6" in sw.text
 
 
 def test_vendor_three_is_local(client):

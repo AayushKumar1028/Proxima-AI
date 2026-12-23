@@ -35,7 +35,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
   Cloud drafts still get the mandatory local Ollama QA pass. The routing table is exposed in **Settings → Routing** (`GET /api/routing`, `PUT /api/routing/{category}`, `PUT /api/routing`, `POST /api/routing/reset`) and saved in `~/.proxima/settings.json`; swap the primary worker or fallback chain for any category at any time. CAD/study/PPTX accept only local targets and reject cloud providers with `422`.
 - **Route badges on assistant messages** — Desktop chat shows a clean monospace route badge such as `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`, `STUDY · LOCAL`, `PPTX · LOCAL`, `GENERAL · CLAUDE`, `GENERAL · GEMINI`, or `GENERAL · CHATGPT`. Fallbacks update the badge to the worker that answered (for example `CODE · CLAUDE`, `CODE · OLLAMA`, `RESEARCH · GEMINI`). API payloads include `category`, `target`, and `route_badge`; `badge` keeps the provider + Ollama QA summary for backwards compatibility.
 - **Safe local storage** — provider keys stay in `~/.proxima/providers.json` (`0600`, never returned to the app), onboarding answers, routing table, and skill toggles in `~/.proxima/settings.json` (`0600`), browser sessions in `browser_profile/<worker>/` (git-ignored), and MCP plugins in `.agents/mcp.json` (`0600`). Setup and routing endpoints require desktop mode.
-- **Test suite** — 197 passing `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent), covering LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, themed PPTX themes/layouts/visuals/transitions/notes, chat file attachment parsing and prompt injection, voice dictation and read-aloud UI wiring, system metrics and job cleanup, interactive study decks and saved per-topic progress, chat export menu (Markdown, print view, share transcript clipboard fallback), provider fallback chains, and the Ollama QA pass.
+- **Test suite** — 201 passing `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent), covering LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, themed PPTX themes/layouts/visuals/transitions/notes, chat file attachment parsing and prompt injection, voice dictation and read-aloud UI wiring, system metrics and job cleanup, interactive study decks and saved per-topic progress, interactive 3D CAD viewports and bundled viewer assets, chat export menu (Markdown, print view, share transcript clipboard fallback), provider fallback chains, and the Ollama QA pass.
 
 ---
 
@@ -49,7 +49,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 - **Voice dictation and read aloud:** optional microphone dictation uses the Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) with a pulsing listening indicator, a Stop toggle, and a clear fallback message when the browser has no speech recognition (for example Firefox). Each finished assistant message has a matte **Read aloud** button that uses `speechSynthesis` and becomes **Stop** while speaking. Both controls use theme tokens and ARIA labels.
 - **System tab:** **Settings → System** shows live CPU, RAM, disk, active Ollama models, running job count, and server uptime in monospace rows. It refreshes every 5 seconds, has a **Refresh** button, and can **Clear finished jobs** without touching running work.
 - **Study kits:** summaries, key points, and an interactive study app in the chat. Flip flashcards with Space, move with ← / →, and mark each card **Got it** or **Review again**. Quiz mode grades each answer right away, ends with a score summary, and offers **Retry missed questions**. Flashcard marks, quiz progress, and scores stay in `localStorage` per topic, so a refresh keeps your place. Kits still download as Markdown, and print view includes every flashcard plus quiz answers.
-- **Parametric 3D CAD:** OpenSCAD source compiled to `.stl`; both files are offered as downloads.
+- **Parametric 3D CAD:** OpenSCAD source is compiled to `.stl`; the chat card opens an interactive, rotatable Three.js viewport with `OrbitControls` and `STLLoader`. It uses clean directional lights, a soft shadow and subtle grid floor, a wireframe toggle, a Reset camera button, and separate Download `.stl` / Download `.scad` buttons. The card can be collapsed (the viewer disposes its geometries, materials, controls, and renderer) and the scene also disposes when the card is removed or the chat changes. `prefers-reduced-motion` turns off damping, smooth camera motion, and the loading spinner animation.
 - **Research briefs:** structured Markdown briefs with a downloadable `.md` copy.
 - **Local Python:** run snippets inline; timed-out scripts return cleanly with `timed_out: true`.
 - **Persistent memory:** `GET/PUT /api/memory` backed by `backend/MEMORY.md`, injected into every AI prompt.
@@ -126,7 +126,8 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | `PUT` | `/api/memory` | Body `{content}` (max 20,000 chars). Atomic write to `backend/MEMORY.md`. |
 | `POST` | `/api/pptx`, `/api/study`, `/api/model`, `/api/research` | Mode-aware workers. `/api/pptx` accepts `{topic, slide_count?, theme?}` where `theme` is `editorial_light`, `midnight_tech`, `warm_academic`, `minimal_bold`, or `auto` (default: topic match); responses add `X-Proxima-Theme` and payloads include `theme`, `theme_name`, and `layouts`. `/api/study` payloads add `topic_key` (a readable slug plus a short hash of the normalized requested topic), `progress_key` (`proxima-study-progress-v1:<topic_key>`), and stable content-derived IDs on every flashcard (`id`) and quiz item (`id`). Web mode uses the worker pool with Ollama fallback. Desktop mode: `/api/pptx`, `/api/study`, and `/api/model` run locally with Ollama and their skill playbooks (no cloud calls, `qa.status = "skipped"`); `/api/research` uses the research route + Ollama QA. Attachment responses add `X-Proxima-Badge`. |
 | `GET` | `/api/research/{id}` | Existing research retrieval endpoint (includes `provider`, `badge`, `mode`). |
-| `GET` | `/vendor/three.module.min.js` | Local Three.js 0.170.0 module for the welcome scene. |
+| `GET` | `/vendor/three.module.min.js` | Local Three.js 0.170.0 module for the welcome scene and 3D CAD previews. |
+| `GET` | `/vendor/OrbitControls.js`, `/vendor/STLLoader.js` | Local Three.js 0.170.0 addon modules bundled for offline 3D CAD viewports. |
 
 Job lifecycle example:
 
@@ -163,7 +164,7 @@ cp backend/MEMORY.example.md backend/MEMORY.md
 ## Stack and repository layout
 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn, python-pptx, httpx, python-dotenv, Playwright (Chromium) for the free web worker pool, optional matplotlib for plots, and optional `pypdf` or `PyMuPDF` for PDF attachments. Local Ollama is the final web fallback and the desktop QA pass.
-- **Web:** a single hand-built `web/index.html` (no build step) served by FastAPI, local Three.js vendor, `manifest.json`, icons, and `sw.js` (cache `proxima-v5`).
+- **Web:** a single hand-built `web/index.html` (no build step) served by FastAPI, local Three.js 0.170.0 vendor (`three.module.min.js`, `OrbitControls.js`, `STLLoader.js`), `manifest.json`, icons, and `sw.js` (cache `proxima-v6`).
 - **Desktop:** Tauri v2 (Rust) + vanilla ES modules, built with Vite.
 
 ```text
@@ -184,8 +185,11 @@ my-ai-studio/
 │   └── tests/                 # pytest + TestClient suite (mocked AI workers)
 ├── web/
 │   ├── index.html             # Unified chat PWA
-│   ├── sw.js                  # Service worker (proxima-v5)
-│   └── vendor/three.module.min.js
+│   ├── sw.js                  # Service worker (proxima-v6)
+│   └── vendor/
+│       ├── three.module.min.js
+│       ├── OrbitControls.js
+│       └── STLLoader.js
 ├── desktop/                   # Tauri v2 client (v1.1.0) with onboarding wizard + single chat
 ├── .github/workflows/release.yml
 ├── .agents/skills/            # Modular SKILL.md playbooks
@@ -229,7 +233,7 @@ hostname -I
 curl -s http://<LAN-IP>:8000/api/health
 ```
 
-Open `http://<LAN-IP>:8000` on any device on the same Wi-Fi (use `http://localhost:8000` on the host itself). If another device cannot connect, allow port 8000 through the host firewall, for example `sudo ufw allow 8000/tcp`. Pick the Ollama model in **Settings → Local AI**. To refresh the PWA after an upgrade, hard-reload once; the `proxima-v5` service worker replaces the old cache.
+Open `http://<LAN-IP>:8000` on any device on the same Wi-Fi (use `http://localhost:8000` on the host itself). If another device cannot connect, allow port 8000 through the host firewall, for example `sudo ufw allow 8000/tcp`. Pick the Ollama model in **Settings → Local AI**. To refresh the PWA after an upgrade, hard-reload once; the `proxima-v6` service worker replaces the old cache.
 
 ### Free browser workers (optional saved sessions)
 

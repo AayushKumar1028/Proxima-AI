@@ -745,13 +745,27 @@ def icon_512() -> FileResponse:
     return FileResponse(WEB_DIR / "icon-512.png", media_type="image/png")
 
 
-@app.get("/vendor/three.module.min.js", include_in_schema=False)
-def vendor_three() -> FileResponse:
+def _vendor_script(filename: str) -> FileResponse:
     return FileResponse(
-        WEB_DIR / "vendor" / "three.module.min.js",
+        WEB_DIR / "vendor" / filename,
         media_type="application/javascript",
         headers={"Cache-Control": "public, max-age=604800"},
     )
+
+
+@app.get("/vendor/three.module.min.js", include_in_schema=False)
+def vendor_three() -> FileResponse:
+    return _vendor_script("three.module.min.js")
+
+
+@app.get("/vendor/OrbitControls.js", include_in_schema=False)
+def vendor_orbit_controls() -> FileResponse:
+    return _vendor_script("OrbitControls.js")
+
+
+@app.get("/vendor/STLLoader.js", include_in_schema=False)
+def vendor_stl_loader() -> FileResponse:
+    return _vendor_script("STLLoader.js")
 
 
 ALLOWED_PROVIDER_HEADERS = {

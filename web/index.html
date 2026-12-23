@@ -243,6 +243,42 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .file-note{font-size:12.5px;line-height:1.6;color:var(--faint)}
 .result-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
+/* 3D CAD output card */
+.cad-card{gap:12px}
+.cad-card .file-text{flex:1}
+.cad-collapse{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:32px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-family:var(--mono);font-size:10px;font-weight:600;line-height:1.4;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:border-color .15s ease,color .15s ease,background-color .15s ease}
+.cad-collapse:hover{border-color:var(--line-strong);background:var(--surface-2);color:var(--ink)}
+.cad-collapse svg{flex:none;width:12px;height:12px;transform:rotate(180deg);transition:transform .18s ease}
+.cad-card.is-collapsed .cad-collapse svg{transform:rotate(0deg)}
+.cad-body{display:grid;gap:12px;min-width:0}
+.cad-viewport{position:relative;isolation:isolate;height:clamp(280px,44vw,420px);min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:11px;background:radial-gradient(120% 95% at 50% 0%,var(--surface-2) 0%,var(--bg) 74%)}
+.cad-stage{position:absolute;inset:0}
+.cad-canvas{display:block;width:100%;height:100%;outline:none;cursor:grab}
+.cad-canvas:active{cursor:grabbing}
+.cad-canvas:focus-visible{outline:2px solid var(--accent-text);outline-offset:-3px}
+.cad-toolbar{position:absolute;top:10px;right:10px;z-index:2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100% - 20px)}
+.cad-tool{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font-family:var(--mono);font-size:9.5px;font-weight:600;line-height:1.4;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.cad-tool:hover:not(:disabled){border-color:var(--accent-border);background:var(--surface-2);color:var(--ink)}
+.cad-tool:disabled{opacity:.45;cursor:not-allowed}
+.cad-tool[aria-pressed="true"]{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.cad-tool svg{flex:none;width:13px;height:13px}
+.cad-hint{position:absolute;left:12px;bottom:10px;z-index:2;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-family:var(--mono);font-size:9px;line-height:1.5;letter-spacing:.04em;color:var(--muted);pointer-events:none}
+.cad-loading{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;background:radial-gradient(120% 95% at 50% 0%,var(--surface-2) 0%,var(--bg) 74%);font-family:var(--mono);font-size:10px;line-height:1.6;letter-spacing:.08em;text-transform:uppercase;text-align:center;color:var(--muted)}
+.cad-loading-mark{width:22px;height:22px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:cad-spin .9s linear infinite}
+@keyframes cad-spin{to{transform:rotate(360deg)}}
+.cad-fallback{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:22px;background:radial-gradient(120% 95% at 50% 0%,var(--surface-2) 0%,var(--bg) 74%);text-align:center;color:var(--muted);font-size:12.5px;line-height:1.6}
+.cad-fallback svg{flex:none;width:28px;height:28px;color:var(--faint)}
+.cad-fallback p{max-width:38ch;margin:0}
+.cad-card .result-actions .btn{min-height:38px}
+.cad-card .file-note{margin-top:-2px}
+@media (max-width:560px){
+  .cad-viewport{height:clamp(240px,68vw,320px)}
+  .cad-tool{min-height:38px;padding:6px 9px;font-size:9px}
+  .cad-hint{left:8px;bottom:8px;font-size:8.5px}
+  .cad-toolbar{top:8px;right:8px}
+  .cad-collapse{min-height:36px}
+}
+
 .study-result{display:grid;gap:18px;min-width:0}
 .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .result-titles{min-width:0}
@@ -873,6 +909,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   .preloader{transition:none}
   .preloader-line::after{animation:none;transform:scaleX(1);opacity:.7}
   .btn,.new-chat,.suggest,.send-btn,.flip-inner,.quiz-bar-fill{transition:none!important}
+  .cad-collapse,.cad-tool,.cad-collapse svg,.cad-loading-mark{transition:none!important;animation:none!important}
 }
 
 /* Print-ready chat transcript */
@@ -893,7 +930,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   *,*::before,*::after{box-shadow:none !important;text-shadow:none !important;animation:none !important;transition:none !important}
   html,body{height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important;color:#111 !important}
   body{font-size:11pt;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.welcome,.chat-menu,.file-actions-note,.quiz-feedback{display:none !important}
+  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.cad-collapse,.cad-viewport,.welcome,.chat-menu,.file-actions-note,.quiz-feedback{display:none !important}
   .app,.main{display:block !important;width:auto !important;height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important}
   .chat-scroll{position:static !important;overflow:visible !important;height:auto !important;padding:0 !important;margin:0 !important}
   .reading{width:auto !important;max-width:none !important;margin:0 !important}
@@ -3196,6 +3233,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (welcomeEl) welcomeEl.hidden = hasMessages;
     if (mainEl) mainEl.classList.toggle('has-thread', hasMessages);
     if (threadEl) {
+      disposeCadViewersIn(threadEl);
       clear(threadEl);
       if (chat) chat.messages.forEach(function (msg) { threadEl.appendChild(buildMessageNode(msg)); });
     }
@@ -3213,6 +3251,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (!old) { renderAll(false); return; }
     var nearBottom = chatScrollEl ? chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight < 180 : false;
     if (activeRead && activeRead.button && old.contains(activeRead.button)) stopReadAloud({ silent: true });
+    disposeCadViewersIn(old);
     old.parentNode.replaceChild(buildMessageNode(msg), old);
     if (scroll && nearBottom) scrollToBottom(true);
   }
@@ -3505,6 +3544,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
   function buildFileCard(msg) {
     var file = msg.file || {};
     var artifacts = Array.isArray(msg.artifacts) ? msg.artifacts : [];
+    var cadInfo = cadArtifacts(artifacts);
+    if (cadInfo) return buildCadFileCard(msg, artifacts, cadInfo);
     var card = el('div', 'file-card');
     var head = el('div', 'file-head');
     var icon = el('span', 'file-icon');
@@ -3539,6 +3580,792 @@ input:focus-visible,textarea:focus-visible{outline:none}
     if (fileQa) card.appendChild(fileQa);
     return card;
   }
+
+  /* ---- 3D CAD output card and interactive STL viewport ---- */
+  var cadViewerSeq = 0;
+  var cadViewerRegistry = [];
+  var cadThreePromise = null;
+  var CAD_MODEL_COLOR = 0xc98263;
+  var CAD_WIRE_COLOR = 0xe89175;
+  var CAD_CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var CAD_WIRE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
+  var CAD_RESET_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v5h5"/></svg>';
+
+  function cadArtifacts(artifacts) {
+    var list = Array.isArray(artifacts) ? artifacts.filter(function (art) { return art && typeof art === 'object' && art.name; }) : [];
+    var stl = null, scad = null;
+    list.forEach(function (art) {
+      var ext = extOf(art.name);
+      if (ext === '.stl' && !stl) stl = art;
+      if (ext === '.scad' && !scad) scad = art;
+    });
+    if (!stl && !scad) return null;
+    return { stl: stl, scad: scad };
+  }
+
+  function addMediaChangeListener(query, handler) {
+    if (!query) return;
+    if (typeof query.addEventListener === 'function') query.addEventListener('change', handler);
+    else if (typeof query.addListener === 'function') query.addListener(handler);
+  }
+  function removeMediaChangeListener(query, handler) {
+    if (!query) return;
+    if (typeof query.removeEventListener === 'function') query.removeEventListener('change', handler);
+    else if (typeof query.removeListener === 'function') query.removeListener(handler);
+  }
+  function cadPrefersReduced() {
+    return !!(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+  function cadWebGLSupported() {
+    try {
+      var probe = document.createElement('canvas');
+      var context = probe.getContext('webgl2') || probe.getContext('webgl') || probe.getContext('experimental-webgl');
+      if (!context) return false;
+      var lose = context.getExtension && context.getExtension('WEBGL_lose_context');
+      if (lose && typeof lose.loseContext === 'function') lose.loseContext();
+      return true;
+    } catch (error) { return false; }
+  }
+  function cadNiceGridSize(value) {
+    if (!isFinite(value) || value <= 0) return 6;
+    var exponent = Math.floor(Math.log(value) / Math.LN10);
+    var base = Math.pow(10, exponent);
+    var fraction = value / base;
+    var nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+    return nice * base;
+  }
+  function cadLoadThree() {
+    if (cadThreePromise) return cadThreePromise;
+    var loadingPromise;
+    try {
+      loadingPromise = Promise.all([
+        import('/vendor/three.module.min.js'),
+        import('/vendor/OrbitControls.js'),
+        import('/vendor/STLLoader.js')
+      ]);
+    } catch (error) {
+      loadingPromise = Promise.reject(error);
+    }
+    cadThreePromise = loadingPromise.then(function (modules) {
+      var three = modules[0] || {};
+      var orbit = modules[1] || {};
+      var stl = modules[2] || {};
+      if (typeof three.WebGLRenderer !== 'function' || typeof orbit.OrbitControls !== 'function' || typeof stl.STLLoader !== 'function') {
+        throw new Error('The bundled 3D modules are incomplete.');
+      }
+      return { THREE: three, OrbitControls: orbit.OrbitControls, STLLoader: stl.STLLoader };
+    }).catch(function (error) {
+      cadThreePromise = null;
+      var wrapped = new Error(error && error.message ? error.message : '3D engine could not load.');
+      wrapped.cadReason = 'modules';
+      throw wrapped;
+    });
+    return cadThreePromise;
+  }
+
+  function showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, message) {
+    if (loading) loading.hidden = true;
+    if (hint) hint.hidden = true;
+    if (toolbar) toolbar.hidden = true;
+    if (fallback) {
+      fallback.hidden = false;
+      clear(fallback);
+      fallback.appendChild(fileIcon('cube'));
+      fallback.appendChild(el('p', '', message));
+    }
+    if (wireBtn) { wireBtn.disabled = true; wireBtn.setAttribute('aria-pressed', 'false'); }
+    if (resetBtn) resetBtn.disabled = true;
+    if (stage) clear(stage);
+    if (viewport) {
+      viewport.classList.remove('is-ready');
+      viewport.classList.add('is-error');
+      viewport.setAttribute('aria-busy', 'false');
+    }
+  }
+
+  function createCadViewer(opts) {
+    var root = opts.viewport;
+    var stage = opts.stage;
+    var toolbar = opts.toolbar;
+    var loading = opts.loading;
+    var fallback = opts.fallback;
+    var hint = opts.hint;
+    var wireBtn = opts.wireBtn;
+    var resetBtn = opts.resetBtn;
+    var cache = opts.cache || {};
+    var fileName = opts.fileName || '3D part';
+    var stlArt = opts.stlArt || {};
+    var disposed = false;
+    var released = false;
+    var ready = false;
+    var reduced = cadPrefersReduced();
+    var renderer = null, scene = null, camera = null, controls = null;
+    var mesh = null, material = null, geometry = null, grid = null, ground = null, keyLight = null;
+    var canvas = null;
+    var homePosition = null, homeTarget = null;
+    var rafLoop = 0, rafInvalidate = 0, rafLayout = 0, rafReset = 0;
+    var loopInTick = false, interacting = false, tweening = false, loopIdle = 0, renderDirty = false;
+    var resizeObserver = null, windowResizeHandler = null, motionHandler = null;
+    var abortController = null;
+    var frameWidth = 0, frameHeight = 0;
+    var wireframe = false;
+
+    function currentSize() {
+      var width = 0, height = 0;
+      if (root) {
+        width = root.clientWidth || 0;
+        height = root.clientHeight || 0;
+        if ((!width || !height) && typeof root.getBoundingClientRect === 'function') {
+          var rect = root.getBoundingClientRect();
+          width = width || Math.round(rect.width || 0);
+          height = height || Math.round(rect.height || 0);
+        }
+      }
+      return { width: Math.max(1, width || 640), height: Math.max(1, height || 360) };
+    }
+
+    function setLoadingState() {
+      if (loading) loading.hidden = false;
+      if (fallback) fallback.hidden = true;
+      if (hint) hint.hidden = true;
+      if (toolbar) toolbar.hidden = true;
+      if (wireBtn) { wireBtn.disabled = true; wireBtn.setAttribute('aria-pressed', 'false'); }
+      if (resetBtn) resetBtn.disabled = true;
+      if (stage) clear(stage);
+      if (root) {
+        root.classList.remove('is-ready', 'is-error');
+        root.setAttribute('aria-busy', 'true');
+      }
+    }
+
+    function showFallback(message) {
+      if (disposed) return;
+      showCadFallbackUI(root, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, message);
+    }
+
+    function disposeResources() {
+      if (released) return;
+      released = true;
+      if (rafLoop) { window.cancelAnimationFrame(rafLoop); rafLoop = 0; }
+      if (rafInvalidate) { window.cancelAnimationFrame(rafInvalidate); rafInvalidate = 0; }
+      if (rafLayout) { window.cancelAnimationFrame(rafLayout); rafLayout = 0; }
+      if (rafReset) { window.cancelAnimationFrame(rafReset); rafReset = 0; }
+      renderDirty = false;
+      if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+      if (windowResizeHandler) { window.removeEventListener('resize', windowResizeHandler); windowResizeHandler = null; }
+      if (motionHandler) { removeMediaChangeListener(reducedMotionQuery, motionHandler); motionHandler = null; }
+      if (controls) {
+        controls.removeEventListener('start', onControlsStart);
+        controls.removeEventListener('end', onControlsEnd);
+        controls.removeEventListener('change', onControlsChange);
+        try { if (typeof controls.stopListenToKeyEvents === 'function') controls.stopListenToKeyEvents(); } catch (error) { /* already detached */ }
+        try { controls.dispose(); } catch (error) { /* already disposed */ }
+        controls = null;
+      }
+      if (scene) {
+        scene.traverse(function (node) {
+          if (node === mesh) return;
+          if (node.geometry && typeof node.geometry.dispose === 'function') node.geometry.dispose();
+          if (node.material) {
+            var materials = Array.isArray(node.material) ? node.material : [node.material];
+            materials.forEach(function (item) {
+              if (!item) return;
+              if (item.map && typeof item.map.dispose === 'function') item.map.dispose();
+              if (typeof item.dispose === 'function') item.dispose();
+            });
+          }
+        });
+        scene = null;
+      }
+      if (keyLight && keyLight.shadow && keyLight.shadow.map) {
+        keyLight.shadow.map.dispose();
+        keyLight.shadow.map = null;
+      }
+      disposeGeometryAndMaterial();
+      keyLight = null; mesh = null; material = null; geometry = null; grid = null; ground = null;
+      if (renderer) {
+        try { renderer.dispose(); } catch (error) { /* renderer already released */ }
+        try { if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss(); } catch (error) { /* context already lost */ }
+        renderer = null;
+      }
+      camera = null;
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas = null;
+      if (stage) clear(stage);
+      ready = false;
+    }
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (abortController) { try { abortController.abort(); } catch (error) { /* request already done */ } abortController = null; }
+      disposeResources();
+      if (loading) loading.hidden = true;
+      if (fallback) fallback.hidden = true;
+      if (hint) hint.hidden = true;
+      if (toolbar) toolbar.hidden = true;
+      if (wireBtn) { wireBtn.disabled = true; wireBtn.setAttribute('aria-pressed', 'false'); }
+      if (resetBtn) resetBtn.disabled = true;
+      if (root) {
+        root.classList.remove('is-ready', 'is-error');
+        root.setAttribute('aria-busy', 'false');
+      }
+      var index = cadViewerRegistry.indexOf(controller);
+      if (index !== -1) cadViewerRegistry.splice(index, 1);
+      if (typeof opts.onDispose === 'function') opts.onDispose(controller);
+    }
+
+    function disposeGeometryAndMaterial() {
+      if (geometry && typeof geometry.dispose === 'function') geometry.dispose();
+      if (material && typeof material.dispose === 'function') material.dispose();
+    }
+
+    function renderNow() {
+      if (disposed || !ready || !renderer || !scene || !camera) return;
+      if (rafInvalidate) { window.cancelAnimationFrame(rafInvalidate); rafInvalidate = 0; }
+      try { renderer.render(scene, camera); } catch (error) { /* WebGL context may be gone */ }
+    }
+    function invalidate() {
+      if (disposed || !ready) return;
+      if (rafInvalidate) return;
+      rafInvalidate = window.requestAnimationFrame(function () {
+        rafInvalidate = 0;
+        renderNow();
+      });
+    }
+    function onControlsStart() {
+      if (disposed || !ready) return;
+      interacting = true;
+      cancelResetTween();
+      if (!reduced) startLoop();
+    }
+    function onControlsEnd() {
+      if (disposed || !ready) return;
+      interacting = false;
+      if (!reduced) startLoop();
+    }
+    function onControlsChange() {
+      if (disposed || !ready || tweening) return;
+      if (loopInTick || rafLoop) { renderDirty = true; return; }
+      invalidate();
+    }
+    function startLoop() {
+      if (disposed || reduced || !ready || rafLoop) return;
+      loopIdle = 0;
+      rafLoop = window.requestAnimationFrame(loopTick);
+    }
+    function loopTick() {
+      rafLoop = 0;
+      if (disposed || reduced || !ready || !controls) return;
+      loopInTick = true;
+      var changed = false;
+      try { changed = !!controls.update(); } catch (error) { changed = false; }
+      loopInTick = false;
+      if (changed || renderDirty) { renderDirty = false; renderNow(); }
+      loopIdle = changed ? 0 : loopIdle + 1;
+      if (!disposed && controls && (interacting || loopIdle < 2)) {
+        rafLoop = window.requestAnimationFrame(loopTick);
+      }
+    }
+    function cancelResetTween() {
+      if (rafReset) { window.cancelAnimationFrame(rafReset); rafReset = 0; }
+    }
+    function resize() {
+      if (disposed || !ready || !renderer || !camera) return;
+      var dims = currentSize();
+      if (dims.width === frameWidth && dims.height === frameHeight) return;
+      frameWidth = dims.width;
+      frameHeight = dims.height;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(frameWidth, frameHeight, false);
+      camera.aspect = frameWidth / frameHeight;
+      camera.updateProjectionMatrix();
+      renderNow();
+    }
+    function settleControls() {
+      if (!controls) return;
+      // Apply and clear any leftover orbit or pan inertia before snapping home.
+      var damping = controls.enableDamping;
+      controls.enableDamping = false;
+      try { controls.update(); } catch (error) { /* ignore convergence error */ }
+      controls.enableDamping = damping;
+    }
+    function applyHomeView() {
+      if (!camera || !controls || !homePosition || !homeTarget) return;
+      camera.position.copy(homePosition);
+      controls.target.copy(homeTarget);
+      tweening = true;
+      try { controls.update(); } catch (error) { /* ignore update error */ }
+      tweening = false;
+      renderNow();
+    }
+    function resetCamera() {
+      if (disposed || !ready || !camera || !controls || !homePosition || !homeTarget) return;
+      cancelResetTween();
+      if (rafLoop) { window.cancelAnimationFrame(rafLoop); rafLoop = 0; }
+      interacting = false;
+      settleControls();
+      if (reduced) {
+        applyHomeView();
+        announce('Camera reset.');
+        return;
+      }
+      var fromPosition = camera.position.clone();
+      var fromTarget = controls.target.clone();
+      var startTime = window.performance && window.performance.now ? window.performance.now() : Date.now();
+      var duration = 320;
+      function step(now) {
+        rafReset = 0;
+        if (disposed || !ready || !camera || !controls || !homePosition || !homeTarget) return;
+        var elapsed = Math.max(0, now - startTime);
+        var t = Math.min(1, elapsed / duration);
+        var eased = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(fromPosition, homePosition, eased);
+        controls.target.lerpVectors(fromTarget, homeTarget, eased);
+        camera.lookAt(controls.target);
+        renderNow();
+        if (t < 1) {
+          rafReset = window.requestAnimationFrame(step);
+        } else {
+          applyHomeView();
+          announce('Camera reset.');
+        }
+      }
+      rafReset = window.requestAnimationFrame(step);
+    }
+    function setWireframe() {
+      if (disposed || !ready || !material || !wireBtn) return;
+      wireframe = !wireframe;
+      material.wireframe = wireframe;
+      material.color.set(wireframe ? CAD_WIRE_COLOR : CAD_MODEL_COLOR);
+      wireBtn.setAttribute('aria-pressed', wireframe ? 'true' : 'false');
+      announce(wireframe ? 'Wireframe on.' : 'Wireframe off.');
+      renderNow();
+    }
+    function onMotionChange() {
+      reduced = cadPrefersReduced();
+      if (disposed || !ready || !controls) return;
+      controls.enableDamping = !reduced;
+      if (reduced) {
+        if (rafLoop) { window.cancelAnimationFrame(rafLoop); rafLoop = 0; }
+        if (rafReset) {
+          cancelResetTween();
+          settleControls();
+          applyHomeView();
+        }
+      } else if (interacting) {
+        startLoop();
+      }
+    }
+
+    function setup(libs, bytes) {
+      var THREE = libs.THREE;
+      var OrbitControls = libs.OrbitControls;
+      var STLLoader = libs.STLLoader;
+      if (!bytes || typeof bytes.byteLength !== 'number' || bytes.byteLength < 15) throw new Error('Empty STL data.');
+      geometry = new STLLoader().parse(bytes);
+      if (!geometry || typeof geometry.getAttribute !== 'function') throw new Error('STL parser returned no geometry.');
+      var position = geometry.getAttribute('position');
+      if (!position || !position.count || position.count % 3 !== 0) throw new Error('STL has no triangles.');
+      // OpenSCAD STLs use Z-up; Three.js and OrbitControls use Y-up.
+      geometry.rotateX(-Math.PI / 2);
+      if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+      geometry.computeBoundingBox();
+      var box = geometry.boundingBox;
+      if (!box || !isFinite(box.min.x) || !isFinite(box.min.y) || !isFinite(box.min.z) || !isFinite(box.max.x) || !isFinite(box.max.y) || !isFinite(box.max.z)) {
+        throw new Error('STL bounds are invalid.');
+      }
+      var size = new THREE.Vector3();
+      box.getSize(size);
+      if (!(size.x + size.y + size.z > 0)) throw new Error('STL is empty.');
+      geometry.center();
+      geometry.computeBoundingSphere();
+      var radius = geometry.boundingSphere && isFinite(geometry.boundingSphere.radius) ? geometry.boundingSphere.radius : Math.max(size.x, size.y, size.z) / 2;
+      if (!(radius > 0)) throw new Error('STL is empty.');
+      var floorY = -size.y / 2;
+      var fov = 36;
+      var dist = (radius / Math.sin((fov * Math.PI / 180) / 2)) * 1.08;
+      var dims = currentSize();
+      frameWidth = dims.width;
+      frameHeight = dims.height;
+
+      canvas = document.createElement('canvas');
+      canvas.className = 'cad-canvas';
+      canvas.id = (stage.id || 'cad-stage') + '-canvas';
+      canvas.tabIndex = 0;
+      canvas.setAttribute('aria-label', 'Interactive 3D preview of ' + fileName + '. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
+      stage.appendChild(canvas);
+
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+      renderer.setClearColor(0x000000, 0);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(frameWidth, frameHeight, false);
+      if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+      if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping) {
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.06;
+      }
+      if ('shadowMap' in renderer && THREE.PCFSoftShadowMap) {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      }
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(fov, frameWidth / frameHeight, Math.max(0.001, radius * 0.01), dist * 8 + radius * 10);
+      homeTarget = new THREE.Vector3(0, 0, 0);
+      homePosition = new THREE.Vector3(0.95, 0.66, 1.12).normalize().multiplyScalar(dist);
+      camera.position.copy(homePosition);
+      camera.lookAt(homeTarget);
+
+      keyLight = new THREE.DirectionalLight(0xfff1e3, 2.6);
+      keyLight.position.set(radius * 3.0, radius * 4.6, radius * 3.4);
+      keyLight.castShadow = true;
+      if (keyLight.shadow) {
+        keyLight.shadow.mapSize.set(1024, 1024);
+        keyLight.shadow.camera.left = -radius * 2.6;
+        keyLight.shadow.camera.right = radius * 2.6;
+        keyLight.shadow.camera.top = radius * 2.6;
+        keyLight.shadow.camera.bottom = -radius * 2.6;
+        keyLight.shadow.camera.near = Math.max(0.01, radius * 0.1);
+        keyLight.shadow.camera.far = radius * 14;
+        keyLight.shadow.bias = -0.0008;
+        keyLight.shadow.normalBias = radius * 0.02;
+        keyLight.shadow.camera.updateProjectionMatrix();
+      }
+      scene.add(keyLight);
+      var fillLight = new THREE.DirectionalLight(0xb9c7d9, 0.9);
+      fillLight.position.set(-radius * 3.2, radius * 1.8, -radius * 2.4);
+      scene.add(fillLight);
+      var rimLight = new THREE.DirectionalLight(0xff9d7d, 0.7);
+      rimLight.position.set(-radius * 2.2, radius * 3.2, -radius * 3.4);
+      scene.add(rimLight);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+
+      var footprint = Math.max(size.x, size.z, radius * 1.15);
+      var gridSize = cadNiceGridSize(footprint * 2.2);
+      grid = new THREE.GridHelper(gridSize, 20, 0xd97757, 0x8b8b84);
+      grid.position.y = floorY;
+      if (grid.material) {
+        grid.material.transparent = true;
+        grid.material.opacity = 0.36;
+        grid.material.depthWrite = false;
+      }
+      scene.add(grid);
+      var groundGeometry = new THREE.PlaneGeometry(gridSize, gridSize);
+      var groundMaterial = new THREE.ShadowMaterial({ opacity: 0.22, transparent: true });
+      ground = new THREE.Mesh(groundGeometry, groundMaterial);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = floorY - radius * 0.0008;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      material = new THREE.MeshStandardMaterial({
+        color: CAD_MODEL_COLOR,
+        roughness: 0.5,
+        metalness: 0.08,
+        side: THREE.DoubleSide
+      });
+      mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      controls = new OrbitControls(camera, canvas);
+      controls.target.copy(homeTarget);
+      controls.enableDamping = !reduced;
+      controls.dampingFactor = 0.08;
+      controls.rotateSpeed = 0.85;
+      controls.zoomSpeed = 0.9;
+      controls.panSpeed = 0.75;
+      controls.screenSpacePanning = true;
+      controls.minDistance = dist * 0.28;
+      controls.maxDistance = dist * 3.4;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.update();
+      controls.addEventListener('start', onControlsStart);
+      controls.addEventListener('end', onControlsEnd);
+      controls.addEventListener('change', onControlsChange);
+      if (typeof controls.listenToKeyEvents === 'function') controls.listenToKeyEvents(canvas);
+
+      motionHandler = onMotionChange;
+      addMediaChangeListener(reducedMotionQuery, motionHandler);
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(function () { resize(); });
+        resizeObserver.observe(root);
+      }
+      windowResizeHandler = function () { resize(); };
+      window.addEventListener('resize', windowResizeHandler);
+
+      wireframe = false;
+      wireBtn.disabled = false;
+      resetBtn.disabled = false;
+      wireBtn.setAttribute('aria-pressed', 'false');
+      loading.hidden = true;
+      fallback.hidden = true;
+      toolbar.hidden = false;
+      hint.hidden = false;
+      root.classList.remove('is-error');
+      root.classList.add('is-ready');
+      root.setAttribute('aria-busy', 'false');
+      ready = true;
+      resize();
+      renderNow();
+      rafLayout = window.requestAnimationFrame(function () {
+        rafLayout = 0;
+        resize();
+      });
+    }
+
+    function boot() {
+      if (disposed) return;
+      setLoadingState();
+      if (!cadWebGLSupported()) {
+        showFallback('3D preview needs WebGL. This browser or device cannot draw it here. Use the download buttons.');
+        return;
+      }
+      var fetchPromise;
+      if (cache.bytes) {
+        fetchPromise = Promise.resolve(cache.bytes);
+      } else {
+        abortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var fetchOptions = { cache: 'no-store' };
+        if (abortController) fetchOptions.signal = abortController.signal;
+        fetchPromise = apiFetch(stlArt.url, fetchOptions).then(function (response) {
+          if (!response || !response.ok) {
+            var requestError = new Error('STL preview request failed.');
+            requestError.cadReason = response && response.status === 404 ? 'expired' : 'network';
+            throw requestError;
+          }
+          return response.arrayBuffer();
+        });
+      }
+      Promise.all([cadLoadThree(), fetchPromise]).then(function (values) {
+        if (disposed) return;
+        abortController = null;
+        var libs = values[0];
+        var bytes = values[1];
+        if (!cache.bytes) cache.bytes = bytes;
+        try {
+          setup(libs, bytes);
+        } catch (error) {
+          disposeResources();
+          showFallback('Could not show the 3D preview. The STL mesh may be invalid. Use the download buttons.');
+        }
+      }).catch(function (error) {
+        if (disposed) return;
+        if (error && error.name === 'AbortError') return;
+        disposeResources();
+        var reason = error && error.cadReason;
+        var message = 'Could not fetch the STL file. Check the server, then try the download buttons.';
+        if (reason === 'expired') message = 'The STL preview is no longer on the server. Ask again to rebuild the part, or use the download buttons.';
+        else if (reason === 'modules') message = 'Could not load the bundled 3D engine. Use the download buttons.';
+        showFallback(message);
+      });
+    }
+
+    var controller = {
+      root: root,
+      dispose: dispose,
+      resetCamera: resetCamera,
+      toggleWireframe: setWireframe
+    };
+    cadViewerRegistry.push(controller);
+    boot();
+    return controller;
+  }
+
+  function disposeCadViewersIn(root) {
+    cadViewerRegistry.slice().forEach(function (viewer) {
+      if (!root || root === viewer.root || (typeof root.contains === 'function' && root.contains(viewer.root))) viewer.dispose();
+    });
+  }
+  function disposeAllCadViewers() {
+    disposeCadViewersIn(null);
+  }
+  if (typeof MutationObserver !== 'undefined' && threadEl) {
+    var cadRemovalObserver = new MutationObserver(function () {
+      cadViewerRegistry.slice().forEach(function (viewer) {
+        if (viewer.root && !viewer.root.isConnected) viewer.dispose();
+      });
+    });
+    cadRemovalObserver.observe(threadEl, { childList: true, subtree: true });
+  }
+
+  function buildCadFileCard(msg, artifacts, cadInfo) {
+    var file = msg.file || {};
+    var name = file.name || (cadInfo.stl && cadInfo.stl.name) || (cadInfo.scad && cadInfo.scad.name) || 'part.stl';
+    var seq = ++cadViewerSeq;
+    var bodyId = 'cad-body-' + seq;
+    var stageId = 'cad-stage-' + seq;
+    var card = el('div', 'file-card cad-card');
+
+    var head = el('div', 'file-head');
+    var icon = el('span', 'file-icon');
+    icon.appendChild(fileIcon('cube'));
+    head.appendChild(icon);
+    var text = el('div', 'file-text');
+    text.appendChild(el('p', 'file-kicker', file.kicker || '3D CAD ready'));
+    text.appendChild(el('p', 'file-name', name));
+    var metaItems = Array.isArray(file.meta) ? file.meta.filter(Boolean) : [];
+    if (metaItems.length) {
+      var meta = el('div', 'file-meta');
+      metaItems.forEach(function (item) { meta.appendChild(el('span', '', item)); });
+      text.appendChild(meta);
+    }
+    head.appendChild(text);
+    var collapseBtn = el('button', 'cad-collapse');
+    collapseBtn.type = 'button';
+    collapseBtn.innerHTML = '<span class="cad-collapse-label">Collapse</span>' + CAD_CHEVRON_ICON;
+    collapseBtn.setAttribute('aria-expanded', 'true');
+    collapseBtn.setAttribute('aria-controls', bodyId);
+    collapseBtn.setAttribute('aria-label', 'Collapse 3D card');
+    collapseBtn.title = 'Collapse 3D card';
+    head.appendChild(collapseBtn);
+    card.appendChild(head);
+
+    var body = el('div', 'cad-body');
+    body.id = bodyId;
+    card.appendChild(body);
+
+    var viewport = el('div', 'cad-viewport');
+    viewport.setAttribute('role', 'group');
+    viewport.setAttribute('aria-label', 'Interactive 3D preview of ' + name);
+    viewport.setAttribute('aria-busy', 'true');
+    body.appendChild(viewport);
+
+    var stage = el('div', 'cad-stage');
+    stage.id = stageId;
+    viewport.appendChild(stage);
+
+    var toolbar = el('div', 'cad-toolbar');
+    toolbar.setAttribute('role', 'toolbar');
+    toolbar.setAttribute('aria-label', '3D preview controls');
+    toolbar.hidden = true;
+    var wireBtn = el('button', 'cad-tool cad-wire');
+    wireBtn.type = 'button';
+    wireBtn.innerHTML = CAD_WIRE_ICON + '<span>Wireframe</span>';
+    wireBtn.setAttribute('aria-pressed', 'false');
+    wireBtn.setAttribute('aria-label', 'Toggle wireframe');
+    wireBtn.title = 'Toggle wireframe';
+    wireBtn.disabled = true;
+    var resetBtn = el('button', 'cad-tool cad-reset');
+    resetBtn.type = 'button';
+    resetBtn.innerHTML = CAD_RESET_ICON + '<span>Reset camera</span>';
+    resetBtn.setAttribute('aria-label', 'Reset camera');
+    resetBtn.title = 'Reset camera';
+    resetBtn.disabled = true;
+    toolbar.appendChild(wireBtn);
+    toolbar.appendChild(resetBtn);
+    viewport.appendChild(toolbar);
+
+    var loading = el('div', 'cad-loading');
+    loading.setAttribute('role', 'status');
+    loading.setAttribute('aria-live', 'polite');
+    var loadingMark = el('span', 'cad-loading-mark');
+    loadingMark.setAttribute('aria-hidden', 'true');
+    loading.appendChild(loadingMark);
+    loading.appendChild(el('span', '', cadInfo.stl ? 'Loading 3D preview…' : 'Preparing preview…'));
+    viewport.appendChild(loading);
+
+    var fallback = el('div', 'cad-fallback');
+    fallback.setAttribute('role', 'status');
+    fallback.setAttribute('aria-live', 'polite');
+    fallback.setAttribute('aria-atomic', 'true');
+    fallback.hidden = true;
+    viewport.appendChild(fallback);
+
+    var hint = el('p', 'cad-hint', 'Drag to orbit · Pinch or scroll to zoom');
+    hint.hidden = true;
+    viewport.appendChild(hint);
+
+    var actions = el('div', 'result-actions cad-actions');
+    var ordered = [];
+    function addOrdered(art) {
+      if (art && art.name && ordered.indexOf(art) === -1) ordered.push(art);
+    }
+    [cadInfo.stl, cadInfo.scad].forEach(addOrdered);
+    artifacts.forEach(addOrdered);
+    if (ordered.length) {
+      ordered.forEach(function (art, index) {
+        var btn = el('button', 'btn ' + (index === 0 ? 'btn-primary' : 'btn-secondary') + ' btn-small artifact-btn');
+        btn.type = 'button';
+        var ext = extOf(art.name);
+        var label = ext === '.stl' ? 'Download .stl' : ext === '.scad' ? 'Download .scad' : downloadLabel(art.name);
+        btn.textContent = label;
+        btn.addEventListener('click', function () { downloadArtifact(art, btn, label); });
+        actions.appendChild(btn);
+      });
+      body.appendChild(actions);
+    } else {
+      body.appendChild(el('p', 'file-actions-note', 'This file was saved when it first finished. Ask again to rebuild it.'));
+    }
+    if (file.note) body.appendChild(el('p', 'file-note', file.note));
+    var fileQa = buildQaDetails(msg, { markdown: false });
+    if (fileQa) body.appendChild(fileQa);
+
+    var activeViewer = null;
+    var collapsed = false;
+    var cache = { bytes: null };
+
+    function stopViewer() {
+      var viewer = activeViewer;
+      activeViewer = null;
+      if (viewer) viewer.dispose();
+    }
+    function startViewer() {
+      if (activeViewer || collapsed) return;
+      if (!cadInfo.stl || !cadInfo.stl.url) {
+        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'This card has the OpenSCAD source only, so there is no STL mesh to preview. Download the .scad file and compile it to view the part.');
+        return;
+      }
+      activeViewer = createCadViewer({
+        viewport: viewport,
+        stage: stage,
+        toolbar: toolbar,
+        loading: loading,
+        fallback: fallback,
+        hint: hint,
+        wireBtn: wireBtn,
+        resetBtn: resetBtn,
+        cache: cache,
+        fileName: name,
+        stlArt: cadInfo.stl,
+        onDispose: function (viewer) { if (activeViewer === viewer) activeViewer = null; }
+      });
+    }
+    function applyCollapsedState() {
+      card.classList.toggle('is-collapsed', collapsed);
+      body.hidden = collapsed;
+      collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+      collapseBtn.setAttribute('aria-label', collapsed ? 'Expand 3D card' : 'Collapse 3D card');
+      collapseBtn.title = collapsed ? 'Expand 3D card' : 'Collapse 3D card';
+      var label = collapseBtn.querySelector('.cad-collapse-label');
+      if (label) label.textContent = collapsed ? 'Expand' : 'Collapse';
+    }
+    collapseBtn.addEventListener('click', function () {
+      collapsed = !collapsed;
+      applyCollapsedState();
+      if (collapsed) {
+        stopViewer();
+        announce('3D card collapsed. Preview closed.');
+      } else {
+        startViewer();
+        announce('3D card expanded. Preview loading.');
+      }
+    });
+    wireBtn.addEventListener('click', function () {
+      if (activeViewer) activeViewer.toggleWireframe();
+    });
+    resetBtn.addEventListener('click', function () {
+      if (activeViewer) activeViewer.resetCamera();
+    });
+
+    startViewer();
+    return card;
+  }
+
+  window.addEventListener('beforeunload', disposeAllCadViewers);
+
   /* ---- Study app: saved progress, flip deck, quiz mode ---- */
   var STUDY_PROGRESS_PREFIX = 'proxima-study-progress-v1:';
   var studyAppSeq = 0;

@@ -60,7 +60,7 @@
         <form id="settings-form" class="settings-form" novalidate>
           <label class="field" for="backend-url">
             <span>Backend URL</span>
-            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://192.168.1.20:8000" />
+            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://<LAN-IP>:8000" />
           </label>
           <div class="settings-actions">
             <button type="submit" class="btn btn-primary btn-small">Save URL</button>
@@ -73,7 +73,7 @@
           <p class="eyebrow">If it will not connect</p>
           <ol class="help-list">
             <li>Start the backend on the host machine: <code>sudo systemctl start proxima</code> (or <code>uvicorn server:app --host 0.0.0.0 --port 8000</code>).</li>
-            <li>On the host machine, run <code>hostname -I</code> to find its LAN IP, for example <code>192.168.1.20</code>.</li>
+            <li>On the host machine, run <code>hostname -I</code> to find its LAN IP address.</li>
             <li>On this device, join the same Wi-Fi and use <code>http://&lt;LAN-IP&gt;:8000</code> (port 8000). On the host itself, <code>http://localhost:8000</code> works too.</li>
           </ol>
         </div>
@@ -253,7 +253,7 @@
                 </button>
                 <span class="meta-chip path-chip" id="rewrite-path" title="Selected file path"></span>
               </div>
-              <p class="form-note">Sends the code and instructions to <span class="mono" id="rewrite-backend-echo">http://localhost:8000</span>. Nothing goes to another service.</p>
+              <p class="form-note">Sends the code and instructions to <span class="mono" id="rewrite-backend-echo">http://localhost:8000</span> using your desktop AI routing. Files are written only when you save.</p>
             </div>
           </div>
           <div class="inline-status status-box" id="rewrite-status" role="status" aria-live="polite" hidden></div>

@@ -44,7 +44,7 @@ def test_vendor_viewer_assets_are_served_locally(client):
 def test_service_worker_caches_cad_viewer_modules():
     sw = (WEB / "sw.js").read_text(encoding="utf-8")
     for token in (
-        "var CACHE = 'proxima-v6';",
+        "var CACHE = 'proxima-v7';",
         "'/vendor/three.module.min.js'",
         "'/vendor/OrbitControls.js'",
         "'/vendor/STLLoader.js'",

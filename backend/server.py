@@ -70,6 +70,15 @@ STL_MIME = "model/stl"
 CHUNK_SIZE = 64 * 1024
 MEMORY_MAX_CHARS = 20000
 MEMORY_PROMPT_LIMIT = 6000
+MAX_JSON_BODY_BYTES = 1 * 1024 * 1024
+RATE_LIMIT_WINDOW_SECONDS = 60.0
+RATE_LIMITS = {
+    "heavy": 30,  # AI builders, chat, rewrite, and local Python
+    "upload": 20,  # attachment uploads
+    "auth": 10,  # provider connection tests and worker login windows
+    "post": 60,  # other POST endpoints
+    "mutation": 120,  # PUT, PATCH, and DELETE endpoints
+}
 
 
 def _read_memory() -> str:
@@ -666,6 +675,208 @@ async def _run_research_job(job_id: str, query: str, mode: str = "web") -> None:
         )
 
 
+# ---- Request guards: rate limiting and body size caps ----------------------
+
+_UPLOAD_PATHS = frozenset(
+    {"/api/attachments", "/api/attachments/upload", "/api/upload", "/api/chat/attachments"}
+)
+_HEAVY_PATHS = frozenset(
+    {
+        "/api/pptx",
+        "/api/study",
+        "/api/model",
+        "/api/rewrite",
+        "/api/research",
+        "/api/orchestrate",
+        "/api/run-python",
+        "/api/chat",
+    }
+)
+_GUARD_PATH_PATTERNS = (
+    (re.compile(r"^/api/chat/[^/]+/cancel$"), "/api/chat/{job_id}/cancel"),
+    (re.compile(r"^/api/providers/[^/]+/test$"), "/api/providers/{provider_id}/test"),
+    (re.compile(r"^/api/workers/[^/]+/login$"), "/api/workers/{provider_id}/login"),
+    (re.compile(r"^/api/providers/[^/]+$"), "/api/providers/{provider_id}"),
+    (re.compile(r"^/api/routing/[^/]+$"), "/api/routing/{category}"),
+    (re.compile(r"^/api/skills/[^/]+$"), "/api/skills/{name}"),
+    (re.compile(r"^/api/mcp/[^/]+$"), "/api/mcp/{name}"),
+)
+
+_RATE_LOCK = threading.Lock()
+_RATE_EVENTS: dict[tuple[str, str], list[float]] = {}
+_RATE_MAX_KEYS = 4096
+
+
+def _reset_rate_limits() -> None:
+    """Clear in-memory rate limit buckets (used by tests)."""
+    with _RATE_LOCK:
+        _RATE_EVENTS.clear()
+
+
+def _normalized_guard_path(path: str) -> str:
+    for pattern, template in _GUARD_PATH_PATTERNS:
+        if pattern.fullmatch(path):
+            return template
+    return path
+
+
+def _rate_limit_bucket(method: str, path: str) -> tuple[str, str] | None:
+    if method not in ("POST", "PUT", "PATCH", "DELETE") or not path.startswith("/api/"):
+        return None
+    normalized = _normalized_guard_path(path)
+    if normalized in _UPLOAD_PATHS:
+        return "upload", "/api/attachments"
+    if normalized in _HEAVY_PATHS:
+        return "heavy", normalized
+    if normalized in ("/api/providers/{provider_id}/test", "/api/workers/{provider_id}/login"):
+        return "auth", normalized
+    if method == "POST":
+        return "post", normalized
+    return "mutation", normalized
+
+
+def _rate_limit_hit(kind: str, bucket: str, limit: int) -> tuple[bool, int, int]:
+    """Record one request in a rolling window. Returns (allowed, retry_after, remaining)."""
+    now = time.monotonic()
+    cutoff = now - RATE_LIMIT_WINDOW_SECONDS
+    key = (kind, bucket)
+    with _RATE_LOCK:
+        events = [stamp for stamp in _RATE_EVENTS.get(key, []) if stamp > cutoff]
+        if len(events) >= limit:
+            _RATE_EVENTS[key] = events
+            retry_after = max(1, math.ceil(events[0] + RATE_LIMIT_WINDOW_SECONDS - now))
+            return False, retry_after, 0
+        events.append(now)
+        _RATE_EVENTS[key] = events
+        if len(_RATE_EVENTS) > _RATE_MAX_KEYS:
+            for stale in [
+                item for item, stamps in _RATE_EVENTS.items() if not stamps or stamps[-1] <= cutoff
+            ]:
+                _RATE_EVENTS.pop(stale, None)
+        return True, 0, max(0, limit - len(events))
+
+
+async def _send_json_response(
+    send: Any, status_code: int, detail: str, headers: dict[str, str] | None = None
+) -> None:
+    payload = json.dumps({"detail": detail}).encode("utf-8")
+    raw_headers = [
+        (b"content-type", b"application/json"),
+        (b"content-length", str(len(payload)).encode("ascii")),
+        (b"cache-control", b"no-store"),
+        (b"x-content-type-options", b"nosniff"),
+    ]
+    for name, value in (headers or {}).items():
+        raw_headers.append((name.lower().encode("latin-1"), str(value).encode("latin-1")))
+    await send({"type": "http.response.start", "status": status_code, "headers": raw_headers})
+    await send({"type": "http.response.body", "body": payload})
+
+
+class RateLimitMiddleware:
+    """Per-client rolling-window limit for every state-changing API request."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        bucket = _rate_limit_bucket(str(scope.get("method", "")).upper(), str(scope.get("path", "")))
+        if bucket is None:
+            await self.app(scope, receive, send)
+            return
+        kind, key = bucket
+        limit = int(RATE_LIMITS.get(kind, 0))
+        if limit <= 0:
+            await self.app(scope, receive, send)
+            return
+        client = scope.get("client")
+        client_ip = str(client[0]) if client and client[0] else "unknown"
+        allowed, retry_after, remaining = _rate_limit_hit(kind, f"{client_ip}:{key}", limit)
+        if not allowed:
+            await _send_json_response(
+                send,
+                429,
+                "Too many requests. Wait a moment and try again.",
+                {
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                },
+            )
+            return
+
+        async def send_with_limits(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start":
+                headers = list(message.get("headers", []))
+                headers.append((b"x-ratelimit-limit", str(limit).encode("ascii")))
+                headers.append((b"x-ratelimit-remaining", str(remaining).encode("ascii")))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_limits)
+
+
+class RequestBodyLimitMiddleware:
+    """Reject oversized request bodies by Content-Length or streamed byte count."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        method = str(scope.get("method", "")).upper()
+        path = str(scope.get("path", ""))
+        if method not in ("POST", "PUT", "PATCH", "DELETE") or not path.startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        limit = int(MAX_ATTACHMENT_REQUEST_BYTES) if path in _UPLOAD_PATHS else int(MAX_JSON_BODY_BYTES)
+        header_map = {key.lower(): value for key, value in scope.get("headers", [])}
+        raw_length = header_map.get(b"content-length")
+        if raw_length is not None:
+            try:
+                declared = int(raw_length)
+            except ValueError:
+                await _send_json_response(send, 400, "Invalid Content-Length header.")
+                return
+            if declared < 0:
+                await _send_json_response(send, 400, "Invalid Content-Length header.")
+                return
+            if declared > limit:
+                await _send_json_response(send, 413, "Request body is too large.")
+                return
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            message = await receive()
+            if message.get("type") == "http.disconnect":
+                return
+            if message.get("type") != "http.request":
+                continue
+            chunk = message.get("body", b"") or b""
+            total += len(chunk)
+            if total > limit:
+                await _send_json_response(send, 413, "Request body is too large.")
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        delivered = False
+
+        async def replay() -> dict[str, Any]:
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
 # ---- FastAPI app ------------------------------------------------------------
 
 app = FastAPI(
@@ -686,12 +897,18 @@ ALLOWED_ORIGIN_REGEX = (
     r"|^https?://100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(:\d+)?$"
 )
 
+# Rate limiting is outside the body guard so rejected oversize bodies still count,
+# and blocked clients are refused before the server buffers their upload.
+app.add_middleware(RequestBodyLimitMiddleware)
+app.add_middleware(RateLimitMiddleware)
+# CORS is added last so it wraps the guards and adds LAN headers to 413/429 replies.
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
 )
 
 
@@ -708,10 +925,23 @@ async def api_health(request: Request) -> dict[str, Any]:
     }
 
 
+def _web_file(*parts: str) -> Path:
+    """Resolve a static file and reject any path that escapes web/."""
+    root = WEB_DIR.resolve()
+    target = root.joinpath(*parts).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="File not found.") from exc
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found.")
+    return target
+
+
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(
-        WEB_DIR / "index.html",
+        _web_file("index.html"),
         media_type="text/html; charset=utf-8",
         headers={"Cache-Control": "no-cache"},
     )
@@ -720,7 +950,7 @@ def index() -> FileResponse:
 @app.get("/manifest.json", include_in_schema=False)
 def manifest() -> FileResponse:
     return FileResponse(
-        WEB_DIR / "manifest.json",
+        _web_file("manifest.json"),
         media_type="application/manifest+json",
         headers={"Cache-Control": "no-cache"},
     )
@@ -729,7 +959,7 @@ def manifest() -> FileResponse:
 @app.get("/sw.js", include_in_schema=False)
 def service_worker() -> FileResponse:
     return FileResponse(
-        WEB_DIR / "sw.js",
+        _web_file("sw.js"),
         media_type="application/javascript",
         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
     )
@@ -737,17 +967,19 @@ def service_worker() -> FileResponse:
 
 @app.get("/icon-192.png", include_in_schema=False)
 def icon_192() -> FileResponse:
-    return FileResponse(WEB_DIR / "icon-192.png", media_type="image/png")
+    return FileResponse(_web_file("icon-192.png"), media_type="image/png")
 
 
 @app.get("/icon-512.png", include_in_schema=False)
 def icon_512() -> FileResponse:
-    return FileResponse(WEB_DIR / "icon-512.png", media_type="image/png")
+    return FileResponse(_web_file("icon-512.png"), media_type="image/png")
 
 
 def _vendor_script(filename: str) -> FileResponse:
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", filename):
+        raise HTTPException(status_code=404, detail="File not found.")
     return FileResponse(
-        WEB_DIR / "vendor" / filename,
+        _web_file("vendor", filename),
         media_type="application/javascript",
         headers={"Cache-Control": "public, max-age=604800"},
     )
@@ -787,14 +1019,26 @@ ALLOWED_PROVIDER_HEADERS = {
 }
 
 
+def _safe_download_name(name: Any, fallback: str = "download.bin") -> str:
+    """Return a plain basename with no path segments, control characters, or quotes."""
+    text = str(name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    text = unicodedata.normalize("NFC", text)
+    text = "".join(ch for ch in text if ch.isascii() and ch.isprintable() and ch not in '\"\r\n;')
+    text = text.strip().strip(".")
+    if not text or text in (".", "..") or ".." in text or "/" in text or "\\" in text:
+        return fallback
+    return text[:160].rstrip(".") or fallback
+
+
 def _attachment_headers(
     filename: str,
     provider: str,
     extra: dict[str, str] | None = None,
     badge: str | None = None,
 ) -> dict[str, str]:
+    safe_filename = _safe_download_name(filename, "proxima-download.bin")
     headers = {
-        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Content-Disposition": f'attachment; filename="{safe_filename}"',
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Proxima-Provider": provider if provider in ALLOWED_PROVIDER_HEADERS else "template",
@@ -1282,6 +1526,73 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
     return {"id": uuid.uuid4().hex[:12], **outcome.public_dict()}
 
 
+# ---- Desktop website rewriter: local source -> AI edit -> native save --------
+
+REWRITE_MAX_CODE_CHARS = 60_000
+REWRITE_MAX_INSTRUCTION_CHARS = 2_000
+REWRITE_MAX_FILENAME_CHARS = 240
+
+
+class RewriteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    filename: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REWRITE_MAX_FILENAME_CHARS)
+    ]
+    code: Annotated[str, StringConstraints(min_length=1, max_length=REWRITE_MAX_CODE_CHARS)]
+    instructions: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REWRITE_MAX_INSTRUCTION_CHARS)
+    ]
+
+
+def _rewrite_prompt(filename: str, code: str, instructions: str) -> str:
+    return (
+        "Rewrite one local source file for the user.\n"
+        "Follow the rewrite instructions. Keep unrelated code, comments, and formatting intact. "
+        "Do not invent external files, secrets, or dependencies.\n"
+        f"File name: {filename}\n"
+        f"<instructions>\n{instructions}\n</instructions>\n"
+        f'<file name="{_xml_attr(filename)}">\n{code}\n</file>\n'
+        "Return ONLY the complete rewritten file content. No markdown fences, no explanation, no extra text."
+    )
+
+
+def _rewrite_result_text(text: str) -> str:
+    raw = str(text or "").strip()
+    match = re.match(r"^```[A-Za-z0-9_+.#-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$", raw)
+    if match:
+        raw = match.group(1)
+    body = raw.strip("\r\n")
+    return body + "\n" if body else ""
+
+
+@app.post("/api/rewrite")
+async def api_rewrite(req: RewriteRequest, request: Request) -> dict[str, Any]:
+    """Rewrite one local file for the desktop Website rewriter workflow."""
+    _require_desktop(request)
+    if not req.code.strip():
+        raise HTTPException(status_code=422, detail="The file is empty. Pick a file that has code to rewrite.")
+    filename = _safe_download_name(req.filename, "file.txt")
+    prompt = _rewrite_prompt(filename, req.code, req.instructions)
+    try:
+        outcome = await _execute_chat(prompt, "desktop", "code")
+    except HTTPException:
+        raise
+    except (AIError, ValidationError, orchestrator.RoutingConfigError) as exc:
+        raise _ai_http_error(exc) from exc
+    rewritten = _rewrite_result_text(outcome.result.get("markdown") or outcome.result.get("reply") or "")
+    if not rewritten.strip():
+        raise HTTPException(status_code=502, detail="The AI returned an empty rewrite. Try again.")
+    return {
+        "filename": filename,
+        "code": rewritten,
+        "provider": outcome.provider,
+        "badge": outcome.badge,
+        "category": "code",
+        "mode": "desktop",
+    }
+
+
 # ---- Web browser worker pool ------------------------------------------------
 
 
@@ -1696,6 +2007,7 @@ MAX_ATTACHMENTS_PER_MESSAGE = 8
 MAX_ATTACHMENT_TEXT_CHARS = 50_000
 MAX_TOTAL_ATTACHMENT_TEXT_CHARS = 100_000
 MAX_STORED_ATTACHMENTS = 200
+MAX_CHAT_ATTACHMENT_TEXT_CHARS = 200_000
 ATTACHMENT_TTL_SECONDS = 60 * 60
 MAX_DOCX_XML_BYTES = 30 * 1024 * 1024
 MAX_DOCX_ARCHIVE_BYTES = 200 * 1024 * 1024
@@ -2307,17 +2619,17 @@ CategoryLiteral = Literal["cad", "code", "research", "study", "pptx", "general"]
 class ChatAttachment(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    id: str | None = None
-    name: str | None = None
-    filename: str | None = None
-    mime: str | None = None
-    mime_type: str | None = None
-    kind: str | None = None
-    type: str | None = None
+    id: Annotated[str, StringConstraints(max_length=120)] | None = None
+    name: Annotated[str, StringConstraints(max_length=240)] | None = None
+    filename: Annotated[str, StringConstraints(max_length=240)] | None = None
+    mime: Annotated[str, StringConstraints(max_length=120)] | None = None
+    mime_type: Annotated[str, StringConstraints(max_length=120)] | None = None
+    kind: Annotated[str, StringConstraints(max_length=32)] | None = None
+    type: Annotated[str, StringConstraints(max_length=32)] | None = None
     size: int | None = Field(default=None, ge=0)
-    text: str | None = None
-    content: str | None = None
-    extracted_text: str | None = None
+    text: Annotated[str, StringConstraints(max_length=MAX_CHAT_ATTACHMENT_TEXT_CHARS)] | None = None
+    content: Annotated[str, StringConstraints(max_length=MAX_CHAT_ATTACHMENT_TEXT_CHARS)] | None = None
+    extracted_text: Annotated[str, StringConstraints(max_length=MAX_CHAT_ATTACHMENT_TEXT_CHARS)] | None = None
 
 
 class ChatRequest(BaseModel):
@@ -2328,7 +2640,7 @@ class ChatRequest(BaseModel):
     mode: Literal["web", "desktop"] | None = None
     attachments: list[ChatAttachment] = Field(default_factory=list)
     files: list[ChatAttachment] = Field(default_factory=list)
-    attachment_ids: list[str] = Field(default_factory=list)
+    attachment_ids: list[Annotated[str, StringConstraints(max_length=120)]] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -3335,7 +3647,7 @@ async def api_chat_artifact(job_id: str, index: int) -> Response:
             raise HTTPException(status_code=404, detail="Artifact not found.")
         item = artifacts[index]
         data = item["data"]
-        name = item["name"]
+        name = _safe_download_name(item.get("name"), "artifact.bin")
         mime = item["mime"]
     headers = {
         "Content-Disposition": f'attachment; filename="{name}"',

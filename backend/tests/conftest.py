@@ -35,6 +35,14 @@ PROVIDER_ENV_KEYS = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _clean_rate_limits():
+    """Keep rolling-window counters isolated between tests."""
+    server._reset_rate_limits()
+    yield
+    server._reset_rate_limits()
+
+
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """A TestClient with isolated MEMORY.md, Ollama settings, and provider store."""

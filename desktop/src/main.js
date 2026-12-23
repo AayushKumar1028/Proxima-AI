@@ -15,6 +15,7 @@ const WIZARD_PROVIDERS = [
 ];
 const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_LOCAL_FILES = 30;
+const MAX_REWRITE_CODE_CHARS = 60000;
 const WEBSITE_EXTENSIONS = [
   "html", "htm", "css", "scss", "js", "mjs", "cjs", "jsx", "ts", "tsx",
   "json", "md", "txt", "svg", "xml", "vue", "svelte", "astro", "yml", "yaml",
@@ -346,7 +347,7 @@ function setBusy(button, busy, busyLabel = "Working…") {
 
 /* ---- Backend URL --------------------------------------------------------- */
 
-const BACKEND_EXAMPLE = "http://192.168.1.20:8000";
+const BACKEND_EXAMPLE = "http://<LAN-IP>:8000";
 const UNREACHABLE_HELP =
   "Start the Proxima backend on the host machine (sudo systemctl start proxima), find its LAN IP with hostname -I, and use http://<LAN-IP>:8000 on the same Wi-Fi.";
 
@@ -363,7 +364,7 @@ function validateBackendUrl(value) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { ok: false, url: null, message: `Use http:// or https:// for the backend URL. Example: ${BACKEND_EXAMPLE}.` };
   }
-  if (!parsed.hostname) return { ok: false, url: null, message: "Add a host name or LAN IP, such as 192.168.1.20." };
+  if (!parsed.hostname) return { ok: false, url: null, message: "Add a host name or LAN IP address." };
   if (parsed.username || parsed.password) {
     return { ok: false, url: null, message: "Remove the username and password from the URL. Proxima does not use them." };
   }
@@ -1181,6 +1182,22 @@ function initSettings() {
     }
   });
 
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (dom.onboarding && !dom.onboarding.hidden) {
+      event.preventDefault();
+      hideWizard();
+      if (dom.chatInput) dom.chatInput.focus();
+      return;
+    }
+    if (dom.settingsPanel && !dom.settingsPanel.hidden) {
+      event.preventDefault();
+      dom.settingsPanel.hidden = true;
+      dom.settingsToggle.setAttribute("aria-expanded", "false");
+      dom.settingsToggle.focus();
+    }
+  });
+
   dom.settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const checked = validateBackendUrl(dom.backendUrl.value);
@@ -1404,6 +1421,14 @@ async function handleRewriteRun() {
   const code = dom.rewriteCode.value;
   if (!code.trim()) {
     setStatus(dom.rewriteStatus, "This file is empty. Pick a file that has text or code to rewrite.", "error");
+    return;
+  }
+  if (code.length > MAX_REWRITE_CODE_CHARS) {
+    setStatus(
+      dom.rewriteStatus,
+      `This file has ${formatCount(code.length)} characters. The rewrite limit is ${formatCount(MAX_REWRITE_CODE_CHARS)}.`,
+      "error",
+    );
     return;
   }
   const instructions = dom.rewriteInstructions.value.trim();

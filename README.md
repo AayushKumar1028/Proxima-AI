@@ -1,11 +1,11 @@
 # Proxima
 
-**One calm chat. Decks, study kits, 3D parts, research, and Python — made real.**
+**One calm chat. Decks, study kits, 3D parts, research, Python, and website rewrites — made real.**
 
 Proxima is a self-hosted productivity engine with two clear modes:
 
 - **Web mode (LAN-hosted PWA)** — a free-tier-first **Playwright browser worker pool**. Web requests try **ChatGPT**, **Microsoft Copilot**, and **Perplexity** as guest workers first, then **Gemini**, **Claude**, and **GitHub Copilot** when a saved browser session exists on the backend. Login walls, CAPTCHAs, and free-tier rate limits fail over to the next worker automatically; **local Ollama** answers as the final fallback. `AGENTS.md`, the matching `.agents/skills/<skill>/SKILL.md` playbook, the MCP server list from `.agents/mcp.json`, and `MEMORY.md` are injected into every prompt.
-- **Desktop mode** — **strict category router + local workers + mandatory Ollama QA**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**, and an editable category routing table in **Settings → Routing**. Each assistant message shows its chosen route as a monospace badge (for example `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`).
+- **Desktop mode** — **strict category router + local workers + mandatory Ollama QA**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, a native-file **Website rewriter** tab, cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**, and an editable category routing table in **Settings → Routing**. Each assistant message shows its chosen route as a monospace badge (for example `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`).
 
 The web app keeps the v1.1 single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Version stays `1.1.0`.
 
@@ -35,7 +35,10 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
   Cloud drafts still get the mandatory local Ollama QA pass. The routing table is exposed in **Settings → Routing** (`GET /api/routing`, `PUT /api/routing/{category}`, `PUT /api/routing`, `POST /api/routing/reset`) and saved in `~/.proxima/settings.json`; swap the primary worker or fallback chain for any category at any time. CAD/study/PPTX accept only local targets and reject cloud providers with `422`.
 - **Route badges on assistant messages** — Desktop chat shows a clean monospace route badge such as `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`, `STUDY · LOCAL`, `PPTX · LOCAL`, `GENERAL · CLAUDE`, `GENERAL · GEMINI`, or `GENERAL · CHATGPT`. Fallbacks update the badge to the worker that answered (for example `CODE · CLAUDE`, `CODE · OLLAMA`, `RESEARCH · GEMINI`). API payloads include `category`, `target`, and `route_badge`; `badge` keeps the provider + Ollama QA summary for backwards compatibility.
 - **Safe local storage** — provider keys stay in `~/.proxima/providers.json` (`0600`, never returned to the app), onboarding answers, routing table, and skill toggles in `~/.proxima/settings.json` (`0600`), browser sessions in `browser_profile/<worker>/` (git-ignored), and MCP plugins in `.agents/mcp.json` (`0600`). Setup and routing endpoints require desktop mode.
-- **Test suite** — 201 passing `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent), covering LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, themed PPTX themes/layouts/visuals/transitions/notes, chat file attachment parsing and prompt injection, voice dictation and read-aloud UI wiring, system metrics and job cleanup, interactive study decks and saved per-topic progress, interactive 3D CAD viewports and bundled viewer assets, chat export menu (Markdown, print view, share transcript clipboard fallback), provider fallback chains, and the Ollama QA pass.
+- **Website rewriter (desktop)** — pick a local file or the top-level website files in a folder (up to 30 supported files) with the native dialogs, edit the source and instructions, and preview the rewritten code before any write. **Rewrite with Proxima** calls `POST /api/rewrite`, which requires desktop mode and runs the strict `code` route (GitHub Copilot → Claude → local Ollama, with the mandatory Ollama QA pass on cloud drafts). Files are capped at 60,000 characters and instructions at 2,000 characters (the desktop app checks the same code limit before sending), extra request fields are rejected, and responses strip one outer Markdown code fence. Only **Save rewritten…** and **Back up original…** write files through native save dialogs: save over the source path to overwrite it, or choose another path to keep the original. The backend returns a sanitized basename in its response.
+- **Security hardening** — all mutating `/api/` endpoints are covered by per-IP sliding-window rate limits (`429` plus `Retry-After` and `X-RateLimit-*` headers), JSON request bodies are capped at 1 MiB, and attachment uploads are capped at 15 MiB (both declared `Content-Length` and streamed chunked bodies return `413`). Static files and vendor scripts are resolved under the web root with containment checks, artifact and attachment downloads use sanitized basenames in `Content-Disposition`, and attachment/request fields have explicit length caps. A production-source scan test fails on hardcoded secrets or unapproved hostnames.
+- **Keyboard, focus, and responsive polish** — visible `:focus-visible` rings on inputs, menus, chat-menu items, mode options, slash commands, cards, and desktop fields; `Escape` closes menus, dialogs, the mobile sidebar, and the desktop wizard/settings panel with focus restored; `Enter` sends and `Shift+Enter` adds a newline; zero duplicate DOM IDs, zero console errors, and zero horizontal overflow at `320px`, `375px`, `768px`, `1280px`, and `1440px`. Desktop panels also support `Escape` to close.
+- **Test suite** — 246 `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent), covering LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, themed PPTX themes/layouts/visuals/transitions/notes, chat file attachment parsing and prompt injection, voice dictation and read-aloud UI wiring, system metrics and job cleanup, interactive study decks and saved per-topic progress, interactive 3D CAD viewports and bundled viewer assets, chat export menu (Markdown, print view, share transcript clipboard fallback), provider fallback chains, the Ollama QA pass, rate limiting on every POST route, JSON/upload body caps, input field caps, path-traversal containment, download filename sanitization, the `/api/rewrite` desktop endpoint, the hardcoded-secret/host scan, service-worker cache invalidation, visible focus-ring CSS, static DOM ID uniqueness, and desktop keyboard/rewrite guards.
 
 ---
 
@@ -44,6 +47,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 - **Unified chat interface:** welcome state, starter pills, markdown renderer with copyable code blocks, artifact download cards, study kit view, and Python output panels.
 - **Conversation export menu:** the chat header menu exports the current chat as clean Markdown (fenced code blocks and route badges preserved), opens a white-paper print / Save PDF view without sidebar or composer (study flashcard answers and quiz answers included), and copies this page link plus the full transcript with an HTTP-safe clipboard fallback.
 - **Zero API keys in web mode:** free browser workers first, local Ollama last. Default Ollama model `llama3.2:3b`, changeable in **Settings → Local AI**.
+- **Website rewriter (desktop):** native **Pick file(s)…**, **Pick folder…**, and save dialogs with a file list of up to 30 supported local files, source editor, instruction field, rewritten-code preview, **Rewrite**, **Back up original…**, and **Save rewritten…** actions. The backend `POST /api/rewrite` endpoint validates `{filename, code, instructions?}`, routes through the strict `code` category, and never writes files itself.
 - **PowerPoint decks:** art-directed 16:9 `.pptx` files built in memory with `python-pptx`. Four themes (`editorial_light`, `midnight_tech`, `warm_academic`, `minimal_bold`) selected by topic or `theme`; six custom layouts (`hero_title`, `stat`, `split`, `timeline`, `comparison`, `summary`) with no back-to-back repeats; theme-matched matplotlib charts with a Pillow fallback, process diagrams, and geometric hero graphics in aspect-locked frames; optional Wikimedia Commons / Unsplash images via `UNSPLASH_ACCESS_KEY` (or `PROXIMA_PPTX_UNSPLASH_KEY`) and `PROXIMA_PPTX_REMOTE_IMAGES=1` with graceful fallback; native `fade`/`push` transitions on every slide and speaker notes on every slide.
 - **Chat file attachments:** drag-and-drop or pick `.pdf`, `.docx`, `.txt`, `.md`, `.csv`, `.py`, and image files in the unified composer. Removable chips sit above the input, extracted text is injected into the prompt, and metadata-only attachment records persist in browser chat history. Files are limited to 10 MB each and 8 per message. PDF parsing uses optional `pypdf` or `PyMuPDF` with a clear error when neither is installed; DOCX uses built-in ZIP/XML parsing.
 - **Voice dictation and read aloud:** optional microphone dictation uses the Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) with a pulsing listening indicator, a Stop toggle, and a clear fallback message when the browser has no speech recognition (for example Firefox). Each finished assistant message has a matte **Read aloud** button that uses `speechSynthesis` and becomes **Stop** while speaking. Both controls use theme tokens and ARIA labels.
@@ -53,7 +57,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 - **Research briefs:** structured Markdown briefs with a downloadable `.md` copy.
 - **Local Python:** run snippets inline; timed-out scripts return cleanly with `timed_out: true`.
 - **Persistent memory:** `GET/PUT /api/memory` backed by `backend/MEMORY.md`, injected into every AI prompt.
-- **Two clients, one backend:** any browser at `http://<LAN-IP>:8000`, or the Tauri v2 desktop app for native file read/write, onboarding, and provider setup.
+- **Two clients, one backend:** any browser at `http://<LAN-IP>:8000`, or the Tauri v2 desktop app for native file read/write (including the Website rewriter), onboarding, and provider setup.
 
 ### Routes
 
@@ -115,12 +119,13 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | `PUT` | `/api/routing` | Desktop mode only. Bulk body `{routing?: {<category>: {primary?, fallbacks?, reset?}}, reset?}` or `{reset: true}` to restore all defaults. |
 | `POST` | `/api/routing/reset` | Desktop mode only. Restores every category to its default route. |
 | `POST` | `/api/orchestrate` | Body `{message, route?, category?, task_type?, skill?, mode?}`. In web mode: worker pool + Ollama fallback, `qa.status = "skipped"`. In desktop mode: strict category routing (rules first, local Ollama classifier for ambiguous prompts); `cad`/`study`/`pptx` dispatch to the real local builders and return their fields plus artifact metadata; `code`/`research`/`general` use cloud routing + Ollama QA. |
+| `POST` | `/api/rewrite` | Desktop mode only (`403` in web mode). Body `{filename, code, instructions?}` with extra fields rejected. `filename` must be a basename up to 240 chars, `code` up to 60,000 chars, and `instructions` up to 2,000 chars. Runs the strict `code` route (GitHub Copilot → Claude → local Ollama, plus Ollama QA for cloud drafts), strips one outer Markdown code fence, and returns `{filename, code, provider, badge, category: "code", mode: "desktop"}`. Empty code returns `422`, an empty AI result `502`, and missing AI configuration `503`. The backend never writes files. |
 | `GET` | `/api/chat/{job_id}` | Poll job status: `queued`, `running`, `done`, `error`, or `cancelled`. Includes `route_badge` and result `category`/`route_badge`. |
 | `POST` | `/api/chat` | Body `{message, route?, category?, mode?, attachments?, attachment_ids?}`. `message` may be empty when attachments are present (defaults to a summarize request). Attachments reference earlier uploads by `id` (or pass inline `{name, text}`); extracted file content is injected into the prompt for the selected route. Web mode uses the browser worker pool with Ollama fallback; desktop mode uses strict category routing and marks `mode: "desktop"`. Ambiguous prompts classified as CAD/study/PPTX dispatch to the matching local builder. |
 | `POST` | `/api/attachments` | Multipart upload with field `file` (aliases: `/api/upload`, `/api/attachments/upload`). Accepts PDF, DOCX, TXT, MD, CSV, PY, and image files up to 10 MB. Returns `201` with metadata, extracted `text`, preview, and an attachment id; `413` for oversized files, `415` for unsupported extensions, `422` for unreadable files, and `503` if a PDF parser is unavailable. |
 | `GET` | `/api/attachments/{id}` | Fetch parsed attachment metadata and extracted text while the attachment is still in memory (one-hour TTL). |
 | `POST` | `/api/chat/{job_id}/cancel` | Request cancellation; marks the job `cancelled`. |
-| `GET` | `/api/chat/{job_id}/artifacts/{index}` | Download an artifact (`.pptx`, `.stl`, `.scad`, `.md`, `.py`). |
+| `GET` | `/api/chat/{job_id}/artifacts/{index}` | Download an artifact (`.pptx`, `.stl`, `.scad`, `.md`, `.py`). Negative or unknown indexes and traversal attempts return `404`; `Content-Disposition` uses a sanitized basename. |
 | `POST` | `/api/run-python` | Body `{code, timeout?}` (`timeout` 1–10 s, default 10). Returns `{stdout, stderr, exit_code, timed_out, duration_ms, images, truncated}`. |
 | `GET` | `/api/memory` | Read `backend/MEMORY.md`; returns `{content, exists, path, updated_at, max_length}`. |
 | `PUT` | `/api/memory` | Body `{content}` (max 20,000 chars). Atomic write to `backend/MEMORY.md`. |
@@ -128,6 +133,8 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 | `GET` | `/api/research/{id}` | Existing research retrieval endpoint (includes `provider`, `badge`, `mode`). |
 | `GET` | `/vendor/three.module.min.js` | Local Three.js 0.170.0 module for the welcome scene and 3D CAD previews. |
 | `GET` | `/vendor/OrbitControls.js`, `/vendor/STLLoader.js` | Local Three.js 0.170.0 addon modules bundled for offline 3D CAD viewports. |
+
+**Request limits and rate limits:** Every mutating `/api/` request (all `POST`, `PUT`, `PATCH`, and `DELETE` routes) is rate limited per client IP in a rolling 60-second window. The buckets are: heavy AI and builder routes (`/api/chat`, `/api/orchestrate`, `/api/rewrite`, `/api/pptx`, `/api/study`, `/api/model`, `/api/research`, `/api/run-python`) **30/min**; attachment uploads (`/api/attachments`, `/api/attachments/upload`, `/api/upload`, `/api/chat/attachments`) **20/min**; sign-in and connection tests (`/api/workers/{id}/login`, `/api/providers/{id}/test`) **10/min**; other `POST` **60/min**; `PUT`/`PATCH`/`DELETE` **120/min**. An over-limit request returns `429` with `Retry-After` and `X-RateLimit-Limit` / `X-RateLimit-Remaining` headers, even on CORS preflight-enabled origins. `X-Forwarded-For` is not trusted. JSON request bodies are capped at **1 MiB**; attachment uploads are capped at **15 MiB** of total request size, enforced for both declared `Content-Length` and streamed chunked bodies with `413`. Inline and uploaded attachment fields are capped (id 120, names 240, MIME 120, kind 32, extracted text 200,000 chars, 8 attachments per chat).
 
 Job lifecycle example:
 
@@ -149,6 +156,11 @@ curl -s -X PUT http://127.0.0.1:8000/api/routing/code \
 curl -s -X POST http://127.0.0.1:8000/api/orchestrate \
   -H 'Content-Type: application/json' -H 'X-Proxima-Mode: desktop' \
   -d '{"message":"Write a Python function to reverse a list."}'
+
+# Desktop mode: rewrite one local file (the backend returns code and writes nothing)
+curl -s -X POST http://127.0.0.1:8000/api/rewrite \
+  -H 'Content-Type: application/json' -H 'X-Proxima-Mode: desktop' \
+  -d '{"filename":"script.py","code":"print(1)","instructions":"Add type hints."}'
 ```
 
 Python sandbox notes: snippets run with `-I -B` in a fresh temporary working directory with its own `HOME` and `MPLCONFIGDIR`, and are killed after the timeout. `plt.show()` is hooked so matplotlib figures are returned as base64 PNGs. This is a local convenience sandbox, not a hardened security boundary — do not run untrusted hostile code.
@@ -164,13 +176,13 @@ cp backend/MEMORY.example.md backend/MEMORY.md
 ## Stack and repository layout
 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn, python-pptx, httpx, python-dotenv, Playwright (Chromium) for the free web worker pool, optional matplotlib for plots, and optional `pypdf` or `PyMuPDF` for PDF attachments. Local Ollama is the final web fallback and the desktop QA pass.
-- **Web:** a single hand-built `web/index.html` (no build step) served by FastAPI, local Three.js 0.170.0 vendor (`three.module.min.js`, `OrbitControls.js`, `STLLoader.js`), `manifest.json`, icons, and `sw.js` (cache `proxima-v6`).
+- **Web:** a single hand-built `web/index.html` (no build step) served by FastAPI, local Three.js 0.170.0 vendor (`three.module.min.js`, `OrbitControls.js`, `STLLoader.js`), `manifest.json`, icons, and `sw.js` (cache `proxima-v7`).
 - **Desktop:** Tauri v2 (Rust) + vanilla ES modules, built with Vite.
 
 ```text
 my-ai-studio/
 ├── backend/
-│   ├── server.py              # FastAPI app: LAN CORS, modes, chat jobs, router, sandbox, memory, workers, onboarding, skills/MCP, providers, orchestrate
+│   ├── server.py              # FastAPI app: LAN CORS, rate/body guards, modes, chat jobs, router, sandbox, memory, workers, onboarding, skills/MCP, providers, orchestrate, rewrite
 │   ├── playwright_pool.py     # Free-tier-first browser worker pool, blocker detection, failover, Ollama fallback
 │   ├── local_ai.py            # Local Ollama worker and ~/.proxima/settings.json
 │   ├── setup_config.py        # Onboarding persistence, skill add/toggle, MCP plugin add/toggle
@@ -182,15 +194,15 @@ my-ai-studio/
 │   ├── requirements.txt       # Runtime packages (includes playwright)
 │   ├── requirements-dev.txt   # Runtime + pytest
 │   ├── .env.example           # Optional settings
-│   └── tests/                 # pytest + TestClient suite (mocked AI workers)
+│   └── tests/                 # pytest + TestClient suite (mocked AI workers, security + UI regression checks)
 ├── web/
 │   ├── index.html             # Unified chat PWA
-│   ├── sw.js                  # Service worker (proxima-v6)
+│   ├── sw.js                  # Service worker (proxima-v7)
 │   └── vendor/
 │       ├── three.module.min.js
 │       ├── OrbitControls.js
 │       └── STLLoader.js
-├── desktop/                   # Tauri v2 client (v1.1.0) with onboarding wizard + single chat
+├── desktop/                   # Tauri v2 client (v1.1.0) with onboarding wizard, single chat, and Website rewriter
 ├── .github/workflows/release.yml
 ├── .agents/skills/            # Modular SKILL.md playbooks
 ├── .agents/mcp.json           # MCP server definitions
@@ -233,7 +245,7 @@ hostname -I
 curl -s http://<LAN-IP>:8000/api/health
 ```
 
-Open `http://<LAN-IP>:8000` on any device on the same Wi-Fi (use `http://localhost:8000` on the host itself). If another device cannot connect, allow port 8000 through the host firewall, for example `sudo ufw allow 8000/tcp`. Pick the Ollama model in **Settings → Local AI**. To refresh the PWA after an upgrade, hard-reload once; the `proxima-v6` service worker replaces the old cache.
+Open `http://<LAN-IP>:8000` on any device on the same Wi-Fi (use `http://localhost:8000` on the host itself). If another device cannot connect, allow port 8000 through the host firewall, for example `sudo ufw allow 8000/tcp`. Pick the Ollama model in **Settings → Local AI**. To refresh the PWA after an upgrade, hard-reload once; the `proxima-v7` service worker installs with `skipWaiting`, activates immediately, deletes every old cache except its own, and claims open pages. Same-origin pages and assets are network-first with a cached shell fallback, `/api/` is never cached, and runtime CDN assets are cache-first.
 
 ### Free browser workers (optional saved sessions)
 
@@ -262,7 +274,7 @@ pip install -r backend/requirements-dev.txt
 python -m pytest backend/tests -q
 ```
 
-The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. The matplotlib plot test skips automatically when matplotlib is not installed. Coverage: health, **LAN CORS** (RFC1918, link-local, `.local`, localhost allowed; public hosts rejected), static assets, intent router, `/api/chat` job lifecycle, artifacts and cancellation, Python sandbox, memory, backwards compatibility, **Playwright worker order, blocker detection, failover, saved-session gating, and Ollama fallback**, **onboarding persistence and validation**, **Skills/MCP add, toggle, and validation**, provider config validation and secret redaction, and orchestrator routing/fallback plus the Ollama QA pass.
+The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **246 tests**; the matplotlib plot test skips automatically when matplotlib is not installed. Coverage: health, **LAN CORS** (RFC1918, link-local, `.local`, localhost allowed; public hosts rejected), static assets, intent router, `/api/chat` job lifecycle, artifacts and cancellation, Python sandbox, memory, backwards compatibility, **Playwright worker order, blocker detection, failover, saved-session gating, and Ollama fallback**, **onboarding persistence and validation**, **Skills/MCP add, toggle, and validation**, provider config validation and secret redaction, orchestrator routing/fallback plus the Ollama QA pass, **rate limits and `Retry-After` headers on every POST route**, **1 MiB JSON / 15 MiB upload caps for declared and streamed bodies**, **field length caps including PUT payloads**, **static-file path containment**, **safe `Content-Disposition` filenames**, **artifact traversal rejection**, **`/api/rewrite` validation, modes, and wiring**, **guard ordering and CORS on `413`/`429`**, **hardcoded-secret and unapproved-host scanning** of production source files, **service-worker `proxima-v7` invalidation rules**, **visible focus-ring and overflow-guard CSS**, **static duplicate DOM ID checks**, and **desktop Escape, tab-order, and rewrite-limit guards**.
 
 ---
 
@@ -276,7 +288,7 @@ npm run tauri dev      # local development
 npm run tauri build    # package for this OS
 ```
 
-The desktop client points at `http://localhost:8000` by default. On another device, set the backend URL to `http://<LAN-IP>:8000` (run `hostname -I` on the host).
+The desktop client points at `http://localhost:8000` by default. On another device, set the backend URL to `http://<LAN-IP>:8000` (run `hostname -I` on the host). Press `Escape` to close the settings panel (focus returns to the settings button) or to dismiss the onboarding wizard. All fields use visible focus rings, tabs support arrow/Home/End keys, and the single chat uses `Enter` to send and `Shift+Enter` for a newline.
 
 ### First-launch onboarding wizard
 
@@ -285,6 +297,10 @@ On first launch the app opens a 3-step modal. Answers save to the backend's `~/.
 1. **Personalize** — "What can I call you?" plus optional preferred tone and role. The empty chat state greets you by name (`Hi, <name>.`).
 2. **Connect your AI accounts** — cards for Gemini, Claude, ChatGPT, GitHub Copilot, Perplexity, and Grok. Each card has **Connect / Sign In** (API key form, plus a saved browser session button for the five worker-backed providers), a live status dot (`Connected` / `Not connected`), **Test**, and docs. **Skip for now** moves on without connecting anything.
 3. **Skills & MCP plugins** — toggles for skills detected in `.agents/skills/`, **Add Skill** (paste `SKILL.md` or pick a file/folder), and **Add MCP Plugin** (name, command or URL, args, enabled) saved to `.agents/mcp.json`. **Finish Setup** saves everything and opens the unified single chat.
+
+### Website rewriter
+
+Open the **Website rewriter** tab and use **Pick file(s)…** or **Pick folder…** to load local code through the native dialogs. Pick a file from the list, edit the source and instructions, then press **Rewrite with Proxima**. The app sends `{filename, code, instructions}` to `POST /api/rewrite`; the backend sanitizes the filename to a basename, rejects files over 60,000 characters or instructions over 2,000 characters, requires desktop mode, and runs the strict `code` route with Ollama QA on cloud drafts. The rewritten code appears in the preview pane, and nothing is written until you press **Save rewritten…** or **Back up original…**. Both open native save dialogs; choosing the original path overwrites it, while another path keeps the original as a copy. **Pick folder…** loads up to 30 readable top-level files from the selected folder.
 
 ### Settings tabs
 
@@ -316,10 +332,14 @@ If no tag is pushed, the desktop app can still be built locally on Windows with 
 ## Security notes
 
 - **LAN-only by default.** The server binds `0.0.0.0:8000` for your home network. Do not expose port 8000 to the public internet without your own authentication proxy.
-- **Backend CORS** allows localhost, LAN addresses (`10.0.0.0/8`, `192.168.0.0/16`, `172.16.0.0/12`, `169.254.0.0/16`), `.local` mDNS hosts, and the optional Tailscale CGNAT range `100.64.0.0/10`. Public websites are rejected so they cannot call `/api/run-python` or change memory.
+- **Rate limits and body caps.** Every mutating `/api/` request is limited per client IP over a rolling 60-second window (heavy routes 30/min, uploads 20/min, sign-in and provider tests 10/min, other POST 60/min, PUT/PATCH/DELETE 120/min). Over-limit requests return `429` with `Retry-After` and `X-RateLimit-*` headers. JSON bodies are capped at 1 MiB and attachment requests at 15 MiB total, including streamed bodies without `Content-Length`, returning `413`. These limits are per process on the LAN host and are not a substitute for authentication on an untrusted network.
+- **Path containment and safe downloads.** Static web files and vendor scripts resolve under `web/` and must stay inside it; vendor filenames must match `[A-Za-z0-9._-]+`. Attachment IDs and chat artifact indexes reject traversal attempts with `404`, and all download responses reduce filenames to a safe basename before writing `Content-Disposition`.
+- **Backend CORS** allows localhost, LAN addresses (`10.0.0.0/8`, `192.168.0.0/16`, `172.16.0.0/12`, `169.254.0.0/16`), `.local` mDNS hosts, and the optional Tailscale CGNAT range `100.64.0.0/10`. Public websites are rejected so they cannot call `/api/run-python` or change memory. CORS headers are also applied to `413` and `429` responses.
 - **Web mode uses browser workers, not API keys.** Guest workers run in a local Chromium profile under `browser_profile/` (git-ignored). Saved login sessions are optional local files; delete `browser_profile/<worker>/` to sign out.
 - **Provider keys stay on the backend machine.** They live in `~/.proxima/providers.json` with `0600` permissions (folder `0700`). API responses never include raw keys; errors redact echoed keys. The desktop app only receives `has_key`, `key_hint`, and `key_source`.
-- **Setup and routing endpoints are desktop mode only.** Onboarding, skills, MCP, routing table reads/writes, provider writes, and worker sign-in windows return `403` for web-mode requests. CAD, study, and PPTX routes accept only local targets so these prompts cannot be sent to a cloud provider, including Gemini.
+- **Setup and routing endpoints are desktop mode only.** Onboarding, skills, MCP, routing table reads/writes, provider writes, `/api/rewrite`, and worker sign-in windows return `403` for web-mode requests. CAD, study, and PPTX routes accept only local targets so these prompts cannot be sent to a cloud provider, including Gemini.
+- **Website rewriter safety.** `/api/rewrite` accepts only `filename`, `code`, and `instructions` (extra fields return `422`), caps inputs, sanitizes the filename to a basename, and never touches the filesystem. The desktop app only writes after an explicit **Save rewritten…** or **Back up original…** action through a native save dialog. Code and instructions go to the configured desktop AI route, so they can leave the machine when a cloud provider answers; CAD/study/PPTX local-only rules do not apply to this tab.
+- **No committed secrets or fixed hosts.** Production source files contain no hardcoded API keys or private IP literals; example placeholders use `http://<LAN-IP>:8000`, and `backend/tests/test_security.py` fails if a secret-shaped token or an unapproved hostname is added. Runtime configuration comes from `~/.proxima/` and `backend/.env`.
 - **Skills and MCP validation.** Skill names use lowercase letters, digits, and hyphens; `SKILL.md` is capped at 60,000 characters. MCP names are restricted, commands must be one line, URLs must be `http(s)://`, and args are strings only. MCP context includes server commands and arguments only; environment values are not injected into prompts.
 - Never commit `backend/.env`, `~/.proxima/`, `browser_profile/`, `backend/MEMORY.md`, `.venv/`, or build output; they are covered by `.gitignore`.
 - The Python sandbox is for short local snippets, with a 10 s timeout and a temporary working directory. It is not a security boundary for untrusted code.

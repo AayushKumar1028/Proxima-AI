@@ -108,6 +108,31 @@ def test_rate_limit_runs_before_body_guard_and_keeps_cors_on_413(client, monkeyp
     assert blocked.headers.get("access-control-allow-origin") == "http://127.0.0.1:8000"
 
 
+def test_all_mutation_routes_normalize_to_registered_templates():
+    templates = server._mutation_route_templates()
+    for route in server.app.routes:
+        methods = set(getattr(route, "methods", None) or ())
+        if not methods & {"POST", "PUT", "PATCH", "DELETE"}:
+            continue
+        path = str(route.path)
+        sample = re.sub(r"\{[^}]+\}", "sample", path)
+        assert server._normalized_guard_path(sample) in templates, (path, sample)
+
+
+def test_rate_limit_unknown_api_paths_share_one_bucket(client, monkeypatch):
+    unknown_post = server._rate_limit_bucket("POST", "/api/not-a-route-one")
+    assert unknown_post == ("post", "/api/{unknown}")
+    assert server._rate_limit_bucket("POST", "/api/not-a-route-two") == unknown_post
+    assert server._rate_limit_bucket("DELETE", "/api/not-a-route-one") == ("mutation", "/api/{unknown}")
+    assert server._rate_limit_bucket("POST", "/api/study") != unknown_post
+    monkeypatch.setattr(server, "RATE_LIMITS", {key: 1 for key in server.RATE_LIMITS})
+    first = client.post("/api/not-a-route-one", json={})
+    assert first.status_code == 404
+    second = client.post("/api/not-a-route-two", json={})
+    assert second.status_code == 429
+    assert server._rate_limit_bucket("GET", "/api/not-a-route-one") is None
+
+
 def test_rate_limit_window_expires(monkeypatch):
     server._reset_rate_limits()
     monkeypatch.setattr(server, "RATE_LIMIT_WINDOW_SECONDS", 0.02)

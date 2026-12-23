@@ -28,6 +28,7 @@ import zipfile
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from email import policy as email_policy
 from email.parser import BytesParser
 from pathlib import Path
@@ -720,6 +721,16 @@ def _normalized_guard_path(path: str) -> str:
     return path
 
 
+@lru_cache(maxsize=1)
+def _mutation_route_templates() -> frozenset[str]:
+    """Route templates for every registered mutating API endpoint."""
+    return frozenset(
+        str(route.path)
+        for route in app.routes
+        if set(getattr(route, "methods", None) or ()) & {"POST", "PUT", "PATCH", "DELETE"}
+    )
+
+
 def _rate_limit_bucket(method: str, path: str) -> tuple[str, str] | None:
     if method not in ("POST", "PUT", "PATCH", "DELETE") or not path.startswith("/api/"):
         return None
@@ -730,9 +741,12 @@ def _rate_limit_bucket(method: str, path: str) -> tuple[str, str] | None:
         return "heavy", normalized
     if normalized in ("/api/providers/{provider_id}/test", "/api/workers/{provider_id}/login"):
         return "auth", normalized
+    # Unknown API paths all share one bucket per method class so a client cannot
+    # create unbounded live rate-limit keys by probing random URLs.
+    route_key = normalized if normalized in _mutation_route_templates() else "/api/{unknown}"
     if method == "POST":
-        return "post", normalized
-    return "mutation", normalized
+        return "post", route_key
+    return "mutation", route_key
 
 
 def _rate_limit_hit(kind: str, bucket: str, limit: int) -> tuple[bool, int, int]:

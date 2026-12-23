@@ -99,7 +99,7 @@ def test_readme_documents_security_rewriter_and_cache_v7():
     assert "proxima-v7" in readme
     assert "Website rewriter" in readme
     assert "POST /api/rewrite" in readme
-    assert "246" in readme
+    assert "248" in readme
     for phrase in (
         "Rate limits and body caps",
         "Path containment and safe downloads",

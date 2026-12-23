@@ -4,3 +4,4 @@
 #   python -m pytest backend/tests -q
 -r requirements.txt
 pytest>=8,<9
+pyyaml>=6,<7

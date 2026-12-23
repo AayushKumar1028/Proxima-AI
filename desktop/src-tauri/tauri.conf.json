@@ -64,7 +64,7 @@
       "endpoints": [
         "https://github.com/AayushKumar1028/Proxima-AI/releases/latest/download/latest.json"
       ],
-      "pubkey": "REPLACE_WITH_PUBLIC_KEY_FROM_TAURI_SIGNER_GENERATE"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENCNEZDNDEwQ0UyNTBBQTYKUldTbUNpWE9FTVJQeTY4NGIrdFVwYXcvMTdTN1h0MzhqakRsSURCUzNGK0h0MGtlZG1TM0FxY08K"
     }
   }
 }

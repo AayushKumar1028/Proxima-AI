@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --port 1420 --strictPort",
     "tauri": "tauri",
-    "check:js": "node --check src/main.js"
+    "check:js": "node --check src/main.js && node --check src/quick.js && node --check src/diagnostics.js && node --check src/workers/openscad-worker.js"
   },
   "dependencies": {
     "@loumalouomega/openscad-wasm": "^0.3.1",

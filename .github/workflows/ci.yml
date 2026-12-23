@@ -1,0 +1,104 @@
+name: CI Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend tests (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Set up Node.js for Node-backed backend tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+
+      - name: Install desktop dependencies for Node-backed pytest checks
+        working-directory: desktop
+        run: npm ci
+
+      - name: Run pytest on backend/tests
+        run: python -m pytest backend/tests -q
+
+  frontend-checks:
+    name: Frontend syntax and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Check web JavaScript syntax
+        run: |
+          node --check web/sw.js
+          node --input-type=module --check < web/js/local-pptx.js
+          node --input-type=module --check < web/js/local-stl.js
+          node --input-type=module --check < web/js/openscad-worker.js
+
+      - name: Check desktop JavaScript syntax (main, quick, diagnostics, OpenSCAD worker)
+        working-directory: desktop
+        run: npm run check:js
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build desktop frontend
+        working-directory: desktop
+        run: npm run build
+
+  quality-gate:
+    name: Config and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: "Validate desktop/src-tauri/tauri.conf.json (JSON, createUpdaterArtifacts, no private keys or placeholders)"
+        run: python scripts/ci_quality_gate.py config
+
+      - name: "Scan tracked files for committed .env, *.key, browser_profile/, and *.db artifacts"
+        run: python scripts/ci_quality_gate.py artifacts

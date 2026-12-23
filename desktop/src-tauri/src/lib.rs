@@ -1,6 +1,8 @@
 // Proxima desktop shell. Native file dialogs and scoped file access live in
 // tauri-plugin-dialog and tauri-plugin-fs. Backend calls use tauri-plugin-http
 // so requests reach the Proxima backend on your LAN without webview CORS limits.
+// Signed in-app updates use tauri-plugin-updater (desktop only) against
+// GitHub Releases latest.json; tauri-plugin-process relaunches after install.
 //
 // AI provider sign-in is strictly local to this computer. Each provider gets a
 // dedicated child webview window with its own WebView data directory inside
@@ -505,6 +507,14 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            // The updater is desktop-only; mobile builds skip this plugin.
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             provider_open_login,
             provider_finish_login,

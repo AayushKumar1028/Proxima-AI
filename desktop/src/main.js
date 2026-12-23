@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
@@ -11,8 +12,12 @@ import {
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
 import { fetch as httpFetch } from "@tauri-apps/plugin-http";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check as checkUpdater } from "@tauri-apps/plugin-updater";
 
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
+const APP_VERSION_FALLBACK = "1.2.0";
+const UPDATE_CHECK_TIMEOUT_MS = 12000;
 const STORAGE_KEY = "proxima.desktop.backendUrl";
 const ONBOARDING_STORAGE_KEY = "proxima.desktop.onboarding";
 const WIZARD_PROVIDERS = [
@@ -117,6 +122,15 @@ const state = {
   onboardingReopen: false,
   wizardStep: 1,
   chat: { messages: [], busy: false },
+  update: {
+    available: null,
+    currentVersion: APP_VERSION_FALLBACK,
+    checking: false,
+    downloading: false,
+    downloaded: 0,
+    total: 0,
+    focusReturn: null,
+  },
 };
 
 const dom = {};
@@ -135,7 +149,22 @@ const DOM_IDS = {
   settingsPaneProviders: "settings-pane-providers",
   settingsPaneRouting: "settings-pane-routing",
   settingsPaneOnboarding: "settings-pane-onboarding",
+  settingsPaneAbout: "settings-pane-about",
   settingsPaneSkills: "settings-pane-skills",
+  aboutCurrentVersion: "about-current-version",
+  aboutCheckUpdates: "about-check-updates",
+  aboutUpdateStatus: "about-update-status",
+  updateToast: "update-toast",
+  updateCurrentVersion: "update-current-version",
+  updateNewVersion: "update-new-version",
+  updateToastNotes: "update-toast-notes",
+  updateProgress: "update-progress",
+  updateProgressTrack: "update-progress-track",
+  updateProgressFill: "update-progress-fill",
+  updateProgressLabel: "update-progress-label",
+  updateToastStatus: "update-toast-status",
+  updateLater: "update-later",
+  updateInstall: "update-install",
   settingsPluginSummary: "settings-plugin-summary",
   settingsSkillsMeta: "settings-skills-meta",
   settingsSkillsStatus: "settings-skills-status",
@@ -1543,7 +1572,7 @@ async function testMcpConnection(parsed) {
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "proxima-desktop", version: "1.1.0" },
+          clientInfo: { name: "proxima-desktop", version: "1.2.0" },
         },
       });
       let response;
@@ -2560,7 +2589,7 @@ async function loadProviders(force = false) {
 }
 
 function activateSettingsTab(name) {
-  const targets = new Set(["providers", "routing", "onboarding", "skills"]);
+  const targets = new Set(["providers", "routing", "onboarding", "skills", "about"]);
   const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
@@ -2572,6 +2601,7 @@ function activateSettingsTab(name) {
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
   if (dom.settingsPaneSkills) dom.settingsPaneSkills.hidden = target !== "skills";
   if (dom.settingsPaneOnboarding) dom.settingsPaneOnboarding.hidden = target !== "onboarding";
+  if (dom.settingsPaneAbout) dom.settingsPaneAbout.hidden = target !== "about";
   if (target === "providers") loadProviders(false);
   if (target === "routing") loadRouting(true);
   if (target === "skills") {
@@ -2625,6 +2655,12 @@ function initSettings() {
       event.preventDefault();
       hideWizard();
       if (dom.chatInput) dom.chatInput.focus();
+      return;
+    }
+    if (dom.updateToast && !dom.updateToast.hidden) {
+      if (state.update.downloading) return;
+      event.preventDefault();
+      dismissUpdateToast();
       return;
     }
     if (dom.settingsPanel && !dom.settingsPanel.hidden) {
@@ -4251,6 +4287,7 @@ function setSkillModalTab(tab) {
 }
 
 function openSkillModal(mode = "add", skill = null) {
+  suppressUpdateToastForOverlay();
   state.editingSkill = mode === "edit" ? skill : null;
   state.uploadSkill = null;
   dom.skillModalTitle.textContent = mode === "edit" ? "Edit Skill" : "Add Skill";
@@ -4290,9 +4327,11 @@ function closeSkillModal() {
   state.editingSkill = null;
   state.uploadSkill = null;
   document.body.style.overflow = dom.onboarding && !dom.onboarding.hidden ? "hidden" : "";
+  maybeShowQueuedUpdate();
 }
 
 function openMcpModal(plugin = null) {
+  suppressUpdateToastForOverlay();
   state.editingMcp = plugin || null;
   dom.mcpModalTitle.textContent = plugin ? "Edit MCP Plugin" : "Add MCP Plugin";
   dom.mcpFormName.value = plugin ? plugin.name : "";
@@ -4315,6 +4354,7 @@ function closeMcpModal() {
   dom.mcpModal.hidden = true;
   state.editingMcp = null;
   document.body.style.overflow = dom.onboarding && !dom.onboarding.hidden ? "hidden" : "";
+  maybeShowQueuedUpdate();
 }
 
 function afterSkillSaved(skill, verb) {
@@ -4565,6 +4605,7 @@ function setWizardStep(step) {
 }
 
 function showWizard(reopen = false) {
+  suppressUpdateToastForOverlay();
   state.onboardingReopen = Boolean(reopen);
   dom.onboardingName.value = state.onboarding.name || "";
   dom.onboardingTone.value = state.onboarding.tone || "";
@@ -4586,6 +4627,7 @@ function hideWizard() {
   dom.onboarding.hidden = true;
   document.body.style.overflow = "";
   state.onboardingReopen = false;
+  maybeShowQueuedUpdate();
 }
 
 async function handleWizardNext() {
@@ -4688,6 +4730,295 @@ async function bootOnboarding() {
   if (!state.onboarding.completed) showWizard(false);
 }
 
+/* ---- Signed in-app updates ------------------------------------------------ */
+
+function formatVersionLabel(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  return /^v/i.test(text) ? `v${text.slice(1)}` : `v${text}`;
+}
+
+function updateNotesText(body) {
+  const notes = String(body ?? "").trim();
+  if (!notes) return "Bug fixes and improvements.";
+  return notes.length > 8000 ? `${notes.slice(0, 8000)}…` : notes;
+}
+
+function formatUpdateBytes(value) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.round(bytes)} B`;
+}
+
+function updateErrorMessage(error) {
+  const raw = errorText(error).replace(/\s+/g, " ").trim();
+  if (!raw) return "Check your connection and try again.";
+  if (/network|fetch|offline|dns|connect|timed?\s*out|timeout|rate limit/i.test(raw)) {
+    return "Check your connection and try again.";
+  }
+  return raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
+}
+
+function setUpdateProgress(percent, label, options = {}) {
+  if (!dom.updateProgress) return;
+  dom.updateProgress.hidden = false;
+  const indeterminate = !Number.isFinite(percent);
+  const clamped = indeterminate ? 0 : Math.max(0, Math.min(100, Math.round(percent)));
+  if (dom.updateProgressFill) {
+    dom.updateProgressFill.style.width = indeterminate ? "100%" : `${clamped}%`;
+    dom.updateProgressFill.dataset.indeterminate = indeterminate ? "true" : "false";
+  }
+  if (dom.updateProgressTrack) {
+    if (indeterminate) dom.updateProgressTrack.removeAttribute("aria-valuenow");
+    else dom.updateProgressTrack.setAttribute("aria-valuenow", String(clamped));
+  }
+  if (dom.updateProgressLabel) dom.updateProgressLabel.textContent = label;
+  if (state.update.downloading && dom.updateInstall) {
+    dom.updateInstall.textContent =
+      options.installLabel || (indeterminate ? "Downloading…" : `Downloading… ${clamped}%`);
+  }
+}
+
+function renderUpdateDownloadProgress() {
+  const downloaded = Math.max(0, Number(state.update.downloaded) || 0);
+  const total = Math.max(0, Number(state.update.total) || 0);
+  if (total > 0) {
+    const percent = Math.min(100, Math.round((downloaded / total) * 100));
+    const totalLabel = formatUpdateBytes(total);
+    const downloadedLabel = formatUpdateBytes(Math.min(downloaded, total)) || "0 B";
+    setUpdateProgress(percent, `Downloading update… ${percent}% (${downloadedLabel} of ${totalLabel})`);
+  } else {
+    const downloadedLabel = formatUpdateBytes(downloaded);
+    setUpdateProgress(null, downloadedLabel ? `Downloading update… ${downloadedLabel}` : "Starting download…");
+  }
+}
+
+async function loadCurrentVersion() {
+  const applyVersion = (version) => {
+    const clean = String(version || "").trim() || APP_VERSION_FALLBACK;
+    state.update.currentVersion = clean;
+    if (dom.aboutCurrentVersion) dom.aboutCurrentVersion.textContent = formatVersionLabel(clean);
+    if (dom.updateCurrentVersion) dom.updateCurrentVersion.textContent = formatVersionLabel(clean);
+    return clean;
+  };
+  applyVersion(APP_VERSION_FALLBACK);
+  try {
+    const detected = await getVersion();
+    if (typeof detected === "string" && detected.trim()) return applyVersion(detected);
+  } catch {
+    // Browser preview or a non-Tauri host: keep the bundled fallback version.
+  }
+  return state.update.currentVersion;
+}
+
+function updateOverlayOpen() {
+  return Boolean(
+    (dom.onboarding && !dom.onboarding.hidden) ||
+      (dom.skillModal && !dom.skillModal.hidden) ||
+      (dom.mcpModal && !dom.mcpModal.hidden),
+  );
+}
+
+function showUpdateToast(update, options = {}) {
+  if (!dom.updateToast) return;
+  const wasHidden = dom.updateToast.hidden;
+  const current = update.currentVersion || state.update.currentVersion || APP_VERSION_FALLBACK;
+  state.update.available = update;
+  state.update.currentVersion = current;
+  state.update.downloading = false;
+  state.update.downloaded = 0;
+  state.update.total = 0;
+  if (dom.updateCurrentVersion) dom.updateCurrentVersion.textContent = formatVersionLabel(current);
+  if (dom.updateNewVersion) dom.updateNewVersion.textContent = formatVersionLabel(update.version || "");
+  if (dom.updateToastNotes) dom.updateToastNotes.textContent = updateNotesText(update.body);
+  if (dom.updateProgress) dom.updateProgress.hidden = true;
+  if (dom.updateProgressFill) {
+    dom.updateProgressFill.style.width = "0%";
+    dom.updateProgressFill.dataset.indeterminate = "false";
+  }
+  if (dom.updateProgressTrack) dom.updateProgressTrack.removeAttribute("aria-valuenow");
+  if (dom.updateProgressLabel) dom.updateProgressLabel.textContent = "Starting download…";
+  setStatus(dom.updateToastStatus, "", "info");
+  if (dom.updateInstall) {
+    dom.updateInstall.disabled = false;
+    dom.updateInstall.textContent = "Update & Restart";
+  }
+  if (dom.updateLater) dom.updateLater.disabled = false;
+  dom.updateToast.removeAttribute("aria-busy");
+  if (updateOverlayOpen()) {
+    // Stay queued while onboarding or an add/edit modal is open. The toast
+    // appears after the overlay closes without moving focus.
+    return;
+  }
+  dom.updateToast.hidden = false;
+  if (options.focus === true && wasHidden && dom.updateInstall) {
+    state.update.focusReturn = document.activeElement;
+    dom.updateInstall.focus({ preventScroll: true });
+  }
+}
+
+function suppressUpdateToastForOverlay() {
+  if (!dom.updateToast || dom.updateToast.hidden || state.update.downloading) return;
+  dom.updateToast.hidden = true;
+}
+
+function maybeShowQueuedUpdate() {
+  const update = state.update.available;
+  if (!update || !dom.updateToast || !dom.updateToast.hidden || updateOverlayOpen()) return;
+  showUpdateToast(update, { focus: false });
+}
+
+async function dismissUpdateToast() {
+  if (!dom.updateToast || dom.updateToast.hidden || state.update.downloading) return;
+  dom.updateToast.hidden = true;
+  const returnFocus = state.update.focusReturn;
+  state.update.focusReturn = null;
+  const update = state.update.available;
+  state.update.available = null;
+  if (returnFocus && typeof returnFocus.focus === "function" && document.contains(returnFocus)) {
+    try {
+      returnFocus.focus({ preventScroll: true });
+    } catch {
+      // Focus restore is optional.
+    }
+  }
+  if (update && typeof update.close === "function") {
+    try {
+      await update.close();
+    } catch {
+      // The backend resource may already be released.
+    }
+  }
+}
+
+async function installUpdate() {
+  const update = state.update.available;
+  if (!update || state.update.downloading) return;
+  state.update.downloading = true;
+  state.update.downloaded = 0;
+  state.update.total = 0;
+  if (!state.update.focusReturn) state.update.focusReturn = document.activeElement;
+  if (dom.updateInstall) {
+    dom.updateInstall.disabled = true;
+    dom.updateInstall.textContent = "Downloading…";
+  }
+  if (dom.updateLater) dom.updateLater.disabled = true;
+  dom.updateToast.setAttribute("aria-busy", "true");
+  setStatus(dom.updateToastStatus, "", "info");
+  setUpdateProgress(null, "Starting download…");
+  try {
+    await update.downloadAndInstall((event) => {
+      if (!event || typeof event !== "object") return;
+      if (event.event === "Started") {
+        state.update.total = Math.max(0, Number(event.data && event.data.contentLength) || 0);
+        state.update.downloaded = 0;
+        renderUpdateDownloadProgress();
+      } else if (event.event === "Progress") {
+        state.update.downloaded += Math.max(0, Number(event.data && event.data.chunkLength) || 0);
+        renderUpdateDownloadProgress();
+      } else if (event.event === "Finished") {
+        const total = state.update.total;
+        state.update.downloaded = total > 0 ? total : state.update.downloaded;
+        setUpdateProgress(
+          100,
+          total > 0 ? `Download complete (${formatUpdateBytes(total)}). Installing update…` : "Download complete. Installing update…",
+          { installLabel: "Installing…" },
+        );
+      }
+    });
+    if (dom.updateInstall) dom.updateInstall.textContent = "Restarting…";
+    if (dom.updateProgressLabel) dom.updateProgressLabel.textContent = "Update installed. Restarting Proxima…";
+    await relaunch();
+  } catch (error) {
+    state.update.downloading = false;
+    dom.updateToast.removeAttribute("aria-busy");
+    if (dom.updateInstall) {
+      dom.updateInstall.disabled = false;
+      dom.updateInstall.textContent = "Try Again";
+    }
+    if (dom.updateLater) dom.updateLater.disabled = false;
+    setStatus(dom.updateToastStatus, `Update did not complete. ${updateErrorMessage(error)}`, "error");
+    if (dom.updateInstall) dom.updateInstall.focus({ preventScroll: true });
+  }
+}
+
+async function checkForUpdates(options = {}) {
+  const silent = Boolean(options.silent);
+  if (state.update.checking || state.update.downloading) return null;
+  state.update.checking = true;
+  if (dom.aboutCheckUpdates) dom.aboutCheckUpdates.disabled = true;
+  if (!silent) {
+    if (dom.aboutCheckUpdates) dom.aboutCheckUpdates.textContent = "Checking…";
+    setStatus(dom.aboutUpdateStatus, "Checking GitHub Releases for updates…", "loading", { spinner: true });
+  }
+  try {
+    const update = await checkUpdater({ timeout: UPDATE_CHECK_TIMEOUT_MS });
+    if (!update) {
+      if (!silent) {
+        setStatus(
+          dom.aboutUpdateStatus,
+          `Proxima is up to date. You are on ${formatVersionLabel(state.update.currentVersion)}.`,
+          "ok",
+        );
+      }
+      return null;
+    }
+    const previous = state.update.available;
+    if (previous && previous !== update && typeof previous.close === "function") {
+      try {
+        await previous.close();
+      } catch {
+        // The old update resource may already be released.
+      }
+    }
+    const current = update.currentVersion || state.update.currentVersion;
+    state.update.currentVersion = current || state.update.currentVersion;
+    if (dom.aboutCurrentVersion) dom.aboutCurrentVersion.textContent = formatVersionLabel(state.update.currentVersion);
+    if (!silent) {
+      setStatus(
+        dom.aboutUpdateStatus,
+        `Update available: ${formatVersionLabel(state.update.currentVersion)} → ${formatVersionLabel(update.version)}.`,
+        "warn",
+      );
+    }
+    showUpdateToast(update, { focus: !silent });
+    return update;
+  } catch (error) {
+    // Startup checks fail silently when offline, rate-limited, or unsigned.
+    if (!silent) setStatus(dom.aboutUpdateStatus, `Could not check for updates. ${updateErrorMessage(error)}`, "error");
+    return null;
+  } finally {
+    state.update.checking = false;
+    if (dom.aboutCheckUpdates) {
+      dom.aboutCheckUpdates.disabled = false;
+      dom.aboutCheckUpdates.textContent = "Check for Updates";
+    }
+  }
+}
+
+function initUpdater() {
+  if (dom.aboutCheckUpdates) {
+    dom.aboutCheckUpdates.addEventListener("click", () => {
+      checkForUpdates({ silent: false });
+    });
+  }
+  if (dom.updateLater) {
+    dom.updateLater.addEventListener("click", () => {
+      dismissUpdateToast();
+    });
+  }
+  if (dom.updateInstall) {
+    dom.updateInstall.addEventListener("click", () => {
+      installUpdate();
+    });
+  }
+  loadCurrentVersion();
+  // Non-blocking startup check: do not await, and do not show errors.
+  checkForUpdates({ silent: true });
+}
+
 /* ---- Boot ---------------------------------------------------------------- */
 
 function cacheDom() {
@@ -4725,6 +5056,7 @@ function init() {
   loadLocalMcp();
   renderHostLibrary();
   bootOnboarding();
+  initUpdater();
 }
 
 if (document.readyState === "loading") {

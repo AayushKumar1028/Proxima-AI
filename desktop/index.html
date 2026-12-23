@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <title>Proxima v1.1 — Desktop Studio</title>
+  <title>Proxima v1.2 — Desktop Studio</title>
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body>
@@ -24,7 +24,7 @@
       </svg>
       <div class="brand-copy">
         <span class="brand-name">Proxima</span>
-        <span class="brand-sub">Desktop studio · v1.1</span>
+        <span class="brand-sub">Desktop studio · v1.2</span>
       </div>
     </div>
     <div class="topbar-right">
@@ -50,6 +50,7 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-about" aria-selected="false" aria-controls="settings-pane-about" data-settings-tab="about" tabindex="-1">About / System</button>
     </div>
     <div class="backend-banner settings-banner" id="settings-backend-banner" role="alert" hidden>
       <div class="backend-banner-copy"><strong>Backend unreachable</strong><span id="settings-backend-message"></span></div>
@@ -177,6 +178,27 @@
         </div>
         <div class="settings-actions">
           <button type="button" class="btn btn-primary" id="settings-onboarding">Re-open setup wizard</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-pane" id="settings-pane-about" role="tabpanel" aria-labelledby="settings-tab-about" hidden>
+      <div class="settings-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">This device</p>
+          <h2>About / System</h2>
+          <p>Proxima Desktop checks GitHub Releases for signed updates at startup. Nothing installs until you choose <strong>Update &amp; Restart</strong>. Update checks fail quietly when you are offline.</p>
+        </div>
+        <div class="about-card">
+          <div class="about-row">
+            <span class="about-label">Current version</span>
+            <strong class="about-version" id="about-current-version">v1.2.0</strong>
+          </div>
+          <p class="about-hint">Updates download from the official GitHub Releases feed and are verified with the app's signing key before install.</p>
+          <div class="settings-actions">
+            <button type="button" class="btn btn-primary btn-small" id="about-check-updates">Check for Updates</button>
+            <span class="inline-status" id="about-update-status" role="status" aria-live="polite">Open this tab to check for a newer version.</span>
+          </div>
         </div>
       </div>
     </div>
@@ -716,6 +738,31 @@
         <p class="inline-status" id="mcp-form-status" role="status" aria-live="polite" hidden></p>
       </div>
     </section>
+  </div>
+
+  <div class="update-toast" id="update-toast" role="dialog" aria-modal="false" aria-labelledby="update-toast-title" aria-describedby="update-toast-version update-toast-notes" hidden>
+    <div class="update-toast-head">
+      <p class="update-toast-eyebrow">Proxima update</p>
+      <h2 id="update-toast-title">Update ready to install</h2>
+    </div>
+    <p class="update-version" id="update-toast-version">
+      <span class="update-version-old" id="update-current-version">v1.2.0</span>
+      <span class="update-version-arrow" aria-hidden="true">→</span>
+      <strong class="update-version-new" id="update-new-version">v1.3.0</strong>
+    </p>
+    <div class="update-notes-wrap">
+      <p class="update-notes-label" id="update-notes-label">Release notes</p>
+      <div class="update-notes" id="update-toast-notes" tabindex="0" aria-labelledby="update-notes-label"></div>
+    </div>
+    <div class="update-progress" id="update-progress" hidden>
+      <div class="update-progress-track" id="update-progress-track" role="progressbar" aria-label="Update download progress" aria-valuemin="0" aria-valuemax="100"><span class="update-progress-fill" id="update-progress-fill"></span></div>
+      <p class="update-progress-label" id="update-progress-label" role="status" aria-live="polite">Starting download…</p>
+    </div>
+    <p class="inline-status update-toast-status" id="update-toast-status" role="status" aria-live="polite" hidden></p>
+    <div class="update-toast-actions">
+      <button type="button" class="btn btn-secondary btn-small" id="update-later">Later</button>
+      <button type="button" class="btn update-install-btn btn-small" id="update-install">Update &amp; Restart</button>
+    </div>
   </div>
 
   <script type="module" src="/src/main.js"></script>

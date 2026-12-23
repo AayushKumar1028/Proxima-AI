@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Proxima",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "identifier": "com.proxima.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -29,10 +29,11 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "category": "Productivity",
-    "shortDescription": "Proxima desktop studio v1.1",
-    "longDescription": "Proxima v1.1 desktop client: first-launch onboarding, single chat, local website rewrites, decks, study kits, STL parts, and Python snippets from your Proxima backend on your local network.",
+    "shortDescription": "Proxima desktop studio v1.2",
+    "longDescription": "Proxima v1.2 desktop client: first-launch onboarding, single chat, local website rewrites, decks, study kits, STL parts, Python snippets, private local AI sessions and skills, and signed in-app updates from your Proxima backend on your local network.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -41,5 +42,13 @@
       "icons/icon.ico",
       "icons/icon.png"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/AayushKumar1028/Proxima-AI/releases/latest/download/latest.json"
+      ],
+      "pubkey": "REPLACE_WITH_PUBLIC_KEY_FROM_TAURI_SIGNER_GENERATE"
+    }
   }
 }

@@ -7,12 +7,13 @@ Proxima is a self-hosted productivity engine with two clear modes:
 - **Web mode (LAN-hosted PWA)** — a free-tier-first **Playwright browser worker pool**. Web requests try **ChatGPT**, **Microsoft Copilot**, and **Perplexity** as guest workers first, then **Gemini**, **Claude**, and **GitHub Copilot** when a saved browser session exists on the backend. Login walls, CAPTCHAs, and free-tier rate limits fail over to the next worker automatically; **local Ollama** answers as the final fallback. `AGENTS.md`, the matching `.agents/skills/<skill>/SKILL.md` playbook, the MCP server list from `.agents/mcp.json`, and `MEMORY.md` are injected into every prompt.
 - **Desktop mode** — **strict category router + local workers + mandatory Ollama QA**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, a native-file **Website rewriter** tab, cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**, and an editable category routing table in **Settings → Routing**. Each assistant message shows its chosen route as a monospace badge (for example `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`).
 
-The web app keeps the v1.1 single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Version stays `1.1.0`.
+The web app keeps the v1.1 single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. The backend and web app stay at `1.1.0`; the Desktop app is `1.2.0` and adds signed in-app updates.
 
 ---
 
 ## What is new
 
+- **Signed in-app updates (Desktop v1.2)** — the Tauri v2 desktop app uses `tauri-plugin-updater` and `tauri-plugin-process` against the GitHub Releases `latest.json` feed. On startup it checks for an update without blocking or showing errors when offline or rate-limited. When a newer release exists, a matte `#161616` toast with a hairline border and `#D97757` accent shows the current version → new version, release notes, **Update & Restart** (with download progress, install, and app relaunch), and **Later**. **Settings → About / System** shows the current version and a **Check for Updates** button. Updates are signed; the app refuses unsigned or mismatched artifacts.
 - **Cross-device history sync, pinning & instant search** — chat history stays instant in browser `localStorage`, then syncs in the background (400 ms debounce, silent retry, persistent outbox) to a local SQLite database at `backend/proxima_history.db` (git-ignored). First launch migrates existing local chats through `POST /api/conversations/sync`, pulls newer conversations from other LAN devices, and the sidebar gains a debounced search above **History**, `PINNED` / `RECENT` date groups, a `···` row menu (Pin/Unpin, Rename, Add Tag, inline Delete confirm), a monospace `SYNCED` / `LOCAL ONLY` footer indicator, and pinned-first Command Palette results.
 - **LAN hosting by default (no Tailscale assumption)** — the backend binds `0.0.0.0:8000` and the web app works at `http://<LAN-IP>:8000` from any phone, tablet, or laptop on the same Wi-Fi. Status badges and Settings show `LAN`, and every frontend API call is relative, so it follows whatever host opened the page.
 - **Free-tier Playwright worker pool** — `backend/playwright_pool.py` asks browser chat UIs in this order:
@@ -44,7 +45,7 @@ The web app keeps the v1.1 single-chat UI: one thread, one composer, slash comma
 - **Security hardening** — all mutating `/api/` endpoints are covered by per-IP sliding-window rate limits (`429` plus `Retry-After` and `X-RateLimit-*` headers), JSON request bodies are capped at 1 MiB, and attachment uploads are capped at 15 MiB (both declared `Content-Length` and streamed chunked bodies return `413`). Static files and vendor scripts are resolved under the web root with containment checks, artifact and attachment downloads use sanitized basenames in `Content-Disposition`, and attachment/request fields have explicit length caps. A production-source scan test fails on hardcoded secrets or unapproved hostnames.
 - **Keyboard, focus, and responsive polish** — visible `:focus-visible` rings on inputs, menus, chat-menu items, mode options, flashcards, cards, and desktop fields; `Escape` closes menus, dialogs, the mobile sidebar, and the desktop wizard/settings panel with focus restored; `Enter` sends and `Shift+Enter` adds a newline; zero duplicate DOM IDs, zero console errors, and zero horizontal overflow at `320px`, `375px`, `768px`, `1280px`, and `1440px`. Desktop panels also support `Escape` to close.
 - **Global command palette** — press `Ctrl+K` (Windows/Linux) or `Cmd+K` (macOS), or click the search trigger in the sidebar header, to fuzzy-search actions (new chat, theme toggle, Settings, Memory, System Telemetry, Markdown export), slash commands/routes, and saved chats. Matched characters are highlighted; `ArrowUp`/`ArrowDown` wrap, `Enter` runs the active row, typing stays inside the composer or fields without shortcut conflicts, focus is trapped inside the dialog and restored on close, and `prefers-reduced-motion` removes the transform/opacity transition.
-- **Test suite** — 384 `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent; expanded from the original 249), covering local-only AI logins, remote host-library read-only redaction, link validation and download caps, LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, themed PPTX themes/layouts/visuals/transitions/notes, chat file attachment parsing and prompt injection, voice dictation and read-aloud UI wiring, system metrics and job cleanup, interactive study decks and saved per-topic progress, interactive 3D CAD viewports and bundled viewer assets, chat export menu (Markdown, print view, share transcript clipboard fallback), provider fallback chains, the Ollama QA pass, rate limiting on every POST route, JSON/upload body caps, input field caps, path-traversal containment, download filename sanitization, the `/api/rewrite` desktop endpoint, the hardcoded-secret/host scan, service-worker cache invalidation, visible focus-ring CSS, static DOM ID uniqueness, the Ctrl+K command palette contract, and desktop keyboard/rewrite guards.
+- **Test suite** — 385 `pytest` + FastAPI `TestClient` tests (1 skipped when matplotlib is absent; expanded from the original 249), covering local-only AI logins, remote host-library read-only redaction, link validation and download caps, LAN CORS and relative routing, Playwright failover on login walls / CAPTCHAs / rate limits, Ollama final fallback, onboarding persistence, Skills/MCP add and toggle validation, provider config validation and secret redaction, strict category rules, local Ollama classifier, routing table persistence, local CAD/study/PPTX workers, themed PPTX themes/layouts/visuals/transitions/notes, chat file attachment parsing and prompt injection, voice dictation and read-aloud UI wiring, system metrics and job cleanup, interactive study decks and saved per-topic progress, interactive 3D CAD viewports and bundled viewer assets, chat export menu (Markdown, print view, share transcript clipboard fallback), provider fallback chains, the Ollama QA pass, rate limiting on every POST route, JSON/upload body caps, input field caps, path-traversal containment, download filename sanitization, the `/api/rewrite` desktop endpoint, the hardcoded-secret/host scan, service-worker cache invalidation, visible focus-ring CSS, static DOM ID uniqueness, the Ctrl+K command palette contract, and desktop keyboard/rewrite guards.
 
 ---
 
@@ -225,7 +226,7 @@ my-ai-studio/
 │       ├── three.module.min.js
 │       ├── OrbitControls.js
 │       └── STLLoader.js
-├── desktop/                   # Tauri v2 client (v1.1.0) with onboarding wizard, single chat, and Website rewriter
+├── desktop/                   # Tauri v2 client (v1.2.0) with onboarding wizard, single chat, Website rewriter, and signed auto-updates
 ├── .github/workflows/release.yml
 ├── .agents/skills/            # Modular SKILL.md playbooks
 ├── .agents/mcp.json           # MCP server definitions
@@ -328,7 +329,7 @@ Web mode is the default. To make desktop mode the default for non-browser client
 backend/.venv/bin/python -m pytest backend/tests -q
 ```
 
-The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **384 tests**; the matplotlib plot test skips automatically when matplotlib is not installed. Coverage: health, **LAN CORS** (RFC1918, link-local, `.local`, localhost allowed; public hosts rejected), static assets, intent router, `/api/chat` job lifecycle, artifacts and cancellation, Python sandbox, memory, backwards compatibility, **Playwright worker order, blocker detection, failover, saved-session gating, and Ollama fallback**, **onboarding persistence and validation**, **localhost-only provider login rejection for remote LAN clients**, **read-only host Skills/MCP library redaction including `--header`, `--env`, and secret flag args**, **URL/GitHub link conversion and rejection of HTTP, oversized, invalid, and traversal links**, **zero remote writes to host `.agents/` or onboarding**, **private `local_skills` chat context caps and forwarding across research and builder routes**, **Skills/MCP add, toggle, and validation**, provider config validation and secret redaction, orchestrator routing/fallback plus the Ollama QA pass, **redacted log buffer and `/api/logs` limit, level, and secret tests**, **conversation CRUD, SQLite search, pin sorting, cascade delete, and bulk sync last-write-wins tests**, **rate limits and `Retry-After` headers on every POST route**, **1 MiB JSON / 15 MiB upload caps for declared and streamed bodies**, **field length caps including PUT payloads**, **static-file path containment**, **safe `Content-Disposition` filenames**, **artifact traversal rejection**, **`/api/rewrite` validation, modes, and wiring**, **guard ordering and CORS on `413`/`429`/unhandled `500` JSON errors**, **sanitized `422` validation responses that never echo raw input**, **`is_relative_to` static-file guards for traversal, null bytes, and escaping symlinks**, **skill-folder and skill-read symlink escape rejection**, **Python sandbox temp-directory cleanup after success, failure, and timeout**, **hardcoded-secret and unapproved-host scanning** of production source files, **service-worker `proxima-v9` invalidation rules**, **visible focus-ring and overflow-guard CSS**, **static duplicate DOM ID checks**, **the Ctrl+K command palette ARIA, fuzzy matcher, focus-trap, and reduced-motion contract**, and **desktop Escape, tab-order, and rewrite-limit guards**.
+The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **385 tests**; the matplotlib plot test skips automatically when matplotlib is not installed. Coverage: health, **LAN CORS** (RFC1918, link-local, `.local`, localhost allowed; public hosts rejected), static assets, intent router, `/api/chat` job lifecycle, artifacts and cancellation, Python sandbox, memory, backwards compatibility, **Playwright worker order, blocker detection, failover, saved-session gating, and Ollama fallback**, **onboarding persistence and validation**, **localhost-only provider login rejection for remote LAN clients**, **read-only host Skills/MCP library redaction including `--header`, `--env`, and secret flag args**, **URL/GitHub link conversion and rejection of HTTP, oversized, invalid, and traversal links**, **zero remote writes to host `.agents/` or onboarding**, **private `local_skills` chat context caps and forwarding across research and builder routes**, **Skills/MCP add, toggle, and validation**, provider config validation and secret redaction, orchestrator routing/fallback plus the Ollama QA pass, **redacted log buffer and `/api/logs` limit, level, and secret tests**, **conversation CRUD, SQLite search, pin sorting, cascade delete, and bulk sync last-write-wins tests**, **rate limits and `Retry-After` headers on every POST route**, **1 MiB JSON / 15 MiB upload caps for declared and streamed bodies**, **field length caps including PUT payloads**, **static-file path containment**, **safe `Content-Disposition` filenames**, **artifact traversal rejection**, **`/api/rewrite` validation, modes, and wiring**, **guard ordering and CORS on `413`/`429`/unhandled `500` JSON errors**, **sanitized `422` validation responses that never echo raw input**, **`is_relative_to` static-file guards for traversal, null bytes, and escaping symlinks**, **skill-folder and skill-read symlink escape rejection**, **Python sandbox temp-directory cleanup after success, failure, and timeout**, **hardcoded-secret and unapproved-host scanning** of production source files, **service-worker `proxima-v9` invalidation rules**, **visible focus-ring and overflow-guard CSS**, **static duplicate DOM ID checks**, **the Ctrl+K command palette ARIA, fuzzy matcher, focus-trap, and reduced-motion contract**, and **desktop Escape, tab-order, and rewrite-limit guards**, and **signed Desktop updater configuration, capabilities, frontend wiring, release workflow, and README contract**.
 
 ---
 
@@ -363,24 +364,64 @@ Open the **Website rewriter** tab and use **Pick file(s)…** or **Pick folder�
 - **Routing** — the strict category-to-worker table for `CAD`, `CODE`, `RESEARCH`, `STUDY`, `PPTX`, and `GENERAL`. Each row shows its route badge preview, description, skill path/endpoint for local workers, a primary select, an editable fallback chain (add/remove/change), and per-row **Reset**. **Reset all to defaults** restores the shipped routes. Changes save immediately to `~/.proxima/settings.json` and apply to new requests.
 - **Skills & MCP** — the same **My Skills**, **My MCP**, and **Host Library (Optional)** tabs as Step 3, with local toggles, edit, remove, import, and the Add Skill / Add MCP Plugin modals.
 - **Setup wizard** — reopens the onboarding modal at any time.
+- **About / System** — shows the current Desktop version readout (for example `v1.2.0`) and a **Check for Updates** button that reports `Checking…`, `Proxima is up to date`, or a friendly offline/error message. Available updates open the same update toast as the startup check.
 
-### Tagging a `v1.1.0` Windows installer release
+### Signed automatic updates
 
-The GitHub Actions workflow `.github/workflows/release.yml` runs on any pushed `v*` tag and builds a **Windows NSIS installer** (`Proxima_1.1.0_x64-setup.exe`) plus Linux AppImage and `.deb` packages through `tauri-action`, publishing them to a GitHub Release named `Proxima v1.1.0`.
+The desktop app checks `https://github.com/AayushKumar1028/Proxima-AI/releases/latest/download/latest.json` for a newer semantic version. Update checks run in the background at startup and fail silently when offline, rate-limited, or running an unsigned local development build. No update installs automatically: the toast shows `v<current> → v<new>`, the release notes from the GitHub release, and **Update & Restart** / **Later**. **Update & Restart** calls `downloadAndInstall()`, reports started/progress/finished state in a progress bar and button label, then calls `relaunch()`. Closing the toast or pressing `Later` releases the pending update without installing it. `Escape` dismisses the toast when no download is active.
 
-1. Confirm the version is `1.1.0` in `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock` (already set).
-2. Make sure `main` is pushed and CI is green.
-3. Create and push the tag:
+The updater public key lives in `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`; the public key is safe to commit. The private signing key and its password are stored only as GitHub Actions secrets. The repository ships a placeholder `pubkey` value until you generate your key pair and replace it once (see below).
+
+### Signing keys and GitHub Secrets (one-time, before tagging `v1.2.0`)
+
+Tauri refuses to build updater artifacts without a signing key. Do this once on your workstation:
+
+1. Generate the updater key pair with the Tauri CLI:
 
 ```bash
-git tag -a v1.1.0 -m "Proxima v1.1.0"
-git push origin v1.1.0
+cd desktop
+npx tauri signer generate -w ~/.tauri/proxima-updater.key
 ```
 
-4. Open **GitHub → Actions → Release Proxima Desktop** and wait for both matrix jobs. The Windows job uploads `Proxima_1.1.0_x64-setup.exe` to the `v1.1.0` release.
-5. To re-run after a fix, delete the tag and release on GitHub, then re-tag the new commit with the same version.
+   On Windows, use a path such as `%USERPROFILE%\.tauri\proxima-updater.key`. The command asks for a private-key password; use a strong password. It writes the private key (`proxima-updater.key`) and the public key (`proxima-updater.key.pub`). Keep the private key out of the repository.
 
-If no tag is pushed, the desktop app can still be built locally on Windows with `npm run tauri build -- --bundles nsis` inside `desktop/`.
+2. Open `proxima-updater.key.pub` and copy its full contents into `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, replacing `REPLACE_WITH_PUBLIC_KEY_FROM_TAURI_SIGNER_GENERATE`. Keep the endpoint URL unchanged:
+
+   `https://github.com/AayushKumar1028/Proxima-AI/releases/latest/download/latest.json`
+
+3. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add both secrets:
+   - `TAURI_SIGNING_PRIVATE_KEY` — the full contents of the private key file (`proxima-updater.key`).
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — the password you chose for that key.
+
+   Never commit the private key or password. Only the public key belongs in `tauri.conf.json`.
+
+4. Confirm all five Desktop version files read `1.2.0`: `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock`.
+
+### Tagging a `v1.2.0` Windows installer release
+
+The GitHub Actions workflow `.github/workflows/release.yml` runs on every pushed version tag matching `v*.*.*`. It passes `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from GitHub Secrets to `tauri-apps/tauri-action@v1`, builds signed updater artifacts (`createUpdaterArtifacts: true`), and uploads the **Windows NSIS installer** (`Proxima_1.2.0_x64-setup.exe` + `.sig`), Linux AppImage (`.AppImage` + `.sig`) and `.deb` packages, plus the merged `latest.json` manifest to a GitHub Release named `Proxima v1.2.0`. In `tauri-action@v1` the manifest upload input is `uploadUpdaterJson: true` (the v1 name for `includeUpdaterJson`, default true); `updaterJsonPreferNsis: true` makes the Windows manifest entry point at the NSIS setup executable.
+
+1. Make sure `main` is pushed and CI is green.
+2. Create and push the tag:
+
+```bash
+git tag -a v1.2.0 -m "Proxima v1.2.0"
+git push origin v1.2.0
+```
+
+3. Open **GitHub → Actions → Release Proxima Desktop** and wait for both matrix jobs. The release should contain the Windows installer, `.sig` files, Linux packages, and `latest.json` with `windows-x86_64` and `linux-x86_64` platform entries.
+4. Open the installed `v1.2.0` app. Later `v1.2.x`/`v1.3.0` releases are offered automatically when the tag uses a higher semantic version and the same signing key.
+5. To re-run after a fix, delete the tag and release on GitHub, then re-tag the new commit with the same version. Never rotate the signing key without shipping a fresh installer that embeds the new public key; older apps reject updates signed with a different key.
+
+If no tag is pushed, build an unsigned local Windows installer (updater artifact signing off) from `desktop/`:
+
+```bash
+npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+```
+
+On PowerShell the same quoting works; on `cmd.exe` use escaped double quotes around the JSON. A plain `npm run tauri build` uses the committed `createUpdaterArtifacts: true` and therefore needs a real `plugins.updater.pubkey` plus `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in the environment; without them the signed bundle step fails. Development builds (`npm run tauri dev`) and unsigned installers skip updater checks silently because they have no valid signing key. The updates work without a Proxima backend connection because GitHub Releases is the update source.
+
+To verify a real update end to end on Windows: install a signed `v1.2.0` build, bump all five Desktop version files to the next version (for example `1.2.1`), commit, and push a matching `v1.2.1` tag with the same signing key. Open the installed `v1.2.0` app, wait for the update toast, press **Update & Restart**, and confirm the installed version changes after relaunch.
 
 ---
 
@@ -397,6 +438,7 @@ If no tag is pushed, the desktop app can still be built locally on Windows with 
 - **Remote clients cannot mutate host `.agents/` files.** Onboarding GET/PUT, host skill/MCP POST/PUT routes, and localhost browser login routes require a loopback client and return `403` for LAN clients. Read-only discovery uses `GET /api/skills/library`, `GET /api/skills/library/{name}`, and `GET /api/mcp/library`; the MCP shelf removes `env`, `headers`, and API-key fields entirely, strips URL userinfo/query/fragment, and redacts key-like args so secret values never leave the host.
 - **Private desktop skills and MCP.** Local skills live under `<AppData>/proxima/skills/<name>/SKILL.md` and local MCP config in `<AppData>/proxima/mcp.json`; toggles, edits, and deletes touch only that computer. Enabled local skills are sent as `local_skills` on `/api/chat` and capped/truncated by the backend. Link installs accept HTTPS only, block localhost/private/link-local hosts, reject credentials, queries, fragments, traversal segments and non-markdown targets, cap downloads at 512 KB, and revalidate redirects.
 - **Website rewriter safety.** `/api/rewrite` accepts only `filename`, `code`, and `instructions` (extra fields return `422`), caps inputs, sanitizes the filename to a basename, and never touches the filesystem. The desktop app only writes after an explicit **Save rewritten…** or **Back up original…** action through a native save dialog. Code and instructions go to the configured desktop AI route, so they can leave the machine when a cloud provider answers; CAD/study/PPTX local-only rules do not apply to this tab.
+- **Signed auto-updates.** The Desktop app checks only the HTTPS GitHub Releases `latest.json` endpoint configured in `tauri.conf.json`, verifies downloaded artifacts against the embedded updater public key, and installs only after the user clicks **Update & Restart**. The updater and process permissions (`updater:default`, `updater:allow-check`, `updater:allow-download-and-install`, `process:allow-restart`) are scoped to the `main` window only. Release notes are rendered as plain text, not HTML.
 - **No committed secrets or fixed hosts.** Production source files contain no hardcoded API keys or private IP literals; example placeholders use `http://<LAN-IP>:8000`, and `backend/tests/test_security.py` fails if a secret-shaped token or an unapproved hostname is added. Runtime configuration comes from `~/.proxima/` and `backend/.env`.
 - **Skills and MCP validation.** Host skill names use lowercase letters, digits, and hyphens; `SKILL.md` is capped at 60,000 characters. Desktop link uploads are capped at 512 KB and saved under sanitized local names with `Path` containment checks. MCP names are restricted, commands must be one line, URLs must be `http(s)://`, and args are strings only. MCP context includes server commands and arguments only; environment values are not injected into prompts.
 - Never commit `backend/.env`, `~/.proxima/`, `browser_profile/`, `backend/MEMORY.md`, `.venv/`, or build output; they are covered by `.gitignore`.

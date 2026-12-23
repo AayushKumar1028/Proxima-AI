@@ -32,6 +32,7 @@ from email.parser import BytesParser
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,6 +40,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pptx import Presentation
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 from starlette.background import BackgroundTask
+
+try:
+    import psutil  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - optional dependency
+    psutil = None
 
 import ai_context
 import local_ai
@@ -57,6 +63,7 @@ load_dotenv(BASE_DIR / ".env", override=False)
 LOG = logging.getLogger("proxima")
 
 APP_VERSION = "1.1.0"
+_APP_START_MONOTONIC = time.monotonic()
 PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 STL_MIME = "model/stl"
 CHUNK_SIZE = 64 * 1024
@@ -3287,3 +3294,285 @@ async def api_chat_artifact(job_id: str, index: int) -> Response:
         "Content-Length": str(len(data)),
     }
     return Response(content=data, media_type=mime, headers=headers)
+
+
+# ---- System metrics ---------------------------------------------------------
+
+_TERMINAL_JOB_STATES = ("done", "error", "cancelled")
+_DISK_PATH = os.path.abspath(os.sep)
+
+
+def _proc_cpu_times() -> tuple[int, int] | None:
+    try:
+        with open("/proc/stat", "r", encoding="ascii") as handle:
+            line = handle.readline()
+    except OSError:
+        return None
+    parts = line.split()
+    if not parts or parts[0] != "cpu":
+        return None
+    try:
+        values = [int(value) for value in parts[1:]]
+    except ValueError:
+        return None
+    if len(values) < 4:
+        return None
+    idle = values[3] + (values[4] if len(values) > 4 else 0)
+    return sum(values), idle
+
+
+def _proc_meminfo() -> dict[str, int]:
+    info: dict[str, int] = {}
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii") as handle:
+            for line in handle:
+                key, sep, rest = line.partition(":")
+                if not sep:
+                    continue
+                parts = rest.strip().split()
+                if not parts:
+                    continue
+                try:
+                    info[key.strip()] = int(parts[0]) * 1024
+                except ValueError:
+                    continue
+    except OSError:
+        return {}
+    return info
+
+
+def _stdlib_cpu_metrics() -> dict[str, Any]:
+    cores = os.cpu_count() or 1
+    first = _proc_cpu_times()
+    if first is not None:
+        time.sleep(0.05)
+        second = _proc_cpu_times()
+        if second is not None:
+            total_delta = second[0] - first[0]
+            idle_delta = second[1] - first[1]
+            if total_delta > 0:
+                percent = 100.0 * (1.0 - idle_delta / total_delta)
+                return {"percent": round(max(0.0, min(100.0, percent)), 1), "cores": cores}
+    try:
+        load = os.getloadavg()[0]
+        return {"percent": round(max(0.0, min(100.0, load / cores * 100.0)), 1), "cores": cores}
+    except (AttributeError, OSError):
+        return {"percent": 0.0, "cores": cores}
+
+
+def _cpu_metrics() -> tuple[dict[str, Any], str]:
+    cores = os.cpu_count() or 1
+    if psutil is not None:
+        try:
+            percent = psutil.cpu_percent(interval=0.05)
+            return {
+                "percent": round(max(0.0, min(100.0, float(percent))), 1),
+                "cores": int(psutil.cpu_count(logical=True) or cores),
+            }, "psutil"
+        except Exception as exc:  # noqa: BLE001 - psutil can fail in containers
+            LOG.info("psutil CPU probe failed: %s", exc)
+    return _stdlib_cpu_metrics(), "stdlib"
+
+
+def _stdlib_memory_metrics() -> dict[str, Any]:
+    info = _proc_meminfo()
+    total = int(info.get("MemTotal", 0))
+    available: int | None = None
+    if "MemAvailable" in info:
+        available = info["MemAvailable"]
+    elif any(key in info for key in ("MemFree", "Buffers", "Cached", "SReclaimable")):
+        available = sum(
+            info.get(key, 0) for key in ("MemFree", "Buffers", "Cached", "SReclaimable")
+        )
+    if total <= 0:
+        try:
+            total = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
+        except (AttributeError, OSError, ValueError):
+            total = 0
+    if total <= 0:
+        return {"total_bytes": 0, "used_bytes": 0, "available_bytes": 0, "percent": 0.0}
+    if available is None:
+        available = total
+    available = max(0, min(int(available), total))
+    used = total - available
+    return {
+        "total_bytes": total,
+        "used_bytes": used,
+        "available_bytes": available,
+        "percent": round(used / total * 100.0, 1),
+    }
+
+
+def _memory_metrics() -> tuple[dict[str, Any], str]:
+    if psutil is not None:
+        try:
+            vm = psutil.virtual_memory()
+            total = int(vm.total)
+            available = int(
+                getattr(vm, "available", max(0, total - int(getattr(vm, "used", 0))))
+            )
+            available = max(0, min(available, total))
+            used = total - available
+            percent = float(
+                getattr(vm, "percent", round(used / total * 100.0, 1) if total else 0.0)
+            )
+            return {
+                "total_bytes": total,
+                "used_bytes": used,
+                "available_bytes": available,
+                "percent": round(max(0.0, min(100.0, percent)), 1),
+            }, "psutil"
+        except Exception as exc:  # noqa: BLE001 - psutil can fail in containers
+            LOG.info("psutil memory probe failed: %s", exc)
+    return _stdlib_memory_metrics(), "stdlib"
+
+
+def _disk_payload(path: str, usage: Any) -> dict[str, Any]:
+    total = int(usage.total)
+    used = int(usage.used)
+    free = int(usage.free)
+    return {
+        "path": path,
+        "total_bytes": total,
+        "used_bytes": used,
+        "free_bytes": free,
+        "percent": round(used / total * 100.0, 1) if total else 0.0,
+    }
+
+
+def _disk_metrics() -> tuple[dict[str, Any], str]:
+    path = _DISK_PATH
+    if psutil is not None:
+        try:
+            return _disk_payload(path, psutil.disk_usage(path)), "psutil"
+        except Exception as exc:  # noqa: BLE001 - psutil can fail in containers
+            LOG.info("psutil disk probe failed: %s", exc)
+    try:
+        return _disk_payload(path, shutil.disk_usage(path)), "stdlib"
+    except OSError:
+        return {"path": path, "total_bytes": 0, "used_bytes": 0, "free_bytes": 0, "percent": 0.0}, "stdlib"
+
+
+def _collect_host_metrics() -> dict[str, Any]:
+    cpu, cpu_source = _cpu_metrics()
+    memory, memory_source = _memory_metrics()
+    disk, disk_source = _disk_metrics()
+    sources = {cpu_source, memory_source, disk_source}
+    if sources == {"psutil"}:
+        backend = "psutil"
+    elif sources == {"stdlib"}:
+        backend = "stdlib"
+    else:
+        backend = "mixed"
+    return {"cpu": cpu, "memory": memory, "disk": disk, "backend": backend}
+
+
+async def _active_ollama_status() -> dict[str, Any]:
+    try:
+        config = local_ai.get_config()
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "url": "",
+            "configured_model": "",
+            "reachable": False,
+            "active_models": [],
+            "error": _clean_error(exc),
+        }
+    status: dict[str, Any] = {
+        "url": config.ollama_url,
+        "configured_model": config.ollama_model,
+        "reachable": False,
+        "active_models": [],
+        "error": None,
+    }
+    try:
+        timeout = httpx.Timeout(1.5, connect=0.75)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.get(f"{config.ollama_url}/api/ps")
+            response.raise_for_status()
+            payload = response.json()
+    except Exception as exc:  # noqa: BLE001 - Ollama is optional
+        status["error"] = f"Ollama is not reachable at {config.ollama_url}."
+        LOG.info("Ollama ps probe failed: %s", exc)
+        return status
+    raw_models = payload.get("models") if isinstance(payload, dict) else None
+    models: list[dict[str, Any]] = []
+    if isinstance(raw_models, list):
+        for item in raw_models:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or item.get("model") or "").strip()
+            if not name:
+                continue
+            entry: dict[str, Any] = {"name": name}
+            for source_key, target_key in (("size", "size_bytes"), ("size_vram", "size_vram_bytes")):
+                value = item.get(source_key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    entry[target_key] = int(value)
+            expires = item.get("expires_at")
+            if isinstance(expires, str) and expires:
+                entry["expires_at"] = expires
+            models.append(entry)
+    models.sort(key=lambda model: model["name"])
+    status["reachable"] = True
+    status["active_models"] = models
+    return status
+
+
+def _job_counts() -> dict[str, int]:
+    with _JOBS_LOCK:
+        research_jobs = list(_JOBS.values())
+    with _CHAT_LOCK:
+        chat_jobs = list(_CHAT_JOBS.values())
+    jobs = research_jobs + chat_jobs
+    return {
+        "running": sum(1 for job in jobs if job.get("status") == "running"),
+        "queued": sum(1 for job in jobs if job.get("status") == "queued"),
+        "finished": sum(1 for job in jobs if job.get("status") in _TERMINAL_JOB_STATES),
+        "total": len(jobs),
+    }
+
+
+def _clear_finished_jobs() -> int:
+    cleared = 0
+    with _CHAT_LOCK:
+        finished_ids = [
+            job_id for job_id, job in _CHAT_JOBS.items()
+            if job.get("status") in _TERMINAL_JOB_STATES
+        ]
+        for job_id in finished_ids:
+            _CHAT_JOBS.pop(job_id, None)
+            _CHAT_ARTIFACTS.pop(job_id, None)
+            _CHAT_TASKS.pop(job_id, None)
+        cleared += len(finished_ids)
+    with _JOBS_LOCK:
+        research_finished = [
+            job_id for job_id, job in _JOBS.items()
+            if job.get("status") in _TERMINAL_JOB_STATES
+        ]
+        for job_id in research_finished:
+            _JOBS.pop(job_id, None)
+        cleared += len(research_finished)
+    return cleared
+
+
+@app.get("/api/system")
+async def api_system() -> dict[str, Any]:
+    metrics = await asyncio.to_thread(_collect_host_metrics)
+    ollama = await _active_ollama_status()
+    return {
+        "cpu": metrics["cpu"],
+        "memory": metrics["memory"],
+        "disk": metrics["disk"],
+        "ollama": ollama,
+        "jobs": _job_counts(),
+        "uptime_seconds": round(max(0.0, time.monotonic() - _APP_START_MONOTONIC), 1),
+        "collected_at": _now(),
+        "backend": metrics["backend"],
+    }
+
+
+@app.delete("/api/system/jobs")
+async def api_system_clear_jobs() -> dict[str, Any]:
+    cleared = _clear_finished_jobs()
+    return {"cleared": cleared, "jobs": _job_counts()}

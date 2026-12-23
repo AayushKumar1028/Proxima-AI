@@ -529,8 +529,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .dialog::backdrop{background:var(--scrim)}
 .dialog-head{padding:14px 18px;border-bottom:1px solid var(--line)}
 .dialog-head h2{font-family:var(--display);font-size:15px;font-weight:700;letter-spacing:-.01em;text-transform:uppercase}
-.dialog-tabs{display:flex;gap:2px;padding:6px 14px 0;border-bottom:1px solid var(--line)}
-.dialog-tab{position:relative;min-height:38px;padding:7px 12px 11px;border-radius:6px 6px 0 0;font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);transition:color .15s ease}
+.dialog-tabs{display:flex;gap:2px;padding:6px 14px 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.dialog-tabs::-webkit-scrollbar{display:none}
+.dialog-tab{position:relative;flex:none;min-height:38px;padding:7px 12px 11px;border-radius:6px 6px 0 0;font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);transition:color .15s ease}
 .dialog-tab:hover{color:var(--ink)}
 .dialog-tab[aria-selected="true"]{color:var(--ink)}
 .dialog-tab[aria-selected="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:1px;background:var(--accent)}
@@ -555,6 +556,24 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .field-label{display:block;margin:2px 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .memory-input-single{min-height:0;height:42px;max-height:none;resize:none;padding:9px 12px}
 .field-hint{margin:8px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.03em;line-height:1.6;color:var(--faint)}
+
+/* System tab */
+.system-metrics{display:grid;margin:10px 0 0;border-top:1px solid var(--line)}
+.system-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line)}
+.system-key{padding-top:2px;font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.14em;line-height:1.6;text-transform:uppercase;color:var(--muted)}
+.system-val{display:flex;flex-direction:column;gap:3px;min-width:0}
+.system-main{font-family:var(--mono);font-size:14px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.system-sub{font-family:var(--mono);font-size:10px;line-height:1.55;letter-spacing:.02em;color:var(--muted);overflow-wrap:anywhere}
+.system-sub[data-tone="warn"]{color:var(--danger)}
+.system-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.system-actions .btn{border-radius:7px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+.system-status{color:var(--muted)}
+@media (max-width:560px){
+  .dialog-tab{padding:7px 9px 11px;font-size:9.5px;letter-spacing:.08em}
+  .dialog-tab[aria-selected="true"]::after{left:9px;right:9px}
+  .system-row{grid-template-columns:92px minmax(0,1fr);gap:10px}
+  .system-main{font-size:13px}
+}
 .qa-compare{margin-top:4px;max-width:740px;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden}
 .qa-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:38px;padding:8px 12px;cursor:pointer;list-style:none;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .qa-summary::-webkit-details-marker{display:none}
@@ -943,6 +962,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
     <button class="dialog-tab" role="tab" id="settings-tab-general" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general" type="button">General</button>
     <button class="dialog-tab" role="tab" id="settings-tab-memory" aria-selected="false" aria-controls="settings-panel-memory" data-settings-tab="memory" type="button" tabindex="-1">Memory</button>
     <button class="dialog-tab" role="tab" id="settings-tab-local" aria-selected="false" aria-controls="settings-panel-local" data-settings-tab="local" type="button" tabindex="-1">Local AI</button>
+    <button class="dialog-tab" role="tab" id="settings-tab-system" aria-selected="false" aria-controls="settings-panel-system" data-settings-tab="system" type="button" tabindex="-1">System</button>
   </div>
   <div class="dialog-body" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general">
     <div class="setting-row"><span>Connection</span><strong id="settings-connection">LAN · Checking…</strong></div>
@@ -978,6 +998,22 @@ input:focus-visible,textarea:focus-visible{outline:none}
       <button class="btn btn-secondary btn-small" id="ollama-reload" type="button">Refresh</button>
     </div>
     <p class="memory-status" id="ollama-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="dialog-body" id="settings-panel-system" role="tabpanel" aria-labelledby="settings-tab-system" hidden>
+    <p class="memory-note">Live metrics from this Proxima server. Values refresh every 5 seconds while this tab is open.</p>
+    <dl class="system-metrics" aria-label="Live system metrics">
+      <div class="system-row"><dt class="system-key">CPU</dt><dd class="system-val"><span class="system-main" id="system-cpu">—</span><span class="system-sub" id="system-cpu-sub">Loading</span></dd></div>
+      <div class="system-row"><dt class="system-key">Memory</dt><dd class="system-val"><span class="system-main" id="system-memory">—</span><span class="system-sub" id="system-memory-sub">Loading</span></dd></div>
+      <div class="system-row"><dt class="system-key">Disk</dt><dd class="system-val"><span class="system-main" id="system-disk">—</span><span class="system-sub" id="system-disk-sub">Loading</span></dd></div>
+      <div class="system-row"><dt class="system-key">Ollama</dt><dd class="system-val"><span class="system-main" id="system-ollama">—</span><span class="system-sub" id="system-ollama-sub">Loading</span></dd></div>
+      <div class="system-row"><dt class="system-key">Running jobs</dt><dd class="system-val"><span class="system-main" id="system-jobs">—</span><span class="system-sub" id="system-jobs-sub">Loading</span></dd></div>
+      <div class="system-row"><dt class="system-key">Server uptime</dt><dd class="system-val"><span class="system-main" id="system-uptime">—</span><span class="system-sub" id="system-uptime-sub">Loading</span></dd></div>
+    </dl>
+    <div class="system-actions">
+      <button class="btn btn-secondary btn-small" id="system-refresh" type="button">Refresh</button>
+      <button class="btn btn-secondary btn-small" id="system-clear-jobs" type="button">Clear finished jobs</button>
+    </div>
+    <p class="memory-status system-status" id="system-status" role="status" aria-live="polite"></p>
   </div>
 </dialog>
 
@@ -1675,7 +1711,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   var settingsOpen = $('settings-toggle');
   var settingsClose = $('settings-close');
   var settingsTabs = $$('.dialog-tab');
-  var settingsPanels = ['general', 'memory', 'local'];
+  var settingsPanels = ['general', 'memory', 'local', 'system'];
   function setSettingsTab(name) {
     var tab = settingsPanels.indexOf(name) === -1 ? 'general' : name;
     settingsTabs.forEach(function (button) {
@@ -1689,6 +1725,12 @@ input:focus-visible,textarea:focus-visible{outline:none}
     });
     if (tab === 'memory' && typeof loadMemory === 'function') loadMemory(false);
     if (tab === 'local' && typeof loadOllama === 'function') loadOllama(false);
+    if (tab === 'system') {
+      if (typeof loadSystem === 'function') loadSystem(false);
+      if (typeof startSystemTimer === 'function') startSystemTimer();
+    } else if (typeof stopSystemTimer === 'function') {
+      stopSystemTimer();
+    }
   }
   function openSettings() {
     if (!dialog) return;
@@ -1699,12 +1741,16 @@ input:focus-visible,textarea:focus-visible{outline:none}
   }
   function closeSettings() {
     if (!dialog) return;
+    if (typeof stopSystemTimer === 'function') stopSystemTimer();
     if (typeof dialog.close === 'function') { if (dialog.open) dialog.close(); }
     else dialog.removeAttribute('open');
   }
   if (settingsOpen) settingsOpen.addEventListener('click', function () { closeMobileSidebar(false); openSettings(); });
   if (settingsClose) settingsClose.addEventListener('click', closeSettings);
-  if (dialog) dialog.addEventListener('click', function (event) { if (event.target === dialog) closeSettings(); });
+  if (dialog) {
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) closeSettings(); });
+    dialog.addEventListener('close', function () { if (typeof stopSystemTimer === 'function') stopSystemTimer(); });
+  }
   settingsTabs.forEach(function (tab, index) {
     tab.addEventListener('click', function () { setSettingsTab(tab.dataset.settingsTab); });
     tab.addEventListener('keydown', function (event) {
@@ -3946,6 +3992,178 @@ input:focus-visible,textarea:focus-visible{outline:none}
   if (ollamaReloadButton) ollamaReloadButton.addEventListener('click', function () { ollamaLoaded = false; loadOllama(true); });
   var ollamaInput = $('ollama-model-input');
   if (ollamaInput) ollamaInput.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); saveOllama(); } });
+
+  /* ---- System tab (live host metrics) ---- */
+  var systemFetchSeq = 0;
+  var systemController = null;
+  var systemTimer = null;
+  function setSystemStatus(message, state) {
+    var node = $('system-status');
+    if (!node) return;
+    var next = message || '';
+    if (node.textContent !== next) node.textContent = next;
+    if (state) {
+      if (node.dataset.state !== state) node.dataset.state = state;
+    } else if (node.dataset.state) {
+      delete node.dataset.state;
+    }
+  }
+  function setSystemText(id, text) {
+    var node = $(id);
+    if (!node) return;
+    node.textContent = text === undefined || text === null || text === '' ? '—' : String(text);
+  }
+  function formatSystemBytes(bytes) {
+    var value = Number(bytes);
+    if (!isFinite(value) || value <= 0) return '0 B';
+    if (value < 1024) return Math.round(value) + ' B';
+    if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
+    if (value < 1024 * 1024 * 1024) return (value / (1024 * 1024)).toFixed(1) + ' MB';
+    if (value < 1024 * 1024 * 1024 * 1024) return (value / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+    return (value / (1024 * 1024 * 1024 * 1024)).toFixed(1) + ' TB';
+  }
+  function formatSystemPercent(value) {
+    var number = Number(value);
+    if (!isFinite(number)) return '—';
+    return (Math.round(number * 10) / 10).toFixed(1).replace(/\.0$/, '') + '%';
+  }
+  function formatSystemDuration(seconds) {
+    var total = Math.max(0, Math.floor(Number(seconds) || 0));
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var secs = total % 60;
+    if (days > 0) return days + 'd ' + hours + 'h ' + minutes + 'm';
+    if (hours > 0) return hours + 'h ' + String(minutes).padStart(2, '0') + 'm';
+    if (minutes > 0) return minutes + 'm ' + String(secs).padStart(2, '0') + 's';
+    return secs + 's';
+  }
+  function fillSystem(data) {
+    data = data || {};
+    var cpu = data.cpu || {};
+    var memory = data.memory || {};
+    var disk = data.disk || {};
+    var ollama = data.ollama || {};
+    var jobs = data.jobs || {};
+    var backend = data.backend === 'psutil' ? 'psutil' : 'stdlib';
+    setSystemText('system-cpu', formatSystemPercent(cpu.percent));
+    var cores = Number(cpu.cores) || 0;
+    setSystemText('system-cpu-sub', (cores ? cores + (cores === 1 ? ' core' : ' cores') + ' · ' : '') + backend);
+    setSystemText('system-memory', formatSystemPercent(memory.percent));
+    if (Number(memory.total_bytes) > 0) {
+      setSystemText('system-memory-sub', formatSystemBytes(memory.used_bytes) + ' used / ' + formatSystemBytes(memory.total_bytes) + ' total');
+    } else {
+      setSystemText('system-memory-sub', 'Unavailable');
+    }
+    setSystemText('system-disk', formatSystemPercent(disk.percent));
+    if (Number(disk.total_bytes) > 0) {
+      setSystemText('system-disk-sub', formatSystemBytes(disk.free_bytes) + ' free / ' + formatSystemBytes(disk.total_bytes) + ' · ' + (disk.path || '/'));
+    } else {
+      setSystemText('system-disk-sub', 'Unavailable');
+    }
+    var active = Array.isArray(ollama.active_models) ? ollama.active_models.map(function (item) {
+      if (typeof item === 'string') return item;
+      return item && item.name ? String(item.name) : '';
+    }).filter(Boolean) : [];
+    var configured = ollama.configured_model ? String(ollama.configured_model) : '—';
+    var ollamaSub = $('system-ollama-sub');
+    if (ollamaSub) {
+      if (ollama.reachable) delete ollamaSub.dataset.tone;
+      else ollamaSub.dataset.tone = 'warn';
+    }
+    if (active.length) {
+      setSystemText('system-ollama', active.join(', '));
+      setSystemText('system-ollama-sub', 'configured: ' + configured + ' · ' + active.length + ' active');
+    } else if (ollama.reachable) {
+      setSystemText('system-ollama', 'None loaded');
+      setSystemText('system-ollama-sub', 'configured: ' + configured + ' · reachable');
+    } else {
+      setSystemText('system-ollama', 'Unavailable');
+      setSystemText('system-ollama-sub', (ollama.error || 'Ollama is not reachable.') + ' · configured: ' + configured);
+    }
+    var running = Math.max(0, Number(jobs.running) || 0);
+    var queued = Math.max(0, Number(jobs.queued) || 0);
+    var finished = Math.max(0, Number(jobs.finished) || 0);
+    setSystemText('system-jobs', String(running));
+    setSystemText('system-jobs-sub', queued + ' queued · ' + finished + ' finished · ' + (Number(jobs.total) || 0) + ' total');
+    var uptime = Math.max(0, Number(data.uptime_seconds) || 0);
+    setSystemText('system-uptime', formatSystemDuration(uptime));
+    setSystemText('system-uptime-sub', Math.floor(uptime) + ' seconds since server start');
+  }
+  async function loadSystem(silent) {
+    if (!dialog || !$('settings-panel-system')) return false;
+    if (systemController) {
+      try { systemController.abort(); } catch (error) { /* request already done */ }
+      systemController = null;
+    }
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var seq = ++systemFetchSeq;
+    systemController = controller;
+    var refreshButton = $('system-refresh');
+    if (refreshButton) refreshButton.disabled = true;
+    if (!silent) setSystemStatus('Loading system metrics…', 'loading');
+    try {
+      var options = { cache: 'no-store' };
+      if (controller) options.signal = controller.signal;
+      var response = await apiFetch('/api/system', options);
+      if (seq !== systemFetchSeq) return false;
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      if (seq !== systemFetchSeq) return false;
+      fillSystem(data);
+      if (!silent) {
+        var backend = data.backend === 'psutil' ? 'psutil' : (data.backend === 'mixed' ? 'psutil + stdlib' : 'stdlib');
+        setSystemStatus('Updated ' + new Date().toLocaleTimeString([], { hour12: false }) + ' · ' + backend, 'ok');
+      }
+      return true;
+    } catch (error) {
+      if (seq !== systemFetchSeq || (error && error.name === 'AbortError')) return false;
+      setSystemStatus('System metrics need the Proxima backend. ' + (error && error.message ? error.message : ''), 'error');
+      return false;
+    } finally {
+      if (seq === systemFetchSeq) {
+        systemController = null;
+        if (refreshButton) refreshButton.disabled = false;
+      }
+    }
+  }
+  async function clearFinishedJobs() {
+    var button = $('system-clear-jobs');
+    if (button) button.disabled = true;
+    setSystemStatus('Clearing finished jobs…', 'loading');
+    try {
+      var response = await apiFetch('/api/system/jobs', { method: 'DELETE' });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      var data = await response.json();
+      var cleared = Math.max(0, Number(data.cleared) || 0);
+      var refreshed = await loadSystem(true);
+      var message = cleared ? ('Cleared ' + cleared + ' finished ' + (cleared === 1 ? 'job' : 'jobs') + '.') : 'No finished jobs to clear.';
+      setSystemStatus(refreshed ? message : (message + ' Metrics could not refresh.'), refreshed ? 'ok' : 'error');
+    } catch (error) {
+      setSystemStatus('Could not clear finished jobs. ' + (error && error.message ? error.message : ''), 'error');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  function stopSystemTimer() {
+    if (!systemTimer) return;
+    window.clearInterval(systemTimer);
+    systemTimer = null;
+  }
+  function startSystemTimer() {
+    stopSystemTimer();
+    systemTimer = window.setInterval(function () {
+      if (!dialog || document.hidden) return;
+      var panel = $('settings-panel-system');
+      if (!panel || panel.hidden) return;
+      if (!dialog.open && !dialog.hasAttribute('open')) return;
+      loadSystem(true);
+    }, 5000);
+  }
+  var systemRefreshButton = $('system-refresh');
+  if (systemRefreshButton) systemRefreshButton.addEventListener('click', function () { loadSystem(false); });
+  var systemClearButton = $('system-clear-jobs');
+  if (systemClearButton) systemClearButton.addEventListener('click', clearFinishedJobs);
 
   /* ---- Cinematic preloader fade-out ---- */
   var preloaderHidden = false;

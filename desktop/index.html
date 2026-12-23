@@ -28,9 +28,10 @@
       </div>
     </div>
     <div class="topbar-right">
-      <div class="backend-chip" id="backend-chip" data-state="idle" title="Current backend URL">
+      <div class="backend-chip" id="backend-chip" data-state="idle" data-mode="home" title="Current host connection">
         <span class="chip-dot" aria-hidden="true"></span>
-        <span class="chip-label">Backend</span>
+        <span class="chip-label">Host</span>
+        <span class="chip-mode" id="backend-mode" data-mode="home">HOME LAN</span>
         <span class="chip-url" id="backend-chip-url">http://localhost:8000</span>
       </div>
       <button type="button" class="btn btn-ghost" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel">
@@ -43,9 +44,19 @@
     </div>
   </header>
 
+  <div class="offline-banner" id="offline-banner" role="status" aria-live="polite" hidden>
+    <span class="offline-banner-dot" aria-hidden="true"></span>
+    <span class="offline-banner-text">Offline · Host unreachable</span>
+    <div class="offline-banner-actions">
+      <button type="button" class="btn btn-secondary btn-small" id="offline-retry">Retry</button>
+      <button type="button" class="btn btn-ghost btn-small" id="offline-work-local">Work Locally</button>
+    </div>
+  </div>
+
   <section class="settings-drawer" id="settings-panel" hidden aria-label="Settings">
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-desktop" aria-selected="false" aria-controls="settings-pane-desktop" data-settings-tab="desktop" tabindex="-1">Desktop</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
@@ -66,19 +77,23 @@
         <div class="settings-copy">
           <p class="eyebrow">Connection</p>
           <h2>Backend settings</h2>
-          <p>Prompts and downloads go to this address. Local files stay on this computer; the address is saved in this app's local storage.</p>
+          <p>Proxima tries the Primary URL first, then falls back to the Tailscale URL when you are away from home. Local files and private skills stay on this computer.</p>
         </div>
         <form id="settings-form" class="settings-form" novalidate>
           <label class="field" for="backend-url">
-            <span>Backend URL</span>
-            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://<LAN-IP>:8000" />
+            <span>Primary URL (Home LAN)</span>
+            <input id="backend-url" name="backendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" required placeholder="http://&lt;LAN-IP&gt;:8000" />
+          </label>
+          <label class="field" for="backend-fallback-url">
+            <span>Fallback URL (Away / Tailscale) <em class="field-opt">(optional)</em></span>
+            <input id="backend-fallback-url" name="fallbackBackendUrl" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="Tailscale IP, e.g. 100.x.x.x:8000" />
           </label>
           <div class="settings-actions">
-            <button type="submit" class="btn btn-primary btn-small">Save URL</button>
+            <button type="submit" class="btn btn-primary btn-small">Save URLs</button>
             <button type="button" class="btn btn-secondary btn-small" id="settings-reset">Reset to localhost</button>
             <button type="button" class="btn btn-secondary btn-small" id="settings-test">Test connection</button>
           </div>
-          <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://localhost:8000. On another device, use http://&lt;LAN-IP&gt;:8000 from hostname -I.</p>
+          <p class="inline-status" id="settings-status" role="status" aria-live="polite">Default: http://localhost:8000. The header badge shows HOME LAN, TAILSCALE, or OFFLINE.</p>
         </form>
         <div class="settings-help">
           <p class="eyebrow">If it will not connect</p>
@@ -87,6 +102,25 @@
             <li>On the host machine, run <code>hostname -I</code> to find its LAN IP address.</li>
             <li>On this device, join the same Wi-Fi and use <code>http://&lt;LAN-IP&gt;:8000</code> (port 8000). On the host itself, <code>http://localhost:8000</code> works too.</li>
           </ol>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-desktop" role="tabpanel" aria-labelledby="settings-tab-desktop" hidden>
+      <div class="settings-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Desktop</p>
+          <h2>Tray &amp; notifications</h2>
+          <p>Keep Proxima ready in the system tray. Close hides the window instead of stopping background work.</p>
+        </div>
+        <div class="about-card desktop-settings-card">
+          <label class="desktop-toggle" for="desktop-minimize-tray">
+            <input type="checkbox" id="desktop-minimize-tray" checked />
+            <span>
+              <strong>Minimize to tray on close</strong>
+              <small>Closing the window tucks Proxima into the system tray so long jobs keep running. Choose Quit Proxima in the tray menu to stop it fully.</small>
+            </span>
+          </label>
+          <p class="about-hint" id="desktop-tray-status" role="status" aria-live="polite">Long background jobs (<code>/pptx</code>, <code>/study</code>, <code>/cad</code>, <code>/research</code>) send a native notification when they finish while Proxima is hidden or unfocused.</p>
         </div>
       </div>
     </div>
@@ -280,20 +314,28 @@
         <section class="card chat-card" aria-label="Chat">
           <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages">
             <div class="chat-empty" id="chat-empty">
-              <p class="eyebrow">Proxima Desktop · v1.1</p>
+              <p class="eyebrow">Proxima Desktop · v1.2</p>
               <h2 id="chat-empty-title">Hello.</h2>
               <p id="chat-empty-desc">One calm chat for questions, slide decks, study kits, 3D parts, research, and code.</p>
             </div>
           </div>
           <form id="chat-form" class="chat-form">
+            <div class="chat-attachments" id="chat-attachments" aria-label="Attached images" aria-live="polite" hidden></div>
             <label class="sr-only" for="chat-input">Message Proxima</label>
-            <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Message Proxima…" autocomplete="off"></textarea>
+            <textarea id="chat-input" rows="2" maxlength="20000" placeholder="Message Proxima… Try /pptx, /study, /cad, or /research." autocomplete="off"></textarea>
+            <p class="inline-status chat-paste-status" id="chat-paste-status" role="status" aria-live="polite" hidden></p>
             <div class="prompt-row">
-              <button type="submit" class="btn btn-primary" id="chat-send">
-                <span class="spinner" aria-hidden="true" hidden></span>
-                <span class="btn-label">Send</span>
-              </button>
-              <span class="form-hint" id="chat-status">Strict category routing · badges show the chosen route · local Ollama QA.</span>
+              <div class="prompt-actions">
+                <button type="button" class="btn btn-secondary paste-clipboard-btn" id="chat-paste" title="Paste an image or text from the clipboard (Ctrl+Shift+V)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M8.5 12h7M8.5 16h4.5"/></svg>
+                  <span>Paste Clipboard</span>
+                </button>
+                <button type="submit" class="btn btn-primary" id="chat-send">
+                  <span class="spinner" aria-hidden="true" hidden></span>
+                  <span class="btn-label">Send</span>
+                </button>
+              </div>
+              <span class="form-hint" id="chat-status">Enter to send · Ctrl+Shift+V pastes screenshots or text · local Ollama QA.</span>
             </div>
           </form>
         </section>
@@ -494,7 +536,7 @@
   </main>
 
   <footer class="app-foot">
-    <span>Proxima Desktop v1.1 · local files + LAN backend</span>
+    <span>Proxima Desktop v1.2 · local files + LAN / Tailscale backend</span>
     <span class="mono">Tauri v2 · fs · dialog · http</span>
   </footer>
 

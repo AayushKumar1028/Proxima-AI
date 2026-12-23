@@ -14,12 +14,38 @@ import {
 import { fetch as httpFetch } from "@tauri-apps/plugin-http";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check as checkUpdater } from "@tauri-apps/plugin-updater";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  isPermissionGranted,
+  onAction as onNotificationAction,
+  requestPermission,
+  sendNotification,
+} from "@tauri-apps/plugin-notification";
 
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.2.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
 const STORAGE_KEY = "proxima.desktop.backendUrl";
+const FALLBACK_STORAGE_KEY = "proxima.desktop.fallbackUrl";
 const ONBOARDING_STORAGE_KEY = "proxima.desktop.onboarding";
+const MINIMIZE_TRAY_STORAGE_KEY = "proxima.desktop.minimizeToTray";
+const CHAT_CACHE_STORAGE_KEY = "proxima.desktop.chatCache.v1";
+const BACKEND_PROBE_TIMEOUT_MS = 2500;
+const OFFLINE_MESSAGE = "Offline · Host unreachable";
+const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_CHAT_ATTACHMENTS = 8;
+const MAX_CHAT_INPUT_CHARS = 20000;
+const CHAT_CACHE_LIMIT = 40;
+const CHAT_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg"]);
+const CHAT_IMAGE_MIME = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/bmp": "bmp",
+  "image/svg+xml": "svg",
+};
 const WIZARD_PROVIDERS = [
   { key: "gemini", provider: "gemini", worker: "gemini", label: "Gemini", fallback: "General reasoning and drafting." },
   { key: "claude", provider: "claude", worker: "claude", label: "Claude", fallback: "Code drafting, review, and reasoning." },
@@ -85,6 +111,18 @@ const DIALOG_FILTERS = [
 
 const state = {
   backendUrl: DEFAULT_BACKEND_URL,
+  connection: {
+    primaryUrl: DEFAULT_BACKEND_URL,
+    fallbackUrl: "",
+    mode: "checking",
+    localMode: false,
+    offlineDismissed: false,
+    checking: false,
+    pendingProbe: null,
+  },
+  desktop: {
+    minimizeToTray: true,
+  },
   files: [],
   activePath: null,
   rewrite: null,
@@ -121,7 +159,7 @@ const state = {
   onboarding: { completed: false, name: "", tone: "", role: "", completed_at: null },
   onboardingReopen: false,
   wizardStep: 1,
-  chat: { messages: [], busy: false },
+  chat: { messages: [], busy: false, attachments: [], attachmentSeq: 0 },
   update: {
     available: null,
     currentVersion: APP_VERSION_FALLBACK,
@@ -139,9 +177,17 @@ const DOM_IDS = {
   settingsToggle: "settings-toggle",
   settingsPanel: "settings-panel",
   backendChip: "backend-chip",
+  backendMode: "backend-mode",
   backendChipUrl: "backend-chip-url",
   settingsForm: "settings-form",
+  settingsPaneDesktop: "settings-pane-desktop",
+  desktopMinimizeTray: "desktop-minimize-tray",
+  desktopTrayStatus: "desktop-tray-status",
+  offlineBanner: "offline-banner",
+  offlineRetry: "offline-retry",
+  offlineWorkLocal: "offline-work-local",
   backendUrl: "backend-url",
+  backendFallbackUrl: "backend-fallback-url",
   settingsReset: "settings-reset",
   settingsTest: "settings-test",
   settingsStatus: "settings-status",
@@ -204,7 +250,10 @@ const DOM_IDS = {
   chatEmptyTitle: "chat-empty-title",
   chatEmptyDesc: "chat-empty-desc",
   chatForm: "chat-form",
+  chatAttachments: "chat-attachments",
   chatInput: "chat-input",
+  chatPaste: "chat-paste",
+  chatPasteStatus: "chat-paste-status",
   chatSend: "chat-send",
   chatStatus: "chat-status",
   onboarding: "onboarding",
@@ -570,12 +619,28 @@ function normalizeBackendUrl(value) {
   return validateBackendUrl(value).url;
 }
 
-function loadBackendUrl() {
+function loadBackendUrls() {
   try {
-    return normalizeBackendUrl(localStorage.getItem(STORAGE_KEY)) || DEFAULT_BACKEND_URL;
+    const primary = normalizeBackendUrl(localStorage.getItem(STORAGE_KEY)) || DEFAULT_BACKEND_URL;
+    const fallback = normalizeBackendUrl(localStorage.getItem(FALLBACK_STORAGE_KEY)) || "";
+    return { primary, fallback };
   } catch {
-    return DEFAULT_BACKEND_URL;
+    return { primary: DEFAULT_BACKEND_URL, fallback: "" };
   }
+}
+
+function persistBackendUrls(primary, fallback) {
+  try {
+    localStorage.setItem(STORAGE_KEY, primary);
+    if (fallback) localStorage.setItem(FALLBACK_STORAGE_KEY, fallback);
+    else localStorage.removeItem(FALLBACK_STORAGE_KEY);
+  } catch {
+    /* Keep the URLs in memory when storage is blocked. */
+  }
+}
+
+function loadBackendUrl() {
+  return loadBackendUrls().primary;
 }
 
 function persistBackendUrl(url) {
@@ -586,32 +651,126 @@ function persistBackendUrl(url) {
   }
 }
 
+function backendModeLabel(mode) {
+  if (mode === "home") return "HOME LAN";
+  if (mode === "tailscale") return "TAILSCALE";
+  return "OFFLINE";
+}
+
+function syncTrayConnectionStatus(online) {
+  if (!isTauriRuntime()) return;
+  invoke("desktop_set_tray_status", { status: online ? "connected" : "offline" }).catch(() => {
+    /* Tray is only available in the desktop shell. */
+  });
+}
+
+function showOfflineBanner() {
+  if (dom.offlineBanner) dom.offlineBanner.hidden = false;
+}
+
+function hideOfflineBanner() {
+  if (dom.offlineBanner) dom.offlineBanner.hidden = true;
+}
+
+function updateConnectionUI(mode, activeUrl) {
+  state.connection.mode = mode;
+  const shown = mode === "checking" ? "offline" : mode;
+  const label = backendModeLabel(mode);
+  if (dom.backendMode) {
+    dom.backendMode.textContent = label;
+    dom.backendMode.dataset.mode = shown;
+  }
+  if (dom.backendChip) {
+    dom.backendChip.dataset.mode = shown;
+    dom.backendChip.dataset.state = mode === "home" || mode === "tailscale" ? "ok" : mode === "checking" ? "idle" : "error";
+    dom.backendChip.title =
+      mode === "home"
+        ? `Home LAN: ${activeUrl || state.connection.primaryUrl}`
+        : mode === "tailscale"
+          ? `Away / Tailscale: ${activeUrl || state.connection.fallbackUrl}`
+          : mode === "checking"
+            ? "Checking host connection…"
+            : "Offline · Host unreachable. Click to retry.";
+    dom.backendChip.setAttribute(
+      "aria-label",
+      mode === "home"
+        ? `Connected via Home LAN at ${activeUrl || state.connection.primaryUrl}`
+        : mode === "tailscale"
+          ? `Connected via Tailscale at ${activeUrl || state.connection.fallbackUrl}`
+          : mode === "checking"
+            ? "Checking host connection"
+            : "Host offline. Click to retry.",
+    );
+  }
+  if (dom.backendChipUrl) {
+    dom.backendChipUrl.textContent =
+      mode === "checking" ? "Checking host…" : mode === "offline" ? "Host unreachable" : activeUrl || state.backendUrl;
+  }
+  if (dom.rewriteBackendEcho) {
+    dom.rewriteBackendEcho.textContent = activeUrl || (mode === "offline" ? "Offline" : state.backendUrl);
+  }
+  syncTrayConnectionStatus(mode === "home" || mode === "tailscale");
+  if (mode === "home" || mode === "tailscale") {
+    state.connection.localMode = false;
+    state.connection.offlineDismissed = false;
+    hideOfflineBanner();
+  } else if (mode === "offline") {
+    if (!state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
+  }
+}
+
 function setBackendHealth(health) {
+  if (!dom.backendChip) return;
+  if (state.connection.mode === "offline" && health !== "ok") {
+    dom.backendChip.dataset.state = "error";
+    return;
+  }
   dom.backendChip.dataset.state = health;
+  if (health === "ok") syncTrayConnectionStatus(true);
+}
+
+function setActiveBackendUrl(url, mode) {
+  const changed = url !== state.backendUrl;
+  state.backendUrl = url;
+  dom.backendUrl.value = state.connection.primaryUrl;
+  if (dom.backendFallbackUrl) dom.backendFallbackUrl.value = state.connection.fallbackUrl;
+  if (dom.onboardingBackendUrl && document.activeElement !== dom.onboardingBackendUrl) dom.onboardingBackendUrl.value = url;
+  if (dom.settingsBackendUrl && document.activeElement !== dom.settingsBackendUrl) dom.settingsBackendUrl.value = url;
+  if (changed) {
+    state.providers = null;
+    state.providersLoaded = false;
+    state.providerMessages = {};
+    state.wizardMessages = {};
+    state.hostLoaded = false;
+    state.hostSkills = [];
+    state.hostMcp = [];
+    state.hostError = "";
+    if (dom.providersList) dom.providersList.replaceChildren();
+    if (dom.providerRouting) dom.providerRouting.replaceChildren();
+    if (dom.providersStatus) {
+      dom.providersStatus.hidden = true;
+      delete dom.providersStatus.dataset.state;
+    }
+  }
+  updateConnectionUI(mode, url);
+}
+
+function applyBackendUrls(primary, fallback) {
+  state.connection.primaryUrl = primary;
+  state.connection.fallbackUrl = fallback || "";
+  state.connection.localMode = false;
+  state.connection.offlineDismissed = false;
+  dom.backendUrl.value = primary;
+  if (dom.backendFallbackUrl) dom.backendFallbackUrl.value = fallback || "";
+  if (dom.onboardingBackendUrl) dom.onboardingBackendUrl.value = primary;
+  if (dom.settingsBackendUrl) dom.settingsBackendUrl.value = primary;
+  setActiveBackendUrl(primary, "checking");
+  if (dom.backendChipUrl) dom.backendChipUrl.textContent = "Checking host…";
+  if (dom.rewriteBackendEcho) dom.rewriteBackendEcho.textContent = primary;
 }
 
 function applyBackendUrl(url) {
-  state.backendUrl = url;
-  dom.backendUrl.value = url;
-  if (dom.onboardingBackendUrl) dom.onboardingBackendUrl.value = url;
-  if (dom.settingsBackendUrl) dom.settingsBackendUrl.value = url;
-  dom.backendChipUrl.textContent = url;
-  dom.backendChip.title = `Backend: ${url}`;
-  dom.rewriteBackendEcho.textContent = url;
-  state.providers = null;
-  state.providersLoaded = false;
-  state.providerMessages = {};
-  state.wizardMessages = {};
-  state.hostLoaded = false;
-  state.hostSkills = [];
-  state.hostMcp = [];
-  state.hostError = "";
-  if (dom.providersList) dom.providersList.replaceChildren();
-  if (dom.providerRouting) dom.providerRouting.replaceChildren();
-  if (dom.providersStatus) {
-    dom.providersStatus.hidden = true;
-    delete dom.providersStatus.dataset.state;
-  }
+  applyBackendUrls(url, state.connection.fallbackUrl);
 }
 
 function setBannerStatus(node, text, kind = "info") {
@@ -644,6 +803,97 @@ function hideBackendBanner() {
   }
 }
 
+function offlineError() {
+  return new Error(`${OFFLINE_MESSAGE}. Local skills and cached chat still work.`);
+}
+
+async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const request = (path) =>
+    httpFetch(`${url}${path}`, {
+      method: "GET",
+      cache: "no-store",
+      headers: { "X-Proxima-Mode": "desktop" },
+      signal: controller.signal,
+    });
+  try {
+    let healthStatus = 0;
+    try {
+      const healthResponse = await request("/api/health");
+      healthStatus = healthResponse.status;
+      if (healthResponse.ok) {
+        const health = await readJsonSafe(healthResponse);
+        if (health && (health.service === "proxima" || health.status === "ok")) {
+          const version = typeof health.version === "string" && health.version ? ` v${health.version}` : "";
+          return { ok: true, url, label: `Proxima${version}`, version, status: healthResponse.status };
+        }
+      }
+    } catch {
+      if (controller.signal.aborted) return { ok: false, url, label: "", status: 0 };
+    }
+    // Older backends only serve the PWA manifest; keep them working.
+    if (healthStatus === 404 || healthStatus === 0) {
+      try {
+        const manifestResponse = await request("/manifest.json");
+        if (manifestResponse.ok) {
+          const manifest = await readJsonSafe(manifestResponse);
+          if (manifest && typeof manifest.name === "string" && manifest.name.trim()) {
+            return { ok: true, url, label: manifest.name.trim().split("—")[0].trim() || "Proxima backend", version: "", status: healthStatus };
+          }
+        }
+      } catch {
+        /* fall through as unreachable */
+      }
+    }
+    return { ok: false, url, label: "", version: "", status: healthStatus };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveBackendConnection(options = {}) {
+  if (state.connection.pendingProbe) return state.connection.pendingProbe;
+  const primary = state.connection.primaryUrl || DEFAULT_BACKEND_URL;
+  const fallback = state.connection.fallbackUrl || "";
+  if (options.manual) {
+    state.connection.localMode = false;
+    state.connection.offlineDismissed = false;
+  }
+  state.connection.checking = true;
+  const run = (async () => {
+    let report = await probeBackendForTest(primary, BACKEND_PROBE_TIMEOUT_MS);
+    if (report.ok) {
+      setActiveBackendUrl(primary, "home");
+      hideBackendBanner();
+      return { ok: true, url: primary, mode: "home", version: report.version };
+    }
+    if (fallback && fallback !== primary) {
+      report = await probeBackendForTest(fallback, BACKEND_PROBE_TIMEOUT_MS);
+      if (report.ok) {
+        setActiveBackendUrl(fallback, "tailscale");
+        hideBackendBanner();
+        return { ok: true, url: fallback, mode: "tailscale", version: report.version };
+      }
+    }
+    if (options.showBanner !== false) state.connection.localMode = false;
+    state.connection.offlineDismissed = false;
+    setActiveBackendUrl(primary, "offline");
+    if (options.showBanner !== false) showOfflineBanner();
+    if (options.manual && dom.settingsStatus) {
+      setStatus(dom.settingsStatus, `${OFFLINE_MESSAGE}. Check the host, Wi-Fi, or Tailscale, then press Retry.`, "warn");
+    }
+    return { ok: false, url: primary, mode: "offline", version: "" };
+  })();
+  state.connection.pendingProbe = run;
+  try {
+    return await run;
+  } finally {
+    state.connection.pendingProbe = null;
+    state.connection.checking = false;
+  }
+}
+
 async function retryBackendFromBanner(rawUrl, statusNode, button) {
   const checked = validateBackendUrl(rawUrl);
   if (!checked.ok) {
@@ -653,45 +903,30 @@ async function retryBackendFromBanner(rawUrl, statusNode, button) {
   const url = checked.url;
   if (button) setActionBusy(button, true, "Retrying…");
   setBannerStatus(statusNode, `Checking ${url}…`, "loading");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
-  let ok = false;
-  let label = "Proxima backend";
-  let message = "";
+  let report;
   try {
-    const response = await httpFetch(`${url}/api/health`, {
-      method: "GET",
-      cache: "no-store",
-      headers: { "X-Proxima-Mode": "desktop" },
-      signal: controller.signal,
-    });
-    if (response.ok) {
-      const health = await readJsonSafe(response);
-      if (health && (health.service === "proxima" || health.status === "ok")) {
-        ok = true;
-        label = `Proxima${typeof health.version === "string" && health.version ? ` v${health.version}` : ""}`;
-      }
-    }
-    if (!ok) {
-      message = `The server at ${url} answered HTTP ${response.status}. Check that it is Proxima on port 8000.`;
-    }
-  } catch {
-    message = controller.signal.aborted
-      ? `No answer from ${url} within 6 seconds. Check the LAN IP and that the host runs ./start.sh.`
-      : `Cannot reach ${url}. Find the host LAN IP with hostname -I and use http://<LAN-IP>:8000.`;
+    report = await probeBackendForTest(url, 6500);
   } finally {
-    clearTimeout(timer);
     if (button) setActionBusy(button, false);
   }
-  if (!ok) {
+  if (!report.ok) {
+    const message = report.status
+      ? `The server at ${url} answered HTTP ${report.status}. Check that it is Proxima on port 8000.`
+      : `Cannot reach ${url}. Check the LAN IP, Tailscale, and that the host runs ./start.sh.`;
     showBackendBanner(message);
     setBannerStatus(statusNode, message, "error");
     return false;
   }
-  saveBackendUrl(url);
+  if (!saveBackendUrl(url)) {
+    setBannerStatus(statusNode, `That is not a valid URL. Use the form ${BACKEND_EXAMPLE}.`, "error");
+    return false;
+  }
+  state.backendUrl = url;
+  updateConnectionUI(url === state.connection.fallbackUrl && url !== state.connection.primaryUrl ? "tailscale" : "home", url);
   hideBackendBanner();
+  hideOfflineBanner();
   setBackendHealth("ok");
-  const success = `Connected to ${label} at ${url}.`;
+  const success = `Connected to ${report.label || "Proxima"} at ${url}.`;
   setBannerStatus(statusNode, success, "ok");
   if (dom.settingsStatus) setStatus(dom.settingsStatus, success, "ok");
   await refreshAfterBackendChange();
@@ -703,11 +938,17 @@ async function refreshAfterBackendChange() {
   loadRouting(true).catch(() => {});
 }
 
-function saveBackendUrl(url) {
+function saveBackendUrl(url, fallback) {
   const clean = normalizeBackendUrl(url);
   if (!clean) return false;
-  persistBackendUrl(clean);
-  applyBackendUrl(clean);
+  const fallbackValue = fallback === undefined ? state.connection.fallbackUrl : fallback;
+  const rawFallback = String(fallbackValue || "").trim();
+  const cleanFallback = rawFallback ? normalizeBackendUrl(rawFallback) : "";
+  if (rawFallback && !cleanFallback) return false;
+  state.connection.primaryUrl = clean;
+  state.connection.fallbackUrl = cleanFallback || "";
+  persistBackendUrls(clean, cleanFallback || "");
+  applyBackendUrls(clean, cleanFallback || "");
   setBackendHealth("idle");
   return true;
 }
@@ -740,27 +981,48 @@ async function readJsonSafe(response) {
   }
 }
 
-async function apiFetch(path, options = {}, timeoutMs = 420000) {
+async function rawFetch(url, path, options, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = `${state.backendUrl}${path}`;
   const headers = { "X-Proxima-Mode": "desktop", ...(options.headers || {}) };
-  let response;
   try {
-    response = await httpFetch(url, { ...options, headers, signal: controller.signal });
-  } catch {
-    if (controller.signal.aborted) {
-      const message = `The backend took too long to answer at ${state.backendUrl}. Check the backend host and try again.`;
-      showBackendBanner(message);
-      throw new Error(message);
-    }
-    setBackendHealth("error");
-    const message = `Cannot reach the backend at ${state.backendUrl}. ${UNREACHABLE_HELP} Check the URL in Settings or use Save & Retry below.`;
-    showBackendBanner(message);
-    throw new Error(message);
+    const response = await httpFetch(`${url}${path}`, { ...options, headers, signal: controller.signal });
+    return { response, error: null, timedOut: false };
+  } catch (error) {
+    return { response: null, error, timedOut: controller.signal.aborted };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function apiFetch(path, options = {}, timeoutMs = 420000) {
+  if (state.connection.mode === "offline") {
+    if (!state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
+    throw offlineError();
+  }
+  const failedUrl = state.backendUrl;
+  let result = await rawFetch(failedUrl, path, options, timeoutMs);
+  if (!result.response && (result.timedOut || result.error)) {
+    const recovered = await resolveBackendConnection({ showBanner: true });
+    if (recovered.ok && (recovered.url !== failedUrl || !result.timedOut)) {
+      result = await rawFetch(state.backendUrl, path, options, timeoutMs);
+    } else if (!recovered.ok) {
+      throw offlineError();
+    }
+  }
+  if (!result.response) {
+    if (result.timedOut) {
+      throw new Error(`The backend at ${state.backendUrl} took too long to answer. Check the host and try again.`);
+    }
+    if (state.connection.mode !== "offline") {
+      state.connection.offlineDismissed = false;
+      state.connection.localMode = false;
+      updateConnectionUI("offline", state.backendUrl);
+    }
+    if (!state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
+    throw offlineError();
+  }
+  const response = result.response;
   setBackendHealth("ok");
   hideBackendBanner();
   if (!response.ok) {
@@ -772,107 +1034,59 @@ async function apiFetch(path, options = {}, timeoutMs = 420000) {
 
 async function testConnection() {
   if (state.testing) return;
-  const checked = validateBackendUrl(dom.backendUrl.value);
-  if (!checked.ok) {
-    setStatus(dom.settingsStatus, checked.message, "error");
+  const primaryCheck = validateBackendUrl(dom.backendUrl.value);
+  if (!primaryCheck.ok) {
+    setStatus(dom.settingsStatus, primaryCheck.message, "error");
     dom.backendUrl.focus();
     return;
   }
-  const url = checked.url;
-  const differs = url !== state.backendUrl;
-  state.testing = true;
-  dom.settingsTest.disabled = true;
-  setStatus(dom.settingsStatus, `Testing ${url}…`, "loading");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
-  const request = (path) =>
-    httpFetch(`${url}${path}`, {
-      method: "GET",
-      cache: "no-store",
-      headers: { "X-Proxima-Mode": "desktop" },
-      signal: controller.signal,
-    });
-  try {
-    let label = "Proxima backend";
-    let version = "";
-    let connected = false;
-    let healthStatus = 0;
-    let networkError = null;
-
-    // v1.1 backends answer /api/health with service and version metadata.
-    try {
-      const healthResponse = await request("/api/health");
-      healthStatus = healthResponse.status;
-      if (healthResponse.ok) {
-        const health = await readJsonSafe(healthResponse);
-        if (health && (health.service === "proxima" || health.status === "ok")) {
-          connected = true;
-          version = typeof health.version === "string" ? health.version : "";
-          label = `Proxima${version ? ` v${version}` : ""}`;
-        }
-      }
-    } catch (error) {
-      if (controller.signal.aborted) throw error;
-      networkError = error;
-    }
-
-    // Older backends only serve the PWA manifest; keep them working.
-    if (!connected && (healthStatus === 404 || healthStatus === 0)) {
-      try {
-        const manifestResponse = await request("/manifest.json");
-        if (manifestResponse.ok) {
-          const manifest = await readJsonSafe(manifestResponse);
-          if (manifest && typeof manifest.name === "string" && manifest.name.trim()) {
-            label = manifest.name.trim().split("—")[0].trim() || manifest.name.trim();
-          } else if (manifest) {
-            label = "Proxima backend";
-          }
-          connected = true;
-          version = "";
-        }
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        networkError = networkError || error;
-      }
-    }
-
-    if (!connected) {
-      if (networkError) throw networkError;
-      if (url === state.backendUrl) setBackendHealth(healthStatus >= 400 ? "warn" : "error");
-      if (healthStatus >= 400) {
-        setStatus(
-          dom.settingsStatus,
-          `The server at ${url} answered HTTP ${healthStatus}. It is reachable, but it is not answering like Proxima. Check that the port is 8000 and the URL points to the Proxima backend.`,
-          "warn",
-        );
-      } else {
-        setStatus(
-          dom.settingsStatus,
-          `The server at ${url} answered, but /api/health did not look like Proxima. Check the port and path, then try again.`,
-          "warn",
-        );
-      }
+  let fallbackUrl = "";
+  if (dom.backendFallbackUrl && dom.backendFallbackUrl.value.trim()) {
+    const fallbackCheck = validateBackendUrl(dom.backendFallbackUrl.value);
+    if (!fallbackCheck.ok) {
+      setStatus(dom.settingsStatus, `Fallback URL: ${fallbackCheck.message}`, "error");
+      dom.backendFallbackUrl.focus();
       return;
     }
-
-    if (url === state.backendUrl) setBackendHealth("ok");
-    const suffix = differs ? " Press Save URL to use it." : "";
-    setStatus(dom.settingsStatus, `Connected to ${label} at ${url}.${suffix}`, "ok");
-  } catch (error) {
-    if (url === state.backendUrl) setBackendHealth("error");
-    if (controller.signal.aborted) {
-      setStatus(dom.settingsStatus, `No answer from ${url} within 6 seconds. ${UNREACHABLE_HELP}`, "error");
-    } else if (error instanceof Error && /^HTTP \d+$/.test(error.message)) {
+    fallbackUrl = fallbackCheck.url;
+  }
+  state.testing = true;
+  dom.settingsTest.disabled = true;
+  setStatus(
+    dom.settingsStatus,
+    `Testing ${primaryCheck.url}${fallbackUrl ? ` and fallback ${fallbackUrl}` : ""}…`,
+    "loading",
+  );
+  try {
+    const primary = await probeBackendForTest(primaryCheck.url, BACKEND_PROBE_TIMEOUT_MS);
+    let fallback = null;
+    if (!primary.ok && fallbackUrl) fallback = await probeBackendForTest(fallbackUrl, BACKEND_PROBE_TIMEOUT_MS);
+    const active = primary.ok ? primary : fallback && fallback.ok ? fallback : null;
+    if (!active) {
       setStatus(
         dom.settingsStatus,
-        `The server at ${url} answered ${error.message}. It is reachable but not answering like Proxima. Check the port and path.`,
+        `${OFFLINE_MESSAGE}. Neither URL answered as Proxima. Check the host, Wi-Fi, or Tailscale, then try again.`,
         "warn",
       );
-    } else {
-      setStatus(dom.settingsStatus, `Cannot reach ${url}. ${UNREACHABLE_HELP}`, "error");
+      return;
     }
+    const mode = primary.ok ? "home" : "tailscale";
+    const role = mode === "home" ? "Home LAN" : "Away / Tailscale";
+    const saved = primaryCheck.url === state.connection.primaryUrl && fallbackUrl === state.connection.fallbackUrl;
+    const suffix = saved ? "" : " Press Save URLs to use these addresses.";
+    const fallbackNote =
+      mode === "home" && fallbackUrl
+        ? fallback && fallback.ok
+          ? " Fallback is reachable too."
+          : " Fallback did not answer."
+        : "";
+    setStatus(
+      dom.settingsStatus,
+      `Connected to ${active.label || "Proxima"} at ${active.url} (${role}).${fallbackNote}${suffix}`,
+      "ok",
+    );
+    if (saved) setBackendHealth("ok");
   } finally {
-    clearTimeout(timer);
     state.testing = false;
     dom.settingsTest.disabled = false;
   }
@@ -2589,7 +2803,7 @@ async function loadProviders(force = false) {
 }
 
 function activateSettingsTab(name) {
-  const targets = new Set(["providers", "routing", "onboarding", "skills", "about"]);
+  const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "about"]);
   const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
@@ -2597,6 +2811,7 @@ function activateSettingsTab(name) {
     button.tabIndex = selected ? 0 : -1;
   });
   if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
+  if (dom.settingsPaneDesktop) dom.settingsPaneDesktop.hidden = target !== "desktop";
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
   if (dom.settingsPaneSkills) dom.settingsPaneSkills.hidden = target !== "skills";
@@ -2632,7 +2847,8 @@ function initSettings() {
     dom.settingsToggle.setAttribute("aria-expanded", String(willOpen));
     if (willOpen) {
       activateSettingsTab("connection");
-      dom.backendUrl.value = state.backendUrl;
+      dom.backendUrl.value = state.connection.primaryUrl;
+      if (dom.backendFallbackUrl) dom.backendFallbackUrl.value = state.connection.fallbackUrl;
       if (dom.settingsBackendUrl) dom.settingsBackendUrl.value = state.backendUrl;
       dom.backendUrl.focus();
       dom.backendUrl.select();
@@ -2671,24 +2887,59 @@ function initSettings() {
     }
   });
 
-  dom.settingsForm.addEventListener("submit", (event) => {
+  dom.settingsForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const checked = validateBackendUrl(dom.backendUrl.value);
-    if (!checked.ok || !saveBackendUrl(checked.url)) {
+    if (!checked.ok) {
       setStatus(dom.settingsStatus, checked.message || `Enter a backend URL, such as ${BACKEND_EXAMPLE}.`, "error");
       dom.backendUrl.focus();
       return;
     }
+    let fallbackUrl = "";
+    if (dom.backendFallbackUrl && dom.backendFallbackUrl.value.trim()) {
+      const fallbackCheck = validateBackendUrl(dom.backendFallbackUrl.value);
+      if (!fallbackCheck.ok) {
+        setStatus(dom.settingsStatus, `Fallback URL: ${fallbackCheck.message}`, "error");
+        dom.backendFallbackUrl.focus();
+        return;
+      }
+      fallbackUrl = fallbackCheck.url;
+    }
+    if (!saveBackendUrl(checked.url, fallbackUrl)) {
+      setStatus(dom.settingsStatus, "Could not save those URLs. Check both addresses and try again.", "error");
+      return;
+    }
     hideBackendBanner();
-    setStatus(dom.settingsStatus, `Saved. Requests now go to ${checked.url}. Press Test connection to verify it.`, "ok");
+    setStatus(dom.settingsStatus, "Saved. Checking host connection…", "loading");
+    const result = await resolveBackendConnection({ manual: true });
+    if (result.ok) {
+      const role = result.mode === "tailscale" ? "TAILSCALE" : "HOME LAN";
+      setStatus(
+        dom.settingsStatus,
+        `Saved. Connected via ${role} at ${result.url}. ${fallbackUrl ? "Fallback URL is ready." : "Add a Tailscale fallback URL for use away from home."}`,
+        "ok",
+      );
+      refreshAfterBackendChange().catch(() => {});
+    } else {
+      setStatus(dom.settingsStatus, "Saved. Offline · Host unreachable. Press Retry when the host is reachable.", "warn");
+    }
   });
 
   dom.settingsReset.addEventListener("click", () => {
-    saveBackendUrl(DEFAULT_BACKEND_URL);
+    saveBackendUrl(DEFAULT_BACKEND_URL, "");
     setStatus(dom.settingsStatus, `Reset to the localhost default: ${DEFAULT_BACKEND_URL}`, "ok");
+    resolveBackendConnection({ manual: true }).catch(() => {});
   });
 
   dom.settingsTest.addEventListener("click", testConnection);
+  if (dom.offlineRetry) dom.offlineRetry.addEventListener("click", retryOfflineConnection);
+  if (dom.offlineWorkLocal) dom.offlineWorkLocal.addEventListener("click", workLocally);
+  if (dom.backendChip) {
+    dom.backendChip.style.cursor = "pointer";
+    dom.backendChip.addEventListener("click", () => {
+      if (state.connection.mode === "offline") retryOfflineConnection();
+    });
+  }
   if (dom.routingReset) dom.routingReset.addEventListener("click", resetAllRoutes);
   if (dom.settingsOnboarding) {
     dom.settingsOnboarding.addEventListener("click", () => {
@@ -2697,6 +2948,187 @@ function initSettings() {
       showWizard(true);
     });
   }
+}
+
+async function retryOfflineConnection() {
+  if (state.connection.checking) return;
+  if (dom.offlineRetry) {
+    dom.offlineRetry.disabled = true;
+    dom.offlineRetry.textContent = "Retrying…";
+  }
+  try {
+    const result = await resolveBackendConnection({ manual: true });
+    if (result.ok) {
+      const role = result.mode === "tailscale" ? "TAILSCALE" : "HOME LAN";
+      setStatus(dom.settingsStatus, `Connected via ${role} at ${result.url}.`, "ok");
+      refreshAfterBackendChange().catch(() => {});
+    } else {
+      showOfflineBanner();
+    }
+  } finally {
+    if (dom.offlineRetry) {
+      dom.offlineRetry.disabled = false;
+      dom.offlineRetry.textContent = "Retry";
+    }
+  }
+}
+
+function workLocally() {
+  state.connection.localMode = true;
+  state.connection.offlineDismissed = true;
+  hideOfflineBanner();
+  chatComposerStatus(
+    "Working locally. Cached chat and private skills stay available. Click OFFLINE in the header to retry when the host is reachable.",
+    "info",
+    7000,
+  );
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function readMinimizeToTray() {
+  try {
+    return localStorage.getItem(MINIMIZE_TRAY_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function persistMinimizeToTray(enabled) {
+  try {
+    localStorage.setItem(MINIMIZE_TRAY_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    /* Storage is optional. */
+  }
+}
+
+function updateDesktopTrayStatus() {
+  if (!dom.desktopTrayStatus) return;
+  const enabled = state.desktop.minimizeToTray;
+  dom.desktopTrayStatus.textContent = enabled
+    ? "Minimize to tray on close is on. Long background jobs (/pptx, /study, /cad, /research) send a native notification when they finish while Proxima is hidden or unfocused."
+    : "Minimize to tray on close is off. Closing the window stops Proxima. Long background jobs still send a native notification while the window is unfocused.";
+}
+
+function applyMinimizeToTray(enabled) {
+  state.desktop.minimizeToTray = Boolean(enabled);
+  if (dom.desktopMinimizeTray) dom.desktopMinimizeTray.checked = state.desktop.minimizeToTray;
+  if (isTauriRuntime()) {
+    invoke("desktop_set_minimize_to_tray", { enabled: state.desktop.minimizeToTray }).catch(() => {
+      /* Older builds do not expose this command. */
+    });
+  }
+  updateDesktopTrayStatus();
+}
+
+function focusMainWindow() {
+  if (isTauriRuntime()) {
+    invoke("desktop_focus_main").catch(() => {
+      try {
+        window.focus();
+      } catch {
+        /* focus is optional */
+      }
+    });
+  } else {
+    try {
+      window.focus();
+    } catch {
+      /* focus is optional */
+    }
+  }
+}
+
+function initNativeNotifications() {
+  if (!isTauriRuntime()) return;
+  onNotificationAction((event) => {
+    if (event && event.actionId && event.actionId !== "tap") return;
+    focusMainWindow();
+  }).catch(() => {
+    /* Native notifications are optional. */
+  });
+}
+
+function initDesktopSettings() {
+  applyMinimizeToTray(readMinimizeToTray());
+  if (dom.desktopMinimizeTray) {
+    dom.desktopMinimizeTray.addEventListener("change", () => {
+      const enabled = dom.desktopMinimizeTray.checked;
+      persistMinimizeToTray(enabled);
+      applyMinimizeToTray(enabled);
+      chatComposerStatus(enabled ? "Minimize to tray on close is on." : "Minimize to tray on close is off.", "info", 3000);
+    });
+  }
+  if (!isTauriRuntime()) return;
+  initNativeNotifications();
+  listen("proxima:new-chat", () => {
+    startNewChat();
+  }).catch(() => {
+    /* The tray is only available in the desktop shell. */
+  });
+}
+
+async function windowIsBackground() {
+  const hidden = Boolean(document.hidden) || (typeof document.hasFocus === "function" && !document.hasFocus());
+  if (!isTauriRuntime()) return hidden;
+  try {
+    const win = getCurrentWindow();
+    const [visible, focused] = await Promise.all([win.isVisible(), win.isFocused()]);
+    return hidden || !visible || !focused;
+  } catch {
+    return hidden;
+  }
+}
+
+function backgroundJobNotification(message, job) {
+  const raw = String(message || "").trim();
+  const slash = raw.match(/^\/(pptx|study|cad|research)\b/i);
+  const route = String((job && (job.route || (job.result && job.result.route))) || "").toLowerCase();
+  let kind = slash ? slash[1].toLowerCase() : "";
+  if (!kind) {
+    if (route === "pptx") kind = "pptx";
+    else if (route === "study") kind = "study";
+    else if (route === "model" || route === "cad") kind = "cad";
+    else if (route === "research") kind = "research";
+  }
+  const info = {
+    pptx: { title: "PowerPoint deck ready", body: "Your slide deck finished. Open Proxima to view or save it." },
+    study: { title: "Study kit ready", body: "Your study notes, cards, and quiz finished. Open Proxima to review them." },
+    cad: { title: "3D part ready", body: "Your CAD part finished. Open Proxima to view or save the STL." },
+    research: { title: "Research brief ready", body: "Your research finished. Open Proxima to read the brief." },
+  };
+  return info[kind] || null;
+}
+
+async function notifyBackgroundJobFinished(message, job) {
+  if (!isTauriRuntime()) return;
+  const info = backgroundJobNotification(message, job);
+  if (!info) return;
+  try {
+    if (!(await windowIsBackground())) return;
+    let granted = await isPermissionGranted();
+    if (!granted) {
+      const permission = await requestPermission();
+      granted = permission === "granted";
+    }
+    if (!granted) return;
+    sendNotification({ title: `Proxima · ${info.title}`, body: info.body });
+  } catch {
+    /* Notifications must never break a finished job. */
+  }
+}
+
+function startNewChat() {
+  state.chat.messages = [];
+  state.chat.attachments.forEach(releaseChatAttachment);
+  state.chat.attachments = [];
+  renderChatAttachments();
+  if (dom.chatInput) dom.chatInput.value = "";
+  setStatus(dom.chatPasteStatus, "", "info");
+  persistChatCache();
+  renderChat();
+  const chatTab = dom.tabs.find((item) => item.dataset.tab === "chat");
+  if (chatTab) activateTab(chatTab);
+  if (dom.chatInput) dom.chatInput.focus();
 }
 
 function activateTab(tab, focus = false) {
@@ -3195,6 +3627,7 @@ async function handlePptxSubmit(event) {
       meta: [`${slideCount} slides`, formatBytes(buffer.byteLength), badge || providerLabel(provider) || "Proxima backend"],
       note: "The deck was written straight to the file you chose. Nothing stays in a browser download folder.",
     });
+    notifyBackgroundJobFinished("/pptx", { route: "pptx" }).catch(() => {});
   } catch (error) {
     setStatus(dom.pptxStatus, errorText(error), "error");
   } finally {
@@ -3394,6 +3827,7 @@ async function handleStudySubmit(event) {
     await writeTextFile(target, markdown);
     setStatus(dom.studyStatus, `Saved ${baseName(target)}.`, "ok");
     renderStudyResult(dom.studyResult, { kit, markdown, target, topic, provider, badge });
+    notifyBackgroundJobFinished("/study", { route: "study" }).catch(() => {});
   } catch (error) {
     setStatus(dom.studyStatus, errorText(error), "error");
   } finally {
@@ -3532,6 +3966,7 @@ async function handleModelSubmit(event) {
       ],
       note: "OpenSCAD compiled the part and deleted the temporary .scad and .stl files on the backend.",
     });
+    notifyBackgroundJobFinished("/cad", { route: "model" }).catch(() => {});
   } catch (error) {
     setStatus(dom.modelStatus, errorText(error), "error");
   } finally {
@@ -3616,6 +4051,354 @@ function applyOnboarding() {
 
 /* ---- Unified chat -------------------------------------------------------- */
 
+function chatComposerStatus(message, kind = "info", timeout = 0) {
+  setStatus(dom.chatPasteStatus, message, kind);
+  clearTimeout(chatComposerStatus.timer);
+  if (message && timeout) {
+    chatComposerStatus.timer = setTimeout(() => {
+      if (dom.chatPasteStatus && dom.chatPasteStatus.dataset.state === kind) {
+        setStatus(dom.chatPasteStatus, "", "info");
+      }
+    }, timeout);
+  }
+}
+
+function releaseChatAttachment(item) {
+  if (!item || !item.previewUrl) return;
+  try {
+    URL.revokeObjectURL(item.previewUrl);
+  } catch {
+    /* object URL may already be released */
+  }
+  item.previewUrl = "";
+}
+
+function renderChatAttachments() {
+  if (!dom.chatAttachments) return;
+  dom.chatAttachments.replaceChildren();
+  if (!state.chat.attachments.length) {
+    dom.chatAttachments.hidden = true;
+    return;
+  }
+  dom.chatAttachments.hidden = false;
+  state.chat.attachments.forEach((item) => {
+    const chip = htmlEl("span", "chat-attachment-chip");
+    if (item.previewUrl) {
+      const img = document.createElement("img");
+      img.className = "chat-attachment-thumb";
+      img.src = item.previewUrl;
+      img.alt = `Preview of ${item.name}`;
+      chip.appendChild(img);
+    }
+    const copy = htmlEl("span", "chat-attachment-copy");
+    copy.appendChild(htmlEl("strong", "chat-attachment-name", item.name));
+    const detail =
+      item.status === "uploading"
+        ? "Uploading…"
+        : item.width && item.height
+          ? `${item.width}×${item.height} · ${formatBytes(item.size)}`
+          : formatBytes(item.size);
+    copy.appendChild(htmlEl("small", "chat-attachment-state", detail || "Image"));
+    chip.appendChild(copy);
+    const remove = htmlEl("button", "chat-attachment-remove", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove attachment ${item.name}`);
+    remove.title = "Remove attachment";
+    remove.addEventListener("click", () => {
+      item.removed = true;
+      const index = state.chat.attachments.indexOf(item);
+      if (index !== -1) state.chat.attachments.splice(index, 1);
+      releaseChatAttachment(item);
+      renderChatAttachments();
+      setStatus(dom.chatPasteStatus, "", "info");
+      if (dom.chatInput) dom.chatInput.focus();
+    });
+    chip.appendChild(remove);
+    dom.chatAttachments.appendChild(chip);
+  });
+}
+
+function chatImageExtension(file) {
+  const mime = String(file && file.type ? file.type : "").toLowerCase();
+  if (CHAT_IMAGE_MIME[mime]) return CHAT_IMAGE_MIME[mime];
+  const ext = extOf(file && file.name ? file.name : "").toLowerCase();
+  if (CHAT_IMAGE_EXTENSIONS.has(ext)) return ext === "jpeg" ? "jpg" : ext;
+  return "png";
+}
+
+function clipboardImageFiles(dataTransfer) {
+  const files = [];
+  const items = dataTransfer && dataTransfer.items ? Array.from(dataTransfer.items) : [];
+  items.forEach((entry) => {
+    if (!entry || entry.kind !== "file") return;
+    const type = String(entry.type || "").toLowerCase();
+    if (!type.startsWith("image/")) return;
+    const file = typeof entry.getAsFile === "function" ? entry.getAsFile() : null;
+    if (file) files.push(file);
+  });
+  if (!files.length && dataTransfer && dataTransfer.files) {
+    Array.from(dataTransfer.files).forEach((file) => {
+      if (String(file.type || "").toLowerCase().startsWith("image/")) files.push(file);
+    });
+  }
+  return files;
+}
+
+function buildMultipartBody(fieldName, filename, mime, bytes) {
+  const boundary = `----ProximaBoundary${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const encoder = new TextEncoder();
+  const safeName = String(filename).replace(/["\r\n]/g, "_");
+  const head = encoder.encode(
+    `--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${safeName}"\r\nContent-Type: ${mime || "application/octet-stream"}\r\n\r\n`,
+  );
+  const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
+  const body = new Uint8Array(head.length + bytes.length + tail.length);
+  body.set(head, 0);
+  body.set(bytes, head.length);
+  body.set(tail, head.length + bytes.length);
+  return { body, contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
+async function uploadChatAttachment(file) {
+  if (!file) return false;
+  const activeCount = state.chat.attachments.filter((item) => !item.removed).length;
+  const mime = String(file.type || "").toLowerCase();
+  const guessedExt = extOf(file.name || "").toLowerCase();
+  if (!mime.startsWith("image/") && !CHAT_IMAGE_EXTENSIONS.has(guessedExt)) {
+    chatComposerStatus("Paste or attach an image file, such as PNG, JPG, GIF, WebP, BMP, or SVG.", "error", 7000);
+    return false;
+  }
+  if (activeCount >= MAX_CHAT_ATTACHMENTS) {
+    chatComposerStatus(`Attach up to ${MAX_CHAT_ATTACHMENTS} images in one message.`, "error", 6000);
+    return false;
+  }
+  if (typeof file.size === "number" && file.size > MAX_CHAT_ATTACHMENT_BYTES) {
+    chatComposerStatus("That image is too large. The limit is 10 MB per image.", "error", 6000);
+    return false;
+  }
+  if (file.size === 0) {
+    chatComposerStatus("That image is empty.", "error", 5000);
+    return false;
+  }
+  const ext = chatImageExtension(file);
+  const resolvedMime = mime || `image/${ext === "jpg" ? "jpeg" : ext}`;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const cleanBase = sanitizeFilename(file.name || `screenshot-${stamp}`) || `screenshot-${stamp}`;
+  const name = /\.[A-Za-z0-9]+$/.test(cleanBase) ? cleanBase : `${cleanBase}.${ext === "jpg" ? "jpeg" : ext}`;
+  state.chat.attachmentSeq += 1;
+  const item = {
+    localId: `chat-attachment-${state.chat.attachmentSeq}`,
+    id: "",
+    name,
+    mime: resolvedMime,
+    size: Number(file.size) || 0,
+    kind: "image",
+    status: "uploading",
+    previewUrl: URL.createObjectURL(file),
+    width: 0,
+    height: 0,
+    removed: false,
+  };
+  state.chat.attachments.push(item);
+  renderChatAttachments();
+  chatComposerStatus(`Attaching ${name}…`, "loading", 0);
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const multipart = buildMultipartBody("file", name, resolvedMime, bytes);
+    const response = await apiFetch(
+      "/api/attachments",
+      {
+        method: "POST",
+        headers: { "Content-Type": multipart.contentType, Accept: "application/json" },
+        body: multipart.body,
+      },
+      60000,
+    );
+    const data = await response.json().catch(() => null);
+    if (!data) throw new Error("The backend returned an empty attachment response.");
+    const raw = data.attachment || data;
+    item.id = raw.id || item.localId;
+    item.name = raw.name || item.name;
+    item.mime = raw.mime || item.mime;
+    item.size = Number(raw.size != null ? raw.size : item.size) || item.size;
+    if (raw.width && raw.height) {
+      item.width = Number(raw.width);
+      item.height = Number(raw.height);
+    }
+    item.status = "ready";
+    if (!item.removed) {
+      renderChatAttachments();
+      chatComposerStatus(`Attached ${item.name}.`, "ok", 4000);
+    }
+    return true;
+  } catch (error) {
+    const index = state.chat.attachments.indexOf(item);
+    if (index !== -1) state.chat.attachments.splice(index, 1);
+    const wasRemoved = item.removed;
+    item.removed = true;
+    releaseChatAttachment(item);
+    renderChatAttachments();
+    if (!wasRemoved) {
+      chatComposerStatus(`Could not attach ${name}. ${errorText(error)}`, "error", 7000);
+    }
+    return false;
+  }
+}
+
+async function addChatImageFiles(files) {
+  const list = Array.from(files || []).filter(Boolean);
+  if (!list.length) return false;
+  let any = false;
+  for (const file of list) {
+    const ok = await uploadChatAttachment(file);
+    any = any || ok;
+  }
+  if (dom.chatInput) dom.chatInput.focus();
+  return any;
+}
+
+function insertPromptText(raw) {
+  if (!dom.chatInput) return;
+  const text = String(raw == null ? "" : raw).replace(/\r\n?/g, "\n");
+  const value = dom.chatInput.value || "";
+  const start = typeof dom.chatInput.selectionStart === "number" ? dom.chatInput.selectionStart : value.length;
+  const end = typeof dom.chatInput.selectionEnd === "number" ? dom.chatInput.selectionEnd : value.length;
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const room = Math.max(0, MAX_CHAT_INPUT_CHARS - before.length - after.length);
+  const trimmed = text.length > room;
+  const inserted = trimmed ? text.slice(0, room) : text;
+  dom.chatInput.value = before + inserted + after;
+  const caret = before.length + inserted.length;
+  dom.chatInput.focus();
+  try {
+    dom.chatInput.setSelectionRange(caret, caret);
+  } catch {
+    /* selection is optional */
+  }
+  if (trimmed) {
+    chatComposerStatus(`Pasted text was trimmed to fit the ${MAX_CHAT_INPUT_CHARS.toLocaleString()} character limit.`, "error", 6000);
+  } else {
+    chatComposerStatus("Pasted text from the clipboard.", "ok", 3000);
+  }
+}
+
+async function quickAskClipboard() {
+  chatComposerStatus("", "info", 0);
+  const clipboard = navigator.clipboard;
+  if (!clipboard) {
+    chatComposerStatus(
+      "Clipboard access is not available here. Press Ctrl+V inside the message box, or use your screenshot tool and copy again.",
+      "error",
+      8000,
+    );
+    if (dom.chatInput) dom.chatInput.focus();
+    return;
+  }
+  let permissionDenied = false;
+  let readItemsFailed = false;
+  if (typeof clipboard.read === "function") {
+    try {
+      const items = await clipboard.read();
+      const files = [];
+      for (const item of items) {
+        const types = Array.isArray(item.types) ? item.types : [];
+        const imageType = types.find((type) => String(type).toLowerCase().startsWith("image/"));
+        if (!imageType) continue;
+        try {
+          const blob = await item.getType(imageType);
+          const ext = CHAT_IMAGE_MIME[String(imageType).toLowerCase()] || "png";
+          const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+          files.push(new File([blob], `screenshot-${stamp}.${ext}`, { type: imageType }));
+        } catch {
+          /* try the next clipboard item */
+        }
+      }
+      if (files.length) {
+        await addChatImageFiles(files);
+        return;
+      }
+      let text = "";
+      for (const item of items) {
+        const types = Array.isArray(item.types) ? item.types : [];
+        if (!types.includes("text/plain")) continue;
+        try {
+          text = await (await item.getType("text/plain")).text();
+        } catch {
+          text = "";
+        }
+        if (text) break;
+      }
+      if (!text && typeof clipboard.readText === "function") text = await clipboard.readText();
+      if (text && text.trim()) {
+        insertPromptText(text);
+        return;
+      }
+      chatComposerStatus("Clipboard is empty. Copy a screenshot or text, then try again.", "info", 4000);
+      return;
+    } catch (error) {
+      const name = error && error.name ? error.name : "";
+      if (name === "NotAllowedError" || name === "SecurityError") permissionDenied = true;
+      readItemsFailed = true;
+    }
+  }
+  if (typeof clipboard.readText === "function") {
+    try {
+      const text = await clipboard.readText();
+      if (text && text.trim()) {
+        insertPromptText(text);
+        return;
+      }
+    } catch (error) {
+      const name = error && error.name ? error.name : "";
+      if (name === "NotAllowedError" || name === "SecurityError") permissionDenied = true;
+    }
+  }
+  if (permissionDenied) {
+    chatComposerStatus(
+      "Clipboard permission was denied. Press Ctrl+V inside the message box, or copy the screenshot again and retry.",
+      "error",
+      8000,
+    );
+  } else if (readItemsFailed) {
+    chatComposerStatus("Could not read the clipboard. Press Ctrl+V inside the message box to paste a screenshot or text.", "error", 8000);
+  } else {
+    chatComposerStatus("Clipboard is empty. Copy a screenshot or text, then try again.", "info", 4000);
+  }
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function loadChatCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHAT_CACHE_STORAGE_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((item) => item && typeof item === "object" && typeof item.text === "string")
+      .slice(-CHAT_CACHE_LIMIT)
+      .map((item) => ({
+        role: item.role === "user" ? "user" : "assistant",
+        text: item.text,
+        badge: typeof item.badge === "string" ? item.badge : "",
+        provider: typeof item.provider === "string" ? item.provider : "",
+        artifacts: Array.isArray(item.artifacts) ? item.artifacts.filter((art) => art && art.name && art.url) : [],
+        error: Boolean(item.error),
+        attachments: Array.isArray(item.attachments)
+          ? item.attachments.filter((att) => att && typeof att.name === "string").slice(0, MAX_CHAT_ATTACHMENTS)
+          : [],
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function persistChatCache() {
+  try {
+    localStorage.setItem(CHAT_CACHE_STORAGE_KEY, JSON.stringify(state.chat.messages.slice(-CHAT_CACHE_LIMIT)));
+  } catch {
+    /* Cached history is optional. */
+  }
+}
+
 function renderChat() {
   if (!dom.chatThread) return;
   dom.chatThread.replaceChildren();
@@ -3626,7 +4409,14 @@ function renderChat() {
   state.chat.messages.forEach((message) => {
     const bubble = htmlEl("article", `chat-msg ${message.role === "user" ? "chat-msg-user" : "chat-msg-ai"}${message.error ? " chat-error" : ""}`);
     if (message.role === "user") {
-      bubble.textContent = message.text;
+      bubble.appendChild(htmlEl("span", "chat-user-text", message.text));
+      if (Array.isArray(message.attachments) && message.attachments.length) {
+        const row = htmlEl("div", "chat-msg-attachments");
+        message.attachments.forEach((attachment) => {
+          row.appendChild(htmlEl("span", "chat-attachment-pill", attachment.name || "image"));
+        });
+        bubble.appendChild(row);
+      }
     } else {
       const meta = htmlEl("div", "chat-meta");
       meta.appendChild(htmlEl("span", "chat-badge", message.badge || "PROXIMA · ROUTE"));
@@ -3703,23 +4493,55 @@ async function pollChatJob(jobId) {
 async function handleChatSubmit(event) {
   event.preventDefault();
   if (state.chat.busy) return;
-  const message = dom.chatInput.value.trim();
-  if (!message) {
-    dom.chatInput.focus();
+  const message = dom.chatInput ? dom.chatInput.value.trim() : "";
+  const ready = state.chat.attachments.filter((item) => item.status === "ready" && item.id && !item.removed);
+  const uploading = state.chat.attachments.some((item) => item.status === "uploading" && !item.removed);
+  if (uploading) {
+    chatComposerStatus("Wait for the image upload to finish.", "info", 4000);
     return;
   }
-  state.chat.messages.push({ role: "user", text: message });
-  dom.chatInput.value = "";
+  if (!message && !ready.length) {
+    if (dom.chatInput) dom.chatInput.focus();
+    return;
+  }
+  const prompt = message || "Summarize the attached image.";
+  const attachmentsMeta = ready.map((item) => ({
+    id: item.id,
+    name: item.name,
+    mime: item.mime,
+    size: item.size,
+    kind: item.kind,
+    width: item.width,
+    height: item.height,
+  }));
+  state.chat.messages.push({ role: "user", text: prompt, attachments: attachmentsMeta });
+  if (dom.chatInput) dom.chatInput.value = "";
+  const sentAttachments = state.chat.attachments;
+  state.chat.attachments = [];
+  renderChatAttachments();
+  sentAttachments.forEach(releaseChatAttachment);
+  chatComposerStatus("", "info", 0);
   state.chat.busy = true;
   setBusy(dom.chatSend, true, "Working…");
+  persistChatCache();
   renderChat();
   try {
+    const payload = { message: prompt, local_skills: localSkillsForChat() };
+    if (attachmentsMeta.length) {
+      payload.attachments = attachmentsMeta.map((item) => ({
+        id: item.id,
+        name: item.name,
+        mime: item.mime,
+        size: item.size,
+        kind: item.kind,
+      }));
+    }
     const response = await apiFetch(
       "/api/chat",
       {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ message, local_skills: localSkillsForChat() }),
+        body: JSON.stringify(payload),
       },
       30000,
     );
@@ -3738,8 +4560,11 @@ async function handleChatSubmit(event) {
       provider: done.provider || "",
       artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
     });
+    persistChatCache();
+    notifyBackgroundJobFinished(prompt, done).catch(() => {});
   } catch (error) {
     state.chat.messages.push({ role: "assistant", text: errorText(error), error: true });
+    persistChatCache();
   } finally {
     state.chat.busy = false;
     setBusy(dom.chatSend, false);
@@ -3750,6 +4575,7 @@ async function handleChatSubmit(event) {
 
 function initChat() {
   if (!dom.chatForm) return;
+  state.chat.messages = loadChatCache();
   dom.chatForm.addEventListener("submit", handleChatSubmit);
   dom.chatInput.addEventListener("keydown", (event) => {
     if (event.isComposing || event.keyCode === 229) return;
@@ -3758,6 +4584,29 @@ function initChat() {
       dom.chatForm.requestSubmit();
     }
   });
+  dom.chatInput.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key).toLowerCase() === "v") {
+      event.preventDefault();
+      quickAskClipboard();
+    }
+  });
+  dom.chatInput.addEventListener("paste", (event) => {
+    const clipboardData = event.clipboardData;
+    if (!clipboardData) return;
+    const images = clipboardImageFiles(clipboardData);
+    if (images.length) {
+      event.preventDefault();
+      addChatImageFiles(images);
+      return;
+    }
+    const text = typeof clipboardData.getData === "function" ? clipboardData.getData("text/plain") : "";
+    if (text) {
+      event.preventDefault();
+      insertPromptText(text);
+    }
+  });
+  if (dom.chatPaste) dom.chatPaste.addEventListener("click", quickAskClipboard);
+  renderChatAttachments();
   renderChat();
 }
 
@@ -4714,6 +5563,16 @@ function initWizard() {
 
 async function bootOnboarding() {
   const local = readLocalOnboarding();
+  if (local) {
+    state.onboarding = local;
+    applyOnboarding();
+  }
+  if (!state.onboarding.completed) {
+    if (!dom.onboarding || dom.onboarding.hidden) showWizard(false);
+  }
+  // Do not probe the backend while startup failover is still deciding, and
+  // keep local answers usable when both hosts are unreachable.
+  if (state.connection.mode === "checking" || state.connection.mode === "offline") return;
   const server = await fetchOnboarding(4000);
   if (server && typeof server === "object") {
     const localDone = Boolean(local && local.completed);
@@ -4727,7 +5586,11 @@ async function bootOnboarding() {
     state.onboarding = local;
   }
   applyOnboarding();
-  if (!state.onboarding.completed) showWizard(false);
+  if (state.onboarding.completed) {
+    if (dom.onboarding && !dom.onboarding.hidden && !state.onboardingReopen) hideWizard();
+  } else if (!dom.onboarding || dom.onboarding.hidden) {
+    showWizard(false);
+  }
 }
 
 /* ---- Signed in-app updates ------------------------------------------------ */
@@ -5032,16 +5895,17 @@ function cacheDom() {
 
 function init() {
   cacheDom();
-  const savedUrl = loadBackendUrl();
-  applyBackendUrl(savedUrl);
+  const savedUrls = loadBackendUrls();
+  applyBackendUrls(savedUrls.primary, savedUrls.fallback);
   setStatus(
     dom.settingsStatus,
-    savedUrl === DEFAULT_BACKEND_URL
-      ? `Default backend: ${DEFAULT_BACKEND_URL}. On another device, use http://<LAN-IP>:8000 from hostname -I.`
-      : `Saved backend: ${savedUrl}. Default is ${DEFAULT_BACKEND_URL}.`,
+    savedUrls.fallback
+      ? `Primary: ${savedUrls.primary} · Fallback: ${savedUrls.fallback}. The header badge shows HOME LAN, TAILSCALE, or OFFLINE.`
+      : `Primary: ${savedUrls.primary}. Add a fallback Tailscale URL for use away from home.`,
     "info",
   );
   initSettings();
+  initDesktopSettings();
   initTabs();
   initChat();
   initWizard();
@@ -5056,6 +5920,14 @@ function init() {
   loadLocalMcp();
   renderHostLibrary();
   bootOnboarding();
+  const probe = resolveBackendConnection({ manual: false });
+  probe.finally(() => {
+    if (state.connection.mode === "home" || state.connection.mode === "tailscale") {
+      bootOnboarding();
+      refreshAfterBackendChange().catch(() => {});
+    }
+    if (dom.offlineRetry && !dom.offlineRetry.disabled) dom.offlineRetry.textContent = "Retry";
+  });
   initUpdater();
 }
 

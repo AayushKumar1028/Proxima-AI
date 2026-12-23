@@ -1370,6 +1370,43 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   .md th,.md td{border-color:#cfcfc8 !important;color:#111 !important}
   .md th{background:#f4f4f1 !important}
 }
+
+/* ---- v1.2 web: LAN / Tailscale failover, offline banner, clipboard quick-ask ---- */
+.host-badge{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.08em;line-height:1.3;white-space:nowrap;cursor:default;flex:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.host-badge .host-dot{width:6px;height:6px;border-radius:50%;background:var(--faint);flex:none}
+.host-badge[data-mode="home"]{color:var(--ok);border-color:var(--ok-border);background:var(--ok-soft)}
+.host-badge[data-mode="home"] .host-dot{background:var(--ok)}
+.host-badge[data-mode="tailscale"]{color:var(--accent-text);border-color:var(--accent-border);background:var(--accent-soft)}
+.host-badge[data-mode="tailscale"] .host-dot{background:var(--accent-text)}
+.host-badge[data-mode="offline"]{color:var(--muted);border-color:var(--line-strong);background:var(--surface);cursor:pointer}
+.host-badge[data-mode="offline"]:hover{border-color:var(--accent-border);color:var(--ink)}
+.host-badge[data-mode="offline"] .host-dot{background:var(--accent-text)}
+.host-badge[data-mode="checking"] .host-dot{background:var(--faint)}
+.host-badge:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.offline-banner{position:relative;z-index:2;flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 24px;padding:9px 12px;border:1px solid var(--line);border-left:3px solid var(--accent-text);border-radius:10px;background:var(--surface);color:var(--ink)}
+.offline-banner-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-text);flex:none}
+.offline-banner-text{flex:1 1 190px;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.04em;line-height:1.5;color:var(--ink)}
+.offline-banner-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.offline-banner .btn{min-height:32px}
+.composer-error[data-tone="info"]{color:var(--muted)}
+.memory-status[data-state="warn"]{color:var(--accent-text)}
+.attachment-chip-thumb{width:26px;height:26px;flex:none;border:1px solid var(--line);border-radius:5px;object-fit:cover;background:var(--surface-2)}
+.settings-backend{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.settings-backend-title{margin:0 0 4px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text)}
+.settings-backend .field-hint{margin:0 0 4px}
+.settings-backend .field-label{margin-top:10px}
+.settings-backend .memory-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.attach-btn.paste-clipboard-btn svg{width:15px;height:15px;flex:none}
+@media (max-width:640px){
+  .offline-banner{margin:0 12px}
+  .host-badge{padding:3px 7px;font-size:9px;letter-spacing:.05em}
+  .offline-banner .btn{min-height:38px}
+}
+@media (max-width:380px){
+  .host-badge{gap:5px;padding:3px 6px;font-size:8.5px;letter-spacing:.03em}
+  .offline-banner{margin:0 10px;padding:8px 10px}
+}
+@media print{.host-badge,.offline-banner{display:none!important}}
 </style>
 </head>
 <body>
@@ -1461,6 +1498,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       <span class="topbar-dot" aria-hidden="true">/</span>
       <p class="topbar-context" id="topbar-context">New chat</p>
       <div class="topbar-actions">
+        <button type="button" class="host-badge" id="host-badge" data-mode="checking" title="Checking host connection…" aria-label="Checking host connection">
+          <span class="host-dot" aria-hidden="true"></span>
+          <span id="host-badge-label">CHECKING</span>
+        </button>
         <div class="chat-menu-wrap">
           <button class="icon-btn chat-menu-btn" id="chat-menu-button" type="button" aria-label="Chat actions" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu" title="Export, print, or copy chat">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
@@ -1484,6 +1525,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         </div>
       </div>
     </header>
+
+    <div class="offline-banner" id="offline-banner" role="status" aria-live="polite" hidden>
+      <span class="offline-banner-dot" aria-hidden="true"></span>
+      <span class="offline-banner-text">Offline · Host unreachable</span>
+      <div class="offline-banner-actions">
+        <button class="btn btn-secondary btn-small" id="offline-retry" type="button">Retry</button>
+        <button class="btn btn-ghost btn-small" id="offline-work-local" type="button">Work Locally</button>
+      </div>
+    </div>
 
     <div class="chat-scroll" id="workspace">
       <div class="reading chat-reading">
@@ -1547,6 +1597,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
                 <button class="attach-btn" id="attach-button" type="button" aria-label="Attach files" aria-controls="attachment-input" title="Attach PDF, DOCX, TXT, MD, CSV, PY, or image files">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.2 8.2a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.6 3.6 0 0 1 5.1 5.1l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
                   <span>Attach</span>
+                </button>
+                <button class="attach-btn paste-clipboard-btn" id="paste-clipboard-button" type="button" aria-label="Paste clipboard" title="Paste an image or text from the clipboard (Ctrl+Shift+V)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H15"/><path d="M8.5 11.5h7M8.5 15h5"/></svg>
+                  <span>Paste Clipboard</span>
                 </button>
                 <button class="attach-btn voice-btn" id="voice-button" type="button" aria-label="Start voice input" aria-pressed="false" title="Dictate with your microphone">
                   <svg class="voice-mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
@@ -1648,6 +1702,20 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     <div class="setting-row"><span>Cloud API keys</span><strong>None · free browser workers</strong></div>
     <div class="setting-row"><span>Prompt context</span><strong>AGENTS.md + skill + MCP + memory</strong></div>
     <div class="setting-row"><span>Storage</span><strong>Browser history + MEMORY.md</strong></div>
+    <section class="settings-backend" aria-labelledby="settings-backend-title">
+      <h3 class="settings-backend-title" id="settings-backend-title">Backend URL</h3>
+      <p class="field-hint">Proxima tries the Primary URL first with a 2.5 s timeout, then falls back to the Tailscale URL when you are away from home.</p>
+      <label class="field-label" for="web-primary-url">Primary URL (Home LAN)</label>
+      <input id="web-primary-url" class="memory-input memory-input-single" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="http://&lt;LAN-IP&gt;:8000">
+      <label class="field-label" for="web-fallback-url">Fallback URL (Away / Tailscale) (optional)</label>
+      <input id="web-fallback-url" class="memory-input memory-input-single" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="Tailscale IP, e.g. 100.x.x.x:8000">
+      <div class="memory-actions">
+        <button class="btn btn-primary btn-small" id="web-url-save" type="button">Save URLs</button>
+        <button class="btn btn-secondary btn-small" id="web-url-reset" type="button">Reset to this page</button>
+        <button class="btn btn-secondary btn-small" id="web-url-test" type="button">Test connection</button>
+      </div>
+      <p class="memory-status" id="web-url-status" role="status" aria-live="polite"></p>
+    </section>
     <p class="dialog-note">Proxima runs on your hardware and serves this page on your local network. Web mode asks free browser workers first (ChatGPT, Microsoft Copilot, Perplexity), then login providers with saved sessions (Gemini, Claude, GitHub Copilot), and local Ollama last. Chats and theme stay in local storage. Preferences in the Memory tab save to backend/MEMORY.md and join every prompt. Every backend call is relative to this page, so http://&lt;LAN-IP&gt;:8000 works from any device on your Wi-Fi.</p>
   </div>
   <div class="dialog-body" id="settings-panel-templates" role="tabpanel" aria-labelledby="settings-tab-templates" hidden>
@@ -1778,10 +1846,43 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   function clear(node) { if (!node) return; while (node.firstChild) node.removeChild(node.firstChild); }
   /* Web mode pin: every API request from this page must stay on local Ollama. */
   var WEB_MODE_HEADERS = { 'X-Proxima-Mode': 'web' };
-  function apiFetch(url, options) {
+  var WEB_PRIMARY_KEY = 'proxima.web.primaryUrl';
+  var WEB_FALLBACK_KEY = 'proxima.web.fallbackUrl';
+  var WEB_PROBE_TIMEOUT_MS = 2500;
+  var WEB_OFFLINE_MESSAGE = 'Offline · Host unreachable';
+  var webConnection = { primaryUrl: '', fallbackUrl: '', activeBase: '', mode: 'checking', checking: false, pendingProbe: null, localMode: false, offlineDismissed: false };
+  function webBaseUrl() {
+    return webConnection && (webConnection.activeBase || webConnection.primaryUrl) ? (webConnection.activeBase || webConnection.primaryUrl) : '';
+  }
+  function rawApiFetch(url, options) {
     var opts = Object.assign({}, options || {});
     opts.headers = Object.assign({}, WEB_MODE_HEADERS, opts.headers || {});
-    return fetch(url, opts);
+    var target = url;
+    if (typeof url === 'string' && url.charAt(0) === '/') {
+      var base = webBaseUrl();
+      if (base) target = base + url;
+    }
+    return fetch(target, opts);
+  }
+  function apiFetch(url, options, retried) {
+    var isApi = typeof url === 'string' && url.indexOf('/api/') === 0;
+    if (isApi) {
+      if (webConnection.mode === 'checking' && webConnection.pendingProbe) {
+        return webConnection.pendingProbe.then(function () { return apiFetch(url, options, retried); });
+      }
+      if (webConnection.mode === 'offline') {
+        return Promise.reject(new Error(WEB_OFFLINE_MESSAGE + '. Cached chats and templates are still available. Press Retry when the host is reachable.'));
+      }
+    }
+    return rawApiFetch(url, options).catch(function (error) {
+      if (!isApi || retried || !error || error.name === 'AbortError') throw error;
+      var previousBase = webConnection.activeBase;
+      return resolveWebConnection({ manual: false, showBanner: true }).then(function (result) {
+        if (result.ok && result.url !== previousBase) return apiFetch(url, options, true);
+        if (!result.ok) throw new Error(WEB_OFFLINE_MESSAGE + '. Cached chats and templates are still available. Press Retry when the host is reachable.');
+        throw error;
+      });
+    });
   }
   function announce(message) {
     var region = $('sr-announcer');
@@ -2397,78 +2498,328 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   if (brandLink) brandLink.addEventListener('click', function () { closeMobileSidebar(false); });
   syncSidebar();
 
-  /* ---- Backend health + HUD latency ---- */
+  /* ---- Backend failover (Home LAN -> Tailscale) + offline banner ---- */
   var netChip = $('net-chip');
   var netLabel = $('net-label');
   var hudLatency = $('hud-latency');
-  var healthProbe = { busy: false, version: '' };
-  function healthLabel(state) {
-    if (state === 'online') return 'Online';
-    if (state === 'checking') return 'Checking…';
-    return navigator.onLine === false ? 'Offline' : 'Server unreachable';
+  var hostBadge = $('host-badge');
+  var hostBadgeLabel = $('host-badge-label');
+  var offlineBannerEl = $('offline-banner');
+  var healthProbe = { busy: false, version: '', latency: 0 };
+  function sanitizeWebBaseUrl(raw) {
+    var value = String(raw == null ? '' : raw).trim();
+    if (!value || !/^https?:\/\//i.test(value)) return '';
+    try {
+      var parsed = new URL(value);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      if (!parsed.hostname) return '';
+      return (parsed.origin + parsed.pathname).replace(/\/+$/, '');
+    } catch (error) { return ''; }
   }
-  function setHealth(state, ms, version) {
-    if (version) healthProbe.version = version;
-    if (netChip && netLabel) {
-      var text = healthLabel(state);
-      netLabel.textContent = 'LAN · ' + text;
-      netChip.dataset.state = state;
-      netChip.dataset.online = state === 'online' ? 'true' : 'false';
-      var connection = $('settings-connection');
-      if (connection) {
-        var suffix = state === 'online' ? (healthProbe.version ? ' · v' + healthProbe.version : '') : '';
-        connection.textContent = 'LAN · ' + text + suffix;
-      }
-      if ($('settings-version') && healthProbe.version) $('settings-version').textContent = healthProbe.version;
+  function loadWebUrls() {
+    var storedPrimary = '';
+    var storedFallback = '';
+    try {
+      storedPrimary = localStorage.getItem(WEB_PRIMARY_KEY) || '';
+      storedFallback = localStorage.getItem(WEB_FALLBACK_KEY) || '';
+    } catch (error) { /* storage optional */ }
+    var origin = sanitizeWebBaseUrl(window.location.origin) || '';
+    var primary = sanitizeWebBaseUrl(storedPrimary) || origin;
+    var fallback = sanitizeWebBaseUrl(storedFallback) || '';
+    if (fallback === primary) fallback = '';
+    return { primary: primary, fallback: fallback };
+  }
+  function persistWebUrls(primary, fallback) {
+    try {
+      localStorage.setItem(WEB_PRIMARY_KEY, primary);
+      if (fallback) localStorage.setItem(WEB_FALLBACK_KEY, fallback);
+      else localStorage.removeItem(WEB_FALLBACK_KEY);
+    } catch (error) { /* storage optional */ }
+  }
+  function webHostModeLabel(mode) {
+    if (mode === 'home') return 'HOME LAN';
+    if (mode === 'tailscale') return 'TAILSCALE';
+    if (mode === 'checking') return 'CHECKING';
+    return 'OFFLINE';
+  }
+  function showWebOfflineBanner() {
+    if (offlineBannerEl) offlineBannerEl.hidden = false;
+  }
+  function hideWebOfflineBanner() {
+    if (offlineBannerEl) offlineBannerEl.hidden = true;
+  }
+  function setWebConnectionStatus(mode, activeUrl, version, latency) {
+    webConnection.mode = mode;
+    if (mode === 'home' || mode === 'tailscale') {
+      webConnection.activeBase = activeUrl || webConnection.primaryUrl;
+      webConnection.localMode = false;
+      webConnection.offlineDismissed = false;
+    } else if (mode === 'offline') {
+      webConnection.activeBase = '';
     }
+    if (version !== undefined && version !== null) healthProbe.version = String(version || '');
+    if (latency) healthProbe.latency = latency;
+    var label = webHostModeLabel(mode);
+    if (hostBadge) {
+      hostBadge.dataset.mode = mode;
+      hostBadge.title = mode === 'home'
+        ? 'Connected via Home LAN: ' + webConnection.activeBase
+        : mode === 'tailscale'
+          ? 'Connected via Tailscale: ' + webConnection.activeBase
+          : mode === 'checking'
+            ? 'Checking host connection…'
+            : 'Offline · Host unreachable. Click to retry.';
+      hostBadge.setAttribute('aria-label', mode === 'checking' ? 'Checking host connection' : mode === 'offline' ? 'Host offline. Click to retry.' : 'Connected via ' + label);
+    }
+    if (hostBadgeLabel) hostBadgeLabel.textContent = label;
+    var online = mode === 'home' || mode === 'tailscale';
+    if (netChip && netLabel) {
+      netChip.dataset.state = online ? 'online' : mode === 'checking' ? 'checking' : 'offline';
+      netChip.dataset.online = online ? 'true' : 'false';
+      netChip.dataset.mode = mode;
+      netLabel.textContent = mode === 'home' ? 'HOME LAN · Online' : mode === 'tailscale' ? 'TAILSCALE · Online' : mode === 'checking' ? 'Checking host…' : 'OFFLINE';
+    }
+    var connection = $('settings-connection');
+    if (connection) {
+      connection.textContent = mode === 'home'
+        ? 'HOME LAN' + (healthProbe.version ? ' · v' + healthProbe.version : '')
+        : mode === 'tailscale'
+          ? 'TAILSCALE' + (healthProbe.version ? ' · v' + healthProbe.version : '')
+          : mode === 'checking'
+            ? 'Checking host…'
+            : WEB_OFFLINE_MESSAGE;
+    }
+    if ($('settings-version') && healthProbe.version) $('settings-version').textContent = healthProbe.version;
     if (hudLatency) {
-      if (state === 'online' && ms) hudLatency.textContent = 'LAT ' + String(ms).padStart(2, '0') + ' ms · ' + (healthProbe.version ? 'v' + healthProbe.version : 'LOCAL');
-      else if (state === 'checking') hudLatency.textContent = 'LAT — ms · LOCAL';
+      if (online && healthProbe.latency) hudLatency.textContent = 'LAT ' + String(healthProbe.latency).padStart(2, '0') + ' ms · ' + (healthProbe.version ? 'v' + healthProbe.version : label);
+      else if (mode === 'checking') hudLatency.textContent = 'LAT — ms · LOCAL';
       else hudLatency.textContent = 'LAT — · OFFLINE';
     }
+    if (online) hideWebOfflineBanner();
+    if (mode === 'offline' && !webConnection.localMode && !webConnection.offlineDismissed) showWebOfflineBanner();
   }
-  function probeHealth() {
-    if (healthProbe.busy) return;
-    if (navigator.onLine === false) { setHealth('offline'); return; }
-    if (typeof fetch !== 'function') { setHealth('online'); return; }
-    healthProbe.busy = true;
+  function probeWebHost(base, timeoutMs) {
+    if (!base || typeof fetch !== 'function') return Promise.resolve({ ok: false, version: '', latency: 0 });
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) { try { controller.abort(); } catch (error) { /* noop */ } } }, 6000);
-    var options = { cache: 'no-store' };
-    if (controller) options.signal = controller.signal;
+    var timer = window.setTimeout(function () { if (controller) { try { controller.abort(); } catch (error) { /* noop */ } } }, timeoutMs || WEB_PROBE_TIMEOUT_MS);
     var started = (window.performance && performance.now) ? performance.now() : Date.now();
+    var opts = { cache: 'no-store', headers: Object.assign({}, WEB_MODE_HEADERS) };
+    if (controller) opts.signal = controller.signal;
     var request;
-    try { request = apiFetch('/api/health', options); } catch (error) { request = Promise.reject(error); }
-    Promise.resolve(request).then(function (response) {
+    try { request = fetch(base + '/api/health', opts); } catch (error) { request = Promise.reject(error); }
+    return Promise.resolve(request).then(function (response) {
       if (response && response.ok) {
         return response.json().catch(function () { return {}; }).then(function (data) {
-          return { ok: true, version: data && data.version ? String(data.version) : '' };
+          return { ok: !!(data && (data.service === 'proxima' || data.status === 'ok')), version: data && data.version ? String(data.version) : '', latency: 0 };
         });
       }
       if (response && response.status === 404) {
-        return fetch('/', { method: 'HEAD', cache: 'no-store', signal: controller ? controller.signal : undefined }).then(function (head) {
-          return { ok: !!(head && head.ok), version: '' };
-        }, function () { return { ok: false, version: '' }; });
+        var legacyOpts = { cache: 'no-store', headers: Object.assign({}, WEB_MODE_HEADERS) };
+        if (controller) legacyOpts.signal = controller.signal;
+        return fetch(base + '/manifest.json', legacyOpts).then(function (manifestResponse) {
+          if (!manifestResponse || !manifestResponse.ok) return { ok: false, version: '', latency: 0 };
+          return manifestResponse.json().catch(function () { return null; }).then(function (manifest) {
+            return { ok: !!(manifest && typeof manifest.name === 'string' && manifest.name.trim()), version: '', latency: 0 };
+          });
+        }, function () { return { ok: false, version: '', latency: 0 }; });
       }
-      return { ok: false, version: '' };
-    }).catch(function () {
-      return { ok: false, version: '' };
-    }).then(function (out) {
+      return { ok: false, version: '', latency: 0 };
+    }).catch(function () { return { ok: false, version: '', latency: 0 }; }).then(function (out) {
+      window.clearTimeout(timer);
       var end = (window.performance && performance.now) ? performance.now() : Date.now();
-      var ms = Math.max(1, Math.round(end - started));
-      setHealth(out.ok ? 'online' : 'offline', out.ok ? ms : 0, out.version);
-      clearTimeout(timer);
-      healthProbe.busy = false;
+      out.latency = Math.max(1, Math.round(end - started));
+      return out;
     });
   }
-  window.addEventListener('online', function () { setHealth('checking'); probeHealth(); });
-  window.addEventListener('offline', function () { setHealth('offline'); });
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { probeHealth(); tickElapsed(); }
+  function resolveWebConnection(options) {
+    var opts = options || {};
+    if (webConnection.pendingProbe) return webConnection.pendingProbe;
+    if (opts.manual) { webConnection.localMode = false; webConnection.offlineDismissed = false; setWebConnectionStatus('checking'); }
+    webConnection.checking = true;
+    healthProbe.busy = true;
+    var primary = webConnection.primaryUrl || sanitizeWebBaseUrl(window.location.origin) || '';
+    var fallback = webConnection.fallbackUrl || '';
+    function finishOffline() {
+      if (opts.showBanner !== false) { webConnection.localMode = false; webConnection.offlineDismissed = false; }
+      setWebConnectionStatus('offline');
+      if (opts.manual) setWebUrlStatus(WEB_OFFLINE_MESSAGE + '. Check the host, Wi-Fi, or Tailscale, then press Retry.', 'warn');
+      return { ok: false, url: primary, mode: 'offline' };
+    }
+    var run = probeWebHost(primary, WEB_PROBE_TIMEOUT_MS).then(function (primaryReport) {
+      if (primaryReport.ok) {
+        setWebConnectionStatus('home', primary, primaryReport.version, primaryReport.latency);
+        return { ok: true, url: primary, mode: 'home' };
+      }
+      if (fallback && fallback !== primary) {
+        return probeWebHost(fallback, WEB_PROBE_TIMEOUT_MS).then(function (fallbackReport) {
+          if (fallbackReport.ok) {
+            setWebConnectionStatus('tailscale', fallback, fallbackReport.version, fallbackReport.latency);
+            return { ok: true, url: fallback, mode: 'tailscale' };
+          }
+          return finishOffline();
+        });
+      }
+      return finishOffline();
+    });
+    webConnection.pendingProbe = run;
+    return run.then(function (result) {
+      if (webConnection.pendingProbe === run) webConnection.pendingProbe = null;
+      webConnection.checking = false;
+      healthProbe.busy = false;
+      return result;
+    }, function (error) {
+      if (webConnection.pendingProbe === run) webConnection.pendingProbe = null;
+      webConnection.checking = false;
+      healthProbe.busy = false;
+      throw error;
+    });
+  }
+  function probeHealth() {
+    if (webConnection.checking) return;
+    if (webConnection.mode === 'offline' && navigator.onLine === false) return;
+    resolveWebConnection({ manual: false, showBanner: true });
+  }
+  function setWebUrlStatus(message, state) {
+    var node = $('web-url-status');
+    if (!node) return;
+    node.textContent = message || '';
+    if (state) node.dataset.state = state;
+    else delete node.dataset.state;
+  }
+  function syncWebUrlInputs(forceStatus) {
+    var primaryInput = $('web-primary-url');
+    var fallbackInput = $('web-fallback-url');
+    if (primaryInput) primaryInput.value = webConnection.primaryUrl || sanitizeWebBaseUrl(window.location.origin) || '';
+    if (fallbackInput) fallbackInput.value = webConnection.fallbackUrl || '';
+    if (!forceStatus) return;
+    if (webConnection.mode === 'home') setWebUrlStatus('Connected via HOME LAN at ' + webConnection.activeBase + '.', 'ok');
+    else if (webConnection.mode === 'tailscale') setWebUrlStatus('Connected via TAILSCALE at ' + webConnection.activeBase + '.', 'ok');
+    else if (webConnection.mode === 'offline') setWebUrlStatus(WEB_OFFLINE_MESSAGE + '. Check the host, Wi-Fi, or Tailscale, then press Retry.', 'warn');
+    else setWebUrlStatus('Checking host connection…', 'loading');
+  }
+  function retryWebConnection() {
+    if (webConnection.checking) return;
+    var retryButton = $('offline-retry');
+    if (retryButton) { retryButton.disabled = true; retryButton.textContent = 'Retrying…'; }
+    resolveWebConnection({ manual: true }).then(function (result) {
+      if (retryButton) { retryButton.disabled = false; retryButton.textContent = 'Retry'; }
+      if (result.ok) {
+        setWebUrlStatus('Connected via ' + webHostModeLabel(result.mode) + ' at ' + result.url + '.', 'ok');
+        if (typeof loadTemplates === 'function') loadTemplates(true);
+        if (typeof historyPollTick === 'function') historyPollTick();
+      } else {
+        showWebOfflineBanner();
+      }
+    }, function () {
+      if (retryButton) { retryButton.disabled = false; retryButton.textContent = 'Retry'; }
+    });
+  }
+  function workLocallyWeb() {
+    webConnection.localMode = true;
+    webConnection.offlineDismissed = true;
+    hideWebOfflineBanner();
+    showComposerNotice('Working locally. Cached chats and templates stay available. Click OFFLINE in the header to retry when the host is reachable.', 8000);
+    if (chatInput) chatInput.focus();
+    announce('Working locally. Cached chats and templates stay available.');
+  }
+  function webUrlsFromInputs() {
+    var primaryInput = $('web-primary-url');
+    var fallbackInput = $('web-fallback-url');
+    var rawPrimary = primaryInput ? String(primaryInput.value || '').trim() : '';
+    var rawFallback = fallbackInput ? String(fallbackInput.value || '').trim() : '';
+    var primary = rawPrimary ? sanitizeWebBaseUrl(rawPrimary) : sanitizeWebBaseUrl(window.location.origin);
+    if (!primary) return { ok: false, field: primaryInput, message: 'Primary URL: Use http:// or https:// and include a host, such as http://<LAN-IP>:8000.' };
+    var fallback = rawFallback ? sanitizeWebBaseUrl(rawFallback) : '';
+    if (rawFallback && !fallback) return { ok: false, field: fallbackInput, message: 'Fallback URL: Use http:// or https:// and include a host, such as a Tailscale address like 100.x.x.x:8000.' };
+    if (fallback && fallback === primary) return { ok: false, field: fallbackInput, message: 'Fallback URL must be different from the Primary URL.' };
+    return { ok: true, primary: primary, fallback: fallback };
+  }
+  function initWebConnectionControls() {
+    var primaryInput = $('web-primary-url');
+    var fallbackInput = $('web-fallback-url');
+    var saveButton = $('web-url-save');
+    var resetButton = $('web-url-reset');
+    var testButton = $('web-url-test');
+    if (saveButton) {
+      saveButton.addEventListener('click', function () {
+        var checked = webUrlsFromInputs();
+        if (!checked.ok) { setWebUrlStatus(checked.message, 'error'); if (checked.field) checked.field.focus(); return; }
+        webConnection.primaryUrl = checked.primary;
+        webConnection.fallbackUrl = checked.fallback;
+        persistWebUrls(checked.primary, checked.fallback);
+        setWebUrlStatus('Saved. Checking host connection…', 'loading');
+        resolveWebConnection({ manual: true }).then(function (result) {
+          if (result.ok) {
+            setWebUrlStatus('Saved. Connected via ' + webHostModeLabel(result.mode) + ' at ' + result.url + '.', 'ok');
+            if (typeof loadTemplates === 'function') loadTemplates(true);
+            if (typeof historyPollTick === 'function') historyPollTick();
+          } else {
+            setWebUrlStatus('Saved. ' + WEB_OFFLINE_MESSAGE + '. Check the host, Wi-Fi, or Tailscale, then press Retry.', 'warn');
+          }
+        });
+      });
+    }
+    if (resetButton) {
+      resetButton.addEventListener('click', function () {
+        var origin = sanitizeWebBaseUrl(window.location.origin) || '';
+        if (primaryInput) primaryInput.value = origin;
+        if (fallbackInput) fallbackInput.value = '';
+        webConnection.primaryUrl = origin;
+        webConnection.fallbackUrl = '';
+        persistWebUrls(origin, '');
+        setWebUrlStatus('Reset to this page: ' + origin + '. Checking host connection…', 'loading');
+        resolveWebConnection({ manual: true }).then(function (result) {
+          if (result.ok) setWebUrlStatus('Reset. Connected via ' + webHostModeLabel(result.mode) + ' at ' + result.url + '.', 'ok');
+          else setWebUrlStatus('Reset. ' + WEB_OFFLINE_MESSAGE + '.', 'warn');
+        });
+      });
+    }
+    if (testButton) {
+      testButton.addEventListener('click', function () {
+        var checked = webUrlsFromInputs();
+        if (!checked.ok) { setWebUrlStatus(checked.message, 'error'); if (checked.field) checked.field.focus(); return; }
+        testButton.disabled = true;
+        setWebUrlStatus('Checking Primary URL…', 'loading');
+        probeWebHost(checked.primary, WEB_PROBE_TIMEOUT_MS).then(function (primaryReport) {
+          if (primaryReport.ok) {
+            setWebUrlStatus('Primary URL reachable: ' + checked.primary + ' (' + primaryReport.latency + ' ms).', 'ok');
+            testButton.disabled = false;
+            return;
+          }
+          if (!checked.fallback) {
+            setWebUrlStatus('Cannot reach ' + checked.primary + '. Check the LAN IP, Wi-Fi, and that the backend is running.', 'error');
+            testButton.disabled = false;
+            return;
+          }
+          setWebUrlStatus('Primary unreachable. Checking Fallback URL…', 'loading');
+          probeWebHost(checked.fallback, WEB_PROBE_TIMEOUT_MS).then(function (fallbackReport) {
+            testButton.disabled = false;
+            if (fallbackReport.ok) setWebUrlStatus('Fallback URL reachable: ' + checked.fallback + ' (' + fallbackReport.latency + ' ms).', 'ok');
+            else setWebUrlStatus(WEB_OFFLINE_MESSAGE + '. Check the host, Wi-Fi, or Tailscale.', 'warn');
+          });
+        });
+      });
+    }
+    var offlineRetryButton = $('offline-retry');
+    var offlineWorkLocalButton = $('offline-work-local');
+    if (offlineRetryButton) offlineRetryButton.addEventListener('click', retryWebConnection);
+    if (offlineWorkLocalButton) offlineWorkLocalButton.addEventListener('click', workLocallyWeb);
+    if (hostBadge) hostBadge.addEventListener('click', function () { if (webConnection.mode === 'offline') retryWebConnection(); });
+    syncWebUrlInputs(false);
+  }
+  var webUrls = loadWebUrls();
+  webConnection.primaryUrl = webUrls.primary;
+  webConnection.fallbackUrl = webUrls.fallback;
+  window.addEventListener('online', function () { probeHealth(); });
+  window.addEventListener('offline', function () {
+    if (webConnection.mode !== 'checking') setWebConnectionStatus('offline');
   });
-  setHealth('checking');
-  probeHealth();
-  window.setInterval(function () { if (!document.hidden) probeHealth(); }, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { if (webConnection.mode !== 'offline') probeHealth(); tickElapsed(); }
+  });
+  initWebConnectionControls();
+  resolveWebConnection({ manual: false, showBanner: true });
+  window.setInterval(function () { if (!document.hidden && webConnection.mode !== 'offline') probeHealth(); }, 30000);
 
   /* ---- Settings dialog + tabs ---- */
   var dialog = $('settings-dialog');
@@ -2503,6 +2854,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (!dialog) return;
     syncThemeUI();
     setSettingsTab('general');
+    if (typeof syncWebUrlInputs === 'function') syncWebUrlInputs(true);
     settingsReturnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : settingsOpen;
     if (typeof dialog.showModal === 'function') { if (!dialog.open) dialog.showModal(); }
     else dialog.setAttribute('open', '');
@@ -2562,10 +2914,25 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     chatInput.style.height = Math.max(26, Math.min(chatInput.scrollHeight, max)) + 'px';
     chatInput.style.overflowY = chatInput.scrollHeight > max ? 'auto' : 'hidden';
   }
+  var composerNoticeTimer = 0;
   function showComposerError(message) {
+    if (composerNoticeTimer) { clearTimeout(composerNoticeTimer); composerNoticeTimer = 0; }
     if (!composerError) return;
+    delete composerError.dataset.tone;
     composerError.textContent = message || '';
     composerError.hidden = !message;
+  }
+  function showComposerNotice(message, timeout) {
+    if (composerNoticeTimer) { clearTimeout(composerNoticeTimer); composerNoticeTimer = 0; }
+    if (!composerError) return;
+    composerError.dataset.tone = 'info';
+    composerError.textContent = message || '';
+    composerError.hidden = !message;
+    if (message && timeout !== 0) {
+      composerNoticeTimer = window.setTimeout(function () {
+        if (composerError && composerError.dataset.tone === 'info' && composerError.textContent === message) showComposerError('');
+      }, timeout || 5000);
+    }
   }
 
   /* ---- File attachments: picker, drag-and-drop, chips ---- */
@@ -2640,6 +3007,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   function attachmentChipNode(item, removable) {
     var chip = el('span', 'attachment-chip' + (item.status === 'uploading' ? ' is-loading' : '') + (removable ? '' : ' is-static'));
     chip.dataset.attachmentId = item.localId || item.id || '';
+    if (item.previewUrl) {
+      var thumb = document.createElement('img');
+      thumb.className = 'attachment-chip-thumb';
+      thumb.src = item.previewUrl;
+      thumb.alt = '';
+      chip.appendChild(thumb);
+    }
     chip.appendChild(el('span', 'attachment-chip-kind', attachmentKindLabel(item.kind, item.extension || extOf(item.name))));
     var name = el('span', 'attachment-chip-name', item.name || 'file');
     name.title = item.name || 'file';
@@ -2666,6 +3040,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       attachmentChipsEl.appendChild(attachmentChipNode(item, true));
     });
   }
+  function releaseAttachmentPreview(item) {
+    if (!item || !item.previewUrl) return;
+    try { if (window.URL && typeof window.URL.revokeObjectURL === 'function') window.URL.revokeObjectURL(item.previewUrl); } catch (error) { /* already released */ }
+    item.previewUrl = '';
+  }
   function removePendingAttachment(localId) {
     var index = -1;
     for (var i = 0; i < pendingAttachments.length; i += 1) {
@@ -2675,6 +3054,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var item = pendingAttachments[index];
     item.removed = true;
     if (item.controller) { try { item.controller.abort(); } catch (error) { /* upload already finished */ } }
+    releaseAttachmentPreview(item);
     pendingAttachments.splice(index, 1);
     renderAttachmentChips();
     announce('Removed attachment ' + (item.name || 'file') + '.');
@@ -2683,6 +3063,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     pendingAttachments.forEach(function (item) {
       item.removed = true;
       if (item.controller) { try { item.controller.abort(); } catch (error) { /* already done */ } }
+      releaseAttachmentPreview(item);
     });
     pendingAttachments = [];
     renderAttachmentChips();
@@ -2708,15 +3089,21 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       return false;
     }
     attachmentSeq += 1;
+    var kind = attachmentKindForExt(extension);
+    var previewUrl = '';
+    if (kind === 'image' && window.URL && typeof window.URL.createObjectURL === 'function') {
+      try { previewUrl = window.URL.createObjectURL(file); } catch (error) { previewUrl = ''; }
+    }
     var item = {
       localId: 'local-' + attachmentSeq,
       name: name,
       extension: extension,
-      kind: attachmentKindForExt(extension),
+      kind: kind,
       mime: file.type || '',
       size: Number(file.size) || 0,
       chars: 0,
       truncated: false,
+      previewUrl: previewUrl,
       status: 'uploading',
       controller: new AbortController(),
       removed: false
@@ -2755,8 +3142,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         if (item.removed || (error && error.name === 'AbortError')) return;
         var index = pendingAttachments.indexOf(item);
         if (index !== -1) pendingAttachments.splice(index, 1);
+        releaseAttachmentPreview(item);
         renderAttachmentChips();
-        showComposerError(error && error.message ? error.message : 'Could not upload ' + name + '.');
+        if (webConnection.mode === 'offline') showComposerNotice('Offline · Host unreachable. The file was not uploaded. Cached chats and templates stay available.', 6000);
+        else showComposerError(error && error.message ? error.message : 'Could not upload ' + name + '.');
         announce('Could not attach ' + name + '.');
       });
     return true;
@@ -2764,8 +3153,123 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   function addAttachmentFiles(files) {
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) return;
+    if (webConnection.mode === 'offline') {
+      showComposerNotice('Offline · Host unreachable. Attach images and files when the host is reachable again. Cached chats, templates, and skills stay available.', 6000);
+      announce('Offline. Files cannot be uploaded right now.');
+      return;
+    }
     showComposerError('');
     list.forEach(function (file) { uploadAttachment(file); });
+    if (chatInput) chatInput.focus();
+  }
+  var CLIPBOARD_IMAGE_MIMES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/bmp': '.bmp', 'image/svg+xml': '.svg' };
+  function clipboardImageFilesFromDataTransfer(dataTransfer) {
+    var files = [];
+    if (!dataTransfer) return files;
+    if (dataTransfer.items && dataTransfer.items.length) {
+      for (var i = 0; i < dataTransfer.items.length; i += 1) {
+        var entry = dataTransfer.items[i];
+        if (!entry || entry.kind !== 'file') continue;
+        var type = String(entry.type || '').toLowerCase();
+        if (type.indexOf('image/') !== 0) continue;
+        var file = typeof entry.getAsFile === 'function' ? entry.getAsFile() : null;
+        if (file) files.push(file);
+      }
+    }
+    if (!files.length && dataTransfer.files && dataTransfer.files.length) {
+      for (var j = 0; j < dataTransfer.files.length; j += 1) {
+        if (String(dataTransfer.files[j].type || '').toLowerCase().indexOf('image/') === 0) files.push(dataTransfer.files[j]);
+      }
+    }
+    return files;
+  }
+  function insertPromptText(raw) {
+    if (!chatInput) return;
+    var text = String(raw == null ? '' : raw).replace(/\r\n?/g, '\n');
+    var value = chatInput.value || '';
+    var start = typeof chatInput.selectionStart === 'number' ? chatInput.selectionStart : value.length;
+    var end = typeof chatInput.selectionEnd === 'number' ? chatInput.selectionEnd : value.length;
+    var before = value.slice(0, start);
+    var after = value.slice(end);
+    var room = Math.max(0, 20000 - before.length - after.length);
+    var trimmed = text.length > room;
+    var inserted = trimmed ? text.slice(0, room) : text;
+    chatInput.value = before + inserted + after;
+    var caret = before.length + inserted.length;
+    chatInput.focus();
+    try { chatInput.setSelectionRange(caret, caret); } catch (error) { /* selection optional */ }
+    autoGrow();
+    chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+    if (trimmed) showComposerNotice('Pasted text was trimmed to fit the 20,000 character limit.', 5000);
+    else showComposerNotice('Pasted text from the clipboard.', 3000);
+    announce(trimmed ? 'Pasted text trimmed to 20,000 characters.' : 'Pasted text from the clipboard.');
+  }
+  async function quickAskClipboard() {
+    if (composerError && composerError.dataset.tone === 'info') showComposerError('');
+    var clipboard = navigator.clipboard;
+    if (!clipboard) {
+      showComposerNotice('Clipboard access is not available here. Press Ctrl+V inside the message box, or use Attach to add a screenshot.', 7000);
+      announce('Clipboard access is not available here.');
+      if (chatInput) chatInput.focus();
+      return;
+    }
+    var permissionDenied = false;
+    var itemsFailed = false;
+    if (typeof clipboard.read === 'function') {
+      try {
+        var items = await clipboard.read();
+        var files = [];
+        for (var i = 0; i < items.length; i += 1) {
+          var item = items[i];
+          var types = Array.isArray(item.types) ? item.types : [];
+          var imageType = '';
+          for (var t = 0; t < types.length; t += 1) {
+            if (String(types[t]).toLowerCase().indexOf('image/') === 0) { imageType = String(types[t]).toLowerCase(); break; }
+          }
+          if (!imageType) continue;
+          try {
+            var blob = await item.getType(imageType);
+            var stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            files.push(new File([blob], 'screenshot-' + stamp + (CLIPBOARD_IMAGE_MIMES[imageType] || '.png'), { type: imageType }));
+          } catch (error) { /* try next clipboard item */ }
+        }
+        if (files.length) { addAttachmentFiles(files); return; }
+        var text = '';
+        for (var j = 0; j < items.length; j += 1) {
+          var entry = items[j];
+          var entryTypes = Array.isArray(entry.types) ? entry.types : [];
+          if (entryTypes.indexOf('text/plain') === -1) continue;
+          try { text = await (await entry.getType('text/plain')).text(); } catch (error) { text = ''; }
+          if (text) break;
+        }
+        if (!text && typeof clipboard.readText === 'function') text = await clipboard.readText();
+        if (text && text.trim()) { insertPromptText(text); return; }
+        showComposerNotice('Clipboard is empty. Copy a screenshot or text, then try again.', 4000);
+        announce('Clipboard is empty.');
+        return;
+      } catch (error) {
+        if (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) permissionDenied = true;
+        itemsFailed = true;
+      }
+    }
+    if (typeof clipboard.readText === 'function') {
+      try {
+        var plain = await clipboard.readText();
+        if (plain && plain.trim()) { insertPromptText(plain); return; }
+      } catch (error) {
+        if (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) permissionDenied = true;
+      }
+    }
+    if (permissionDenied) {
+      showComposerNotice('Clipboard permission was denied. Press Ctrl+V inside the message box, or copy the screenshot again and retry.', 7000);
+      announce('Clipboard permission was denied.');
+    } else if (itemsFailed) {
+      showComposerNotice('Could not read the clipboard. Press Ctrl+V inside the message box to paste a screenshot or text.', 7000);
+      announce('Could not read the clipboard.');
+    } else {
+      showComposerNotice('Clipboard is empty. Copy a screenshot or text, then try again.', 4000);
+      announce('Clipboard is empty.');
+    }
     if (chatInput) chatInput.focus();
   }
   function dragHasFiles(event) {
@@ -2786,6 +3290,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       attachInput.value = '';
     });
   }
+  var pasteClipboardButton = $('paste-clipboard-button');
+  if (pasteClipboardButton) pasteClipboardButton.addEventListener('click', function () { quickAskClipboard(); });
   if (composerBoxEl) {
     composerBoxEl.addEventListener('dragenter', function (event) {
       if (!dragHasFiles(event)) return;
@@ -3365,6 +3871,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (voiceNoteEl && !voiceNoteEl.hidden) showVoiceNote('');
     });
     chatInput.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key).toLowerCase() === 'v') {
+        event.preventDefault();
+        quickAskClipboard();
+        return;
+      }
       if (slashOpen && slashItems.length) {
         if (event.key === 'ArrowDown') { event.preventDefault(); slashIndex = (slashIndex + 1) % slashItems.length; highlightSlash(); return; }
         if (event.key === 'ArrowUp') { event.preventDefault(); slashIndex = (slashIndex - 1 + slashItems.length) % slashItems.length; highlightSlash(); return; }
@@ -3383,10 +3894,18 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       }, 120);
     });
     chatInput.addEventListener('paste', function (event) {
-      var files = event.clipboardData && event.clipboardData.files;
-      if (files && files.length) {
+      var clipboardData = event.clipboardData;
+      if (!clipboardData) return;
+      var images = clipboardImageFilesFromDataTransfer(clipboardData);
+      if (images.length) {
         event.preventDefault();
-        addAttachmentFiles(files);
+        addAttachmentFiles(images);
+        return;
+      }
+      var text = typeof clipboardData.getData === 'function' ? clipboardData.getData('text/plain') : '';
+      if (text) {
+        event.preventDefault();
+        insertPromptText(text);
       }
     });
   }
@@ -7582,6 +8101,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (!text) {
       text = readyAttachments.length === 1 ? 'Summarize the attached file.' : 'Summarize the attached files.';
     }
+    if (webConnection.mode === 'offline') {
+      if (!webConnection.localMode) showWebOfflineBanner();
+      showComposerNotice('Offline · Host unreachable. Cached chats and templates stay available. Press Retry in the header when the host is reachable.', 6000);
+      announce('Offline. Message not sent. Cached chats and templates stay available.');
+      if (chatInput) chatInput.focus();
+      return;
+    }
     var route = routeMessage(text, overrideMode || 'auto');
     if (route.error) {
       showComposerError(route.error);
@@ -7627,6 +8153,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       chatInput.value = '';
       autoGrow();
     }
+    pendingAttachments.forEach(releaseAttachmentPreview);
     pendingAttachments = [];
     renderAttachmentChips();
     setComposerMode('auto');
@@ -9659,7 +10186,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     } catch (error) {
       if (requestId !== templateRequestSeq) return;
       renderTemplateList();
-      setTemplateStatus('Backend offline — showing local templates. ' + (error && error.message ? error.message : ''), 'error');
+      if (webConnection.mode === 'offline') setTemplateStatus('Offline · showing cached local templates.', 'warn');
+      else setTemplateStatus('Backend offline — showing local templates. ' + (error && error.message ? error.message : ''), 'error');
     } finally {
       templatesLoading = false;
     }

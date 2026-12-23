@@ -4,6 +4,12 @@
 // Signed in-app updates use tauri-plugin-updater (desktop only) against
 // GitHub Releases latest.json; tauri-plugin-process relaunches after install.
 //
+// The system tray keeps Proxima available when the window is closed: close is
+// intercepted and the window hides unless "Minimize to tray on close" is off.
+// The tray menu restores the window, starts a new chat, shows live connection
+// status, and quits. Native OS notifications report finished background jobs
+// and bring Proxima back to the front when clicked.
+//
 // AI provider sign-in is strictly local to this computer. Each provider gets a
 // dedicated child webview window with its own WebView data directory inside
 // <AppData>/proxima/sessions/<provider>/webview. Cookies never leave this
@@ -14,9 +20,15 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent, Wry,
+};
 
 #[derive(Clone, Serialize)]
 struct ProviderSessionStatus {
@@ -25,6 +37,48 @@ struct ProviderSessionStatus {
     connected: bool,
     message: String,
     expires_at: Option<String>,
+}
+
+struct DesktopShellState {
+    minimize_to_tray: AtomicBool,
+    quitting: AtomicBool,
+}
+
+impl Default for DesktopShellState {
+    fn default() -> Self {
+        Self {
+            minimize_to_tray: AtomicBool::new(true),
+            quitting: AtomicBool::new(false),
+        }
+    }
+}
+
+struct TrayMenuState {
+    connection_status: MenuItem<Wry>,
+}
+
+fn tray_status_label(online: bool) -> &'static str {
+    if online {
+        "Connection: Connected"
+    } else {
+        "Connection: Offline"
+    }
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        // Windows can refuse foreground focus from a background process.
+        // A short always-on-top toggle brings the window to the front reliably.
+        #[cfg(windows)]
+        {
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_always_on_top(false);
+            let _ = window.set_focus();
+        }
+    }
 }
 
 struct ProviderSpec {
@@ -501,19 +555,120 @@ async fn provider_sign_out(app: AppHandle, provider: String) -> Result<ProviderS
     ))
 }
 
+#[tauri::command]
+fn desktop_set_minimize_to_tray(enabled: bool, state: tauri::State<'_, DesktopShellState>) {
+    state.minimize_to_tray.store(enabled, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn desktop_focus_main(app: AppHandle) {
+    show_main_window(&app);
+}
+
+#[tauri::command]
+fn desktop_set_tray_status(
+    status: String,
+    tray: tauri::State<'_, TrayMenuState>,
+) -> Result<(), String> {
+    let online = matches!(
+        status.trim().to_ascii_lowercase().as_str(),
+        "connected" | "online" | "ok"
+    );
+    tray.connection_status
+        .set_text(tray_status_label(online))
+        .map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(DesktopShellState::default())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
-            // The updater is desktop-only; mobile builds skip this plugin.
+            // The updater and system tray are desktop-only; mobile builds skip them.
             #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                let open_item =
+                    MenuItem::with_id(app, "open", "Open Proxima", true, None::<&str>)?;
+                let new_chat_item =
+                    MenuItem::with_id(app, "new_chat", "New Chat", true, None::<&str>)?;
+                let connection_item = MenuItem::with_id(
+                    app,
+                    "connection_status",
+                    tray_status_label(false),
+                    false,
+                    None::<&str>,
+                )?;
+                let separator = PredefinedMenuItem::separator(app)?;
+                let quit_item =
+                    MenuItem::with_id(app, "quit", "Quit Proxima", true, None::<&str>)?;
+                let tray_menu = Menu::with_items(
+                    app,
+                    &[
+                        &open_item,
+                        &new_chat_item,
+                        &connection_item,
+                        &separator,
+                        &quit_item,
+                    ],
+                )?;
+                app.manage(TrayMenuState {
+                    connection_status: connection_item,
+                });
+                let mut tray_builder = TrayIconBuilder::with_id("main-tray")
+                    .tooltip("Proxima")
+                    .menu(&tray_menu)
+                    .show_menu_on_left_click(false)
+                    .on_menu_event(|app, event| match event.id().as_ref() {
+                        "open" => show_main_window(app),
+                        "new_chat" => {
+                            show_main_window(app);
+                            let _ = app.emit("proxima:new-chat", ());
+                        }
+                        "quit" => {
+                            app.state::<DesktopShellState>()
+                                .quitting
+                                .store(true, Ordering::Relaxed);
+                            app.exit(0);
+                        }
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            show_main_window(tray.app_handle());
+                        }
+                    });
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    tray_builder = tray_builder.icon(icon);
+                }
+                tray_builder.build(app)?;
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let shell = window.app_handle().state::<DesktopShellState>();
+                if shell.minimize_to_tray.load(Ordering::Relaxed)
+                    && !shell.quitting.load(Ordering::Relaxed)
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             provider_open_login,
@@ -521,7 +676,10 @@ pub fn run() {
             provider_close_login,
             provider_session_status,
             provider_test_session,
-            provider_sign_out
+            provider_sign_out,
+            desktop_set_minimize_to_tray,
+            desktop_focus_main,
+            desktop_set_tray_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running Proxima");

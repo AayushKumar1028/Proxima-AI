@@ -3,7 +3,7 @@ name: Release Proxima Desktop
 on:
   push:
     tags:
-      - "v*"
+      - "v*.*.*"
 
 permissions:
   contents: write
@@ -61,6 +61,8 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: desktop/
           tagName: ${{ github.ref_name }}
@@ -69,8 +71,13 @@ jobs:
             Automated Proxima Desktop release for tag `${{ github.ref_name }}`.
 
             Assets:
-            - Windows: NSIS installer (`*-setup.exe`)
-            - Linux: AppImage and `.deb` packages
+            - Windows: signed NSIS installer (`*-setup.exe` + `.sig`)
+            - Linux: AppImage (signed updater artifact) and `.deb` packages
+            - Updater manifest: `latest.json` for in-app updates
           releaseDraft: false
           prerelease: false
+          # The tauri-action v1 input equivalent of includeUpdaterJson: true is
+          # uploadUpdaterJson (default true); prefer the NSIS setup.exe key.
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}

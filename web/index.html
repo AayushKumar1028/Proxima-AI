@@ -1407,6 +1407,23 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   .offline-banner{margin:0 10px;padding:8px 10px}
 }
 @media print{.host-badge,.offline-banner{display:none!important}}
+
+/* ---- v1.3: local PptxGenJS export + local OpenSCAD WASM compile ---- */
+.pptx-local-card,.cad-local-tools{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);min-width:0}
+.pptx-local-head,.cad-local-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pptx-local-kicker,.cad-local-kicker{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-text)}
+.pptx-local-title,.cad-local-title{font-size:12px;color:var(--muted)}
+.pptx-local-controls,.cad-local-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.pptx-mini-field{display:flex;flex-direction:column;gap:4px;min-width:120px;flex:1 1 120px}
+.pptx-mini-field>span{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pptx-mini-field input,.pptx-mini-field select{width:100%;min-height:34px;padding:6px 8px;font-size:12.5px;color:var(--ink);background:var(--input,var(--bg));border:1px solid var(--line-strong);border-radius:8px}
+.pptx-local-actions,.cad-local-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.local-status{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+.local-status[data-state="ok"]{color:var(--ok)}
+.local-status[data-state="error"]{color:var(--danger)}
+.local-status[data-state="warn"]{color:var(--accent-text)}
+[data-theme="light"] .pptx-local-card,[data-theme="light"] .cad-local-tools{background:var(--surface-2)}
+@media (max-width:520px){.pptx-local-actions .btn,.cad-local-actions .btn{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -1831,6 +1848,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
 <div class="sr-only" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
 
+<script src="/vendor/pptxgen/pptxgen.bundle.js"></script>
 <script>
 (function () {
   'use strict';
@@ -3978,6 +3996,142 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     link.click();
     link.remove();
     window.setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+  var localPptxModulePromise = null;
+  var localStlModulePromise = null;
+  function loadLocalPptxModule() {
+    if (!localPptxModulePromise) {
+      localPptxModulePromise = import('/js/local-pptx.js').catch(function (error) {
+        localPptxModulePromise = null;
+        throw new Error('Could not load the local PptxGenJS builder. Reload the page and try again.');
+      });
+    }
+    return localPptxModulePromise;
+  }
+  function loadLocalStlModule() {
+    if (!localStlModulePromise) {
+      localStlModulePromise = import('/js/local-stl.js').catch(function (error) {
+        localStlModulePromise = null;
+        throw new Error('Could not load the local OpenSCAD WASM builder. Reload the page and try again.');
+      });
+    }
+    return localStlModulePromise;
+  }
+  function extractScadFromText(text) {
+    var raw = String(text || '');
+    var explicit = /```(?:scad|openscad)\s*\n([\s\S]*?)```/i.exec(raw);
+    if (explicit && explicit[1].trim()) return explicit[1].trim();
+    var generic = /```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)```/g;
+    var match;
+    while ((match = generic.exec(raw))) {
+      var code = match[1].trim();
+      if (!code) continue;
+      if (/^\s*(?:def |class |function |import |from |const |let |var )/m.test(code)) continue;
+      if (/\b(?:module|cube|cylinder|sphere|linear_extrude|difference|union|intersection|hull|rotate_extrude)\s*\(/m.test(code)) return code;
+    }
+    return '';
+  }
+  function setLocalStatusNode(node, message, state) {
+    if (!node) return;
+    node.textContent = message || '';
+    node.hidden = !message;
+    if (state) node.dataset.state = state;
+    else delete node.dataset.state;
+  }
+  function buildPptxLocalExport(msg) {
+    var result = msg.result || {};
+    var deck = result.deck && typeof result.deck === 'object' && !Array.isArray(result.deck) ? result.deck : null;
+    var file = msg.file || {};
+    var topic = (deck && deck.title) || result.topic || String(file.name || '').replace(/\.pptx$/i, '') || 'Proxima deck';
+    var startCount = Number(result.slides) || (deck && Array.isArray(deck.slides) ? deck.slides.length + 1 : 6);
+    if (!isFinite(startCount)) startCount = 6;
+    startCount = Math.max(1, Math.min(12, Math.round(startCount)));
+
+    var card = el('div', 'pptx-local-card');
+    var head = el('div', 'pptx-local-head');
+    head.appendChild(el('span', 'pptx-local-kicker', 'LOCAL · PptxGenJS'));
+    head.appendChild(el('span', 'pptx-local-title', 'Slide count · Theme · Export on this device'));
+    card.appendChild(head);
+
+    var controls = el('div', 'pptx-local-controls');
+    var slidesLabel = el('label', 'pptx-mini-field');
+    slidesLabel.appendChild(el('span', '', 'Slide count'));
+    var slidesInput = document.createElement('input');
+    slidesInput.type = 'number';
+    slidesInput.min = '1';
+    slidesInput.max = '12';
+    slidesInput.step = '1';
+    slidesInput.value = String(startCount);
+    slidesInput.inputMode = 'numeric';
+    slidesInput.setAttribute('aria-label', 'Slide count for local export');
+    slidesLabel.appendChild(slidesInput);
+    controls.appendChild(slidesLabel);
+
+    var themeLabel = el('label', 'pptx-mini-field');
+    themeLabel.appendChild(el('span', '', 'Theme'));
+    var themeSelect = document.createElement('select');
+    themeSelect.setAttribute('aria-label', 'Theme for local export');
+    [['proxima', 'Proxima Dark'], ['editorial_light', 'Editorial Light'], ['midnight_tech', 'Midnight Tech'], ['warm_academic', 'Warm Academic'], ['minimal_bold', 'Minimal Bold']].forEach(function (pair) {
+      var option = document.createElement('option');
+      option.value = pair[0];
+      option.textContent = pair[1];
+      if (deck && deck.theme === pair[0]) option.selected = true;
+      themeSelect.appendChild(option);
+    });
+    themeLabel.appendChild(themeSelect);
+    controls.appendChild(themeLabel);
+    card.appendChild(controls);
+
+    var actions = el('div', 'pptx-local-actions');
+    var exportBtn = el('button', 'btn btn-primary btn-small', 'Export .pptx locally');
+    exportBtn.type = 'button';
+    actions.appendChild(exportBtn);
+    card.appendChild(actions);
+
+    var status = el('p', 'local-status');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.hidden = true;
+    card.appendChild(status);
+
+    exportBtn.addEventListener('click', async function () {
+      if (exportBtn.disabled) return;
+      var count = Number(slidesInput.value);
+      if (!Number.isInteger(count) || count < 1 || count > 12) {
+        setLocalStatusNode(status, 'Slide count must be a whole number from 1 to 12.', 'error');
+        slidesInput.focus();
+        return;
+      }
+      if (typeof window.PptxGenJS !== 'function') {
+        setLocalStatusNode(status, 'PptxGenJS did not load. Reload the page and try again.', 'error');
+        return;
+      }
+      exportBtn.disabled = true;
+      var original = exportBtn.textContent;
+      exportBtn.textContent = 'Building .pptx locally…';
+      setLocalStatusNode(status, 'Rendering slides locally with PptxGenJS…', 'loading');
+      try {
+        var mod = await loadLocalPptxModule();
+        var input = deck || result.draft || result.markdown || msg.text || topic;
+        var theme = mod.resolvePptxThemeKey(themeSelect.value);
+        var fileName = mod.pptxFileName(topic);
+        await mod.exportPptxFile(window.PptxGenJS, input, {
+          topic: topic,
+          slideCount: count,
+          theme: theme,
+          fileName: fileName
+        });
+        setLocalStatusNode(status, 'Saved ' + fileName + ' (' + count + ' slides) to your downloads.', 'ok');
+        announce('Exported ' + fileName + ' locally with ' + count + ' slides.');
+        exportBtn.textContent = 'Exported';
+        window.setTimeout(function () { exportBtn.textContent = original; exportBtn.disabled = false; }, 1500);
+      } catch (error) {
+        setLocalStatusNode(status, (error && error.message) || 'Could not export the deck locally.', 'error');
+        exportBtn.textContent = 'Export failed';
+        window.setTimeout(function () { exportBtn.textContent = original; exportBtn.disabled = false; }, 2200);
+      }
+    });
+    return card;
   }
   function extOf(name) {
     var text = String(name || '');
@@ -6268,6 +6422,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var file = msg.file || {};
     var artifacts = Array.isArray(msg.artifacts) ? msg.artifacts : [];
     var cadInfo = cadArtifacts(artifacts);
+    if (!cadInfo) {
+      var inlineScad = (msg.result && typeof msg.result.scad === 'string' && msg.result.scad.trim()) || extractScadFromText(msg.text || '');
+      if (inlineScad) cadInfo = { stl: null, scad: null, inlineScad: inlineScad };
+    }
     if (cadInfo) return buildCadFileCard(msg, artifacts, cadInfo);
     var card = el('div', 'file-card');
     var head = el('div', 'file-head');
@@ -6298,6 +6456,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     } else {
       card.appendChild(el('p', 'file-actions-note', 'This file was saved when it first finished. Ask again to rebuild it.'));
     }
+    if (msg.tool === 'pptx') card.appendChild(buildPptxLocalExport(msg));
     if (file.note) card.appendChild(el('p', 'file-note', file.note));
     var fileQa = buildQaDetails(msg, { markdown: false });
     if (fileQa) card.appendChild(fileQa);
@@ -7019,8 +7178,41 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         actions.appendChild(btn);
       });
       body.appendChild(actions);
+    } else if (hasScadSource()) {
+      body.appendChild(el('p', 'file-actions-note', 'OpenSCAD source found. Use Preview 3D or Compile & Download .stl on this device.'));
     } else {
       body.appendChild(el('p', 'file-actions-note', 'This file was saved when it first finished. Ask again to rebuild it.'));
+    }
+    var localTools = null;
+    var localStatus = null;
+    var localPreviewBtn = null;
+    var localCompileBtn = null;
+    var localCancelBtn = null;
+    if (hasScadSource()) {
+      localTools = el('div', 'cad-local-tools');
+      var localHead = el('div', 'cad-local-head');
+      localHead.appendChild(el('span', 'cad-local-kicker', 'LOCAL · OpenSCAD WASM'));
+      localHead.appendChild(el('span', 'cad-local-title', 'Preview and compile on this device'));
+      localTools.appendChild(localHead);
+      var localActions = el('div', 'cad-local-actions');
+      localPreviewBtn = el('button', 'btn btn-secondary btn-small', 'Preview 3D');
+      localPreviewBtn.type = 'button';
+      localPreviewBtn.setAttribute('aria-label', 'Preview 3D compiled locally from OpenSCAD');
+      localCompileBtn = el('button', 'btn btn-primary btn-small', 'Compile & Download .stl');
+      localCompileBtn.type = 'button';
+      localCancelBtn = el('button', 'btn btn-secondary btn-small', 'Cancel compile');
+      localCancelBtn.type = 'button';
+      localCancelBtn.hidden = true;
+      localActions.appendChild(localPreviewBtn);
+      localActions.appendChild(localCompileBtn);
+      localActions.appendChild(localCancelBtn);
+      localTools.appendChild(localActions);
+      localStatus = el('p', 'local-status');
+      localStatus.setAttribute('role', 'status');
+      localStatus.setAttribute('aria-live', 'polite');
+      localStatus.hidden = true;
+      localTools.appendChild(localStatus);
+      body.appendChild(localTools);
     }
     if (file.note) body.appendChild(el('p', 'file-note', file.note));
     var fileQa = buildQaDetails(msg, { markdown: false });
@@ -7029,16 +7221,137 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var activeViewer = null;
     var collapsed = false;
     var cache = { bytes: null };
+    var localState = { source: '', info: null, controller: null, compiling: null };
 
+    function inlineScadSource() {
+      if (msg.result && typeof msg.result.scad === 'string' && msg.result.scad.trim()) return msg.result.scad.trim();
+      if (typeof cadInfo.inlineScad === 'string' && cadInfo.inlineScad.trim()) return cadInfo.inlineScad.trim();
+      return extractScadFromText(msg.text || '');
+    }
+    function hasScadSource() {
+      return Boolean((cadInfo.scad && cadInfo.scad.url) || inlineScadSource());
+    }
+    function resolveLocalScad() {
+      if (localState.source) return Promise.resolve(localState.source);
+      var inline = inlineScadSource();
+      if (inline) { localState.source = inline; return Promise.resolve(inline); }
+      if (cadInfo.scad && cadInfo.scad.url) {
+        return apiFetch(cadInfo.scad.url, { cache: 'no-store' }).then(function (response) {
+          if (!response || !response.ok) throw new Error('Could not fetch the OpenSCAD source from the server.');
+          return response.text();
+        }).then(function (text) {
+          if (!text || !text.trim()) throw new Error('The OpenSCAD source file is empty.');
+          localState.source = text;
+          return text;
+        });
+      }
+      return Promise.reject(new Error('No OpenSCAD source was found for this card.'));
+    }
+    function localStlFileName() {
+      var sourceName = (cadInfo.scad && cadInfo.scad.name) || name || 'proxima-part.scad';
+      var base = String(sourceName).replace(/\.(scad|stl)$/i, '');
+      base = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'proxima-part';
+      return base + '.stl';
+    }
+    function setLocalBusy(busy) {
+      if (localPreviewBtn) localPreviewBtn.disabled = busy;
+      if (localCompileBtn) localCompileBtn.disabled = busy;
+      if (localCancelBtn) localCancelBtn.hidden = !busy;
+      if (localStatus) localStatus.setAttribute('aria-busy', busy ? 'true' : 'false');
+    }
+    function compileLocalForCard() {
+      if (cache.bytes && localState.info && !localState.compiling) {
+        return Promise.resolve({ bytes: cache.bytes, info: localState.info, cached: true });
+      }
+      if (localState.compiling) return localState.compiling;
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      localState.controller = controller;
+      setLocalBusy(true);
+      setLocalStatusNode(localStatus, 'Compiling OpenSCAD locally in a fresh Web Worker…', 'loading');
+      localState.compiling = loadLocalStlModule().then(function (mod) {
+        return resolveLocalScad().then(function (source) {
+          return mod.compileLocalStl(source, {
+            workerFactory: function () { return new Worker('/js/openscad-worker.js', { type: 'module' }); },
+            signal: controller ? controller.signal : undefined,
+            timeoutMs: 60000
+          });
+        });
+      }).then(function (result) {
+        var raw = result.stl;
+        var buffer = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+        cache.bytes = buffer;
+        localState.info = result;
+        localState.compiling = null;
+        localState.controller = null;
+        setLocalBusy(false);
+        setLocalStatusNode(localStatus, 'Compiled locally · ' + result.triangles + ' triangles · ' + formatBytes(buffer.byteLength) + '.', 'ok');
+        return { bytes: buffer, info: result, cached: false };
+      }).catch(function (error) {
+        localState.compiling = null;
+        localState.controller = null;
+        setLocalBusy(false);
+        throw error;
+      });
+      return localState.compiling;
+    }
+    function updateLoadingLabel(message) {
+      if (!loading) return;
+      var spans = loading.querySelectorAll('span');
+      if (spans && spans.length) spans[spans.length - 1].textContent = message;
+    }
     function stopViewer() {
       var viewer = activeViewer;
       activeViewer = null;
       if (viewer) viewer.dispose();
+      if (localState.controller) {
+        try { localState.controller.abort(); } catch (error) { /* already aborted */ }
+      }
+      localState.compiling = null;
+      setLocalBusy(false);
+    }
+    function startLocalPreview() {
+      if (collapsed || activeViewer) return;
+      if (!hasScadSource()) {
+        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'This card has no OpenSCAD source to compile. Ask again to build the part.');
+        return;
+      }
+      loading.hidden = false;
+      fallback.hidden = true;
+      toolbar.hidden = true;
+      if (root) { root.classList.remove('is-ready', 'is-error'); root.setAttribute('aria-busy', 'true'); }
+      updateLoadingLabel('Compiling OpenSCAD locally…');
+      compileLocalForCard().then(function (result) {
+        if (collapsed || !card.isConnected || activeViewer) return;
+        cache.bytes = result.bytes;
+        activeViewer = createCadViewer({
+          viewport: viewport,
+          stage: stage,
+          toolbar: toolbar,
+          loading: loading,
+          fallback: fallback,
+          hint: hint,
+          wireBtn: wireBtn,
+          resetBtn: resetBtn,
+          cache: cache,
+          fileName: name,
+          stlArt: cadInfo.stl || {},
+          onDispose: function (viewer) { if (activeViewer === viewer) activeViewer = null; }
+        });
+      }).catch(function (error) {
+        if (collapsed || !card.isConnected) return;
+        if (error && error.name === 'AbortError') {
+          showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'Local compile cancelled. Choose Preview 3D to try again.');
+        } else {
+          showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, (error && error.message) || 'Local OpenSCAD compile failed.');
+        }
+        setLocalStatusNode(localStatus, (error && error.name === 'AbortError') ? 'Compile cancelled.' : ((error && error.message) || 'Local OpenSCAD compile failed.'), error && error.name === 'AbortError' ? 'warn' : 'error');
+      });
     }
     function startViewer() {
       if (activeViewer || collapsed) return;
       if (!cadInfo.stl || !cadInfo.stl.url) {
-        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'This card has the OpenSCAD source only, so there is no STL mesh to preview. Download the .scad file and compile it to view the part.');
+        if (hasScadSource()) { startLocalPreview(); return; }
+        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'No STL mesh or OpenSCAD source is available for this card yet. Regenerate the part to preview it.');
         return;
       }
       activeViewer = createCadViewer({
@@ -7082,6 +7395,47 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     resetBtn.addEventListener('click', function () {
       if (activeViewer) activeViewer.resetCamera();
     });
+    if (localPreviewBtn) {
+      localPreviewBtn.addEventListener('click', function () {
+        if (collapsed) { collapseBtn.click(); return; }
+        if (localState.compiling || activeViewer) return;
+        stopViewer();
+        startLocalPreview();
+      });
+    }
+    if (localCompileBtn) {
+      localCompileBtn.addEventListener('click', async function () {
+        if (localCompileBtn.disabled) return;
+        var original = localCompileBtn.textContent;
+        localCompileBtn.textContent = 'Compiling locally…';
+        localCompileBtn.disabled = true;
+        try {
+          var result = await compileLocalForCard();
+          var fileName = localStlFileName();
+          var blob = new Blob([result.bytes], { type: 'model/stl' });
+          saveBlob(blob, fileName);
+          announce('Compiled ' + fileName + ' locally: ' + result.info.triangles + ' triangles.');
+          localCompileBtn.textContent = 'Saved';
+          window.setTimeout(function () { localCompileBtn.textContent = original; localCompileBtn.disabled = false; }, 1500);
+        } catch (error) {
+          if (error && error.name === 'AbortError') {
+            setLocalStatusNode(localStatus, 'Compile cancelled.', 'warn');
+            localCompileBtn.textContent = original;
+            localCompileBtn.disabled = false;
+          } else {
+            setLocalStatusNode(localStatus, (error && error.message) || 'Local OpenSCAD compile failed.', 'error');
+            localCompileBtn.textContent = 'Compile failed';
+            window.setTimeout(function () { localCompileBtn.textContent = original; localCompileBtn.disabled = false; }, 2200);
+          }
+        }
+      });
+    }
+    if (localCancelBtn) {
+      localCancelBtn.addEventListener('click', function () {
+        if (localState.controller) localState.controller.abort();
+        setLocalStatusNode(localStatus, 'Compile cancelled. The OpenSCAD worker was stopped.', 'warn');
+      });
+    }
 
     startViewer();
     return card;

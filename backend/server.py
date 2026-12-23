@@ -848,6 +848,7 @@ _UPLOAD_PATHS = frozenset(
 _HEAVY_PATHS = frozenset(
     {
         "/api/pptx",
+        "/api/pptx/outline",
         "/api/study",
         "/api/model",
         "/api/rewrite",
@@ -1946,6 +1947,48 @@ def vendor_stl_loader() -> FileResponse:
     return _vendor_script("STLLoader.js")
 
 
+def _web_module(filename: str) -> FileResponse:
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", filename) or ".." in filename:
+        raise HTTPException(status_code=404, detail="File not found.")
+    return FileResponse(
+        _web_file("js", filename),
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/js/{filename}", include_in_schema=False)
+def js_module(filename: str) -> FileResponse:
+    return _web_module(filename)
+
+
+def _web_vendor_file(folder: str, filename: str, media_type: str, cache: str) -> FileResponse:
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", filename) or ".." in filename:
+        raise HTTPException(status_code=404, detail="File not found.")
+    return FileResponse(
+        _web_file("vendor", folder, filename),
+        media_type=media_type,
+        headers={"Cache-Control": cache},
+    )
+
+
+@app.get("/vendor/pptxgen/pptxgen.bundle.js", include_in_schema=False)
+def vendor_pptxgen() -> FileResponse:
+    return _web_vendor_file("pptxgen", "pptxgen.bundle.js", "application/javascript", "public, max-age=604800")
+
+
+@app.get("/vendor/openscad/{filename}", include_in_schema=False)
+def vendor_openscad(filename: str) -> FileResponse:
+    lower = filename.lower()
+    if lower.endswith(".wasm"):
+        media = "application/wasm"
+    elif lower.endswith((".mjs", ".js")):
+        media = "application/javascript"
+    else:
+        raise HTTPException(status_code=404, detail="File not found.")
+    return _web_vendor_file("openscad", filename, media, "public, max-age=604800")
+
+
 ALLOWED_PROVIDER_HEADERS = {
     "gemini",
     "openai",
@@ -2019,6 +2062,17 @@ async def api_pptx(req: PptxRequest, request: Request) -> StreamingResponse:
         outcome.badge,
     )
     return StreamingResponse(iter([pptx_bytes]), media_type=PPTX_MIME, headers=headers)
+
+
+@app.post("/api/pptx/outline")
+async def api_pptx_outline(req: PptxRequest, request: Request) -> dict[str, Any]:
+    """Return the structured deck JSON so clients can export locally with PptxGenJS."""
+    mode = _resolve_mode(request)
+    try:
+        outcome = await _execute_pptx(req.topic, req.slide_count, mode, req.theme, build_binary=False)
+    except (AIError, ValidationError) as exc:
+        raise _ai_http_error(exc) from exc
+    return outcome.result
 
 
 @app.post("/api/study")
@@ -4571,6 +4625,7 @@ async def _execute_pptx(
     theme: str | None = None,
     attachment_context: str = "",
     local_skills_context: str = "",
+    build_binary: bool = True,
 ) -> RouteOutcome:
     theme_key = pptx_design.select_theme(topic, theme)
     prompt = _pptx_prompt(topic, count, theme_key)
@@ -4604,11 +4659,13 @@ async def _execute_pptx(
         badge = _local_badge(provider)
         deck = _normalize_deck(extract_json(result.text), topic, count)
         extra = {"badge": badge, "provider": provider, "mode": "web"}
-    if pptx_design._remote_images_enabled():
-        # The optional web image helper uses sync HTTP; keep the event loop free.
-        data = await asyncio.to_thread(lambda: build_deck(deck, topic, count, theme=theme_key))
-    else:
-        data = build_deck(deck, topic, count, theme=theme_key)
+    data = b""
+    if build_binary:
+        if pptx_design._remote_images_enabled():
+            # The optional web image helper uses sync HTTP; keep the event loop free.
+            data = await asyncio.to_thread(lambda: build_deck(deck, topic, count, theme=theme_key))
+        else:
+            data = build_deck(deck, topic, count, theme=theme_key)
     payload = {
         "markdown": f"Built a {count}-slide deck: **{deck.title}**.",
         "title": deck.title,
@@ -4618,9 +4675,11 @@ async def _execute_pptx(
         "theme": theme_key,
         "theme_name": pptx_design.THEMES[theme_key]["name"],
         "layouts": [slide.layout for slide in deck.slides[: max(0, count - 1)]],
+        "deck": deck.model_dump(),
         **extra,
     }
-    return RouteOutcome(payload, [(filename, PPTX_MIME, data)], provider, badge, str(extra.get("route_badge") or ""))
+    artifacts = [(filename, PPTX_MIME, data)] if build_binary else []
+    return RouteOutcome(payload, artifacts, provider, badge, str(extra.get("route_badge") or ""))
 
 
 async def _execute_study(

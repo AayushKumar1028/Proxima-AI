@@ -20,6 +20,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -565,6 +566,69 @@ fn desktop_focus_main(app: AppHandle) {
     show_main_window(&app);
 }
 
+fn safe_download_filename(raw: &str) -> Result<String, String> {
+    let base = raw.replace('\\', "/");
+    let base = base.rsplit('/').next().unwrap_or("").trim();
+    if base.is_empty()
+        || base.len() > 160
+        || base.contains("..")
+        || !base
+            .chars()
+            .all(|ch| ch.is_ascii_graphic() && ch != '"' && ch != '\\')
+    {
+        return Err("That file name is not allowed.".into());
+    }
+    let lower = base.to_ascii_lowercase();
+    let allowed = [".pptx", ".stl", ".scad", ".md", ".txt", ".png", ".svg", ".json"];
+    if !allowed.iter().any(|ext| lower.ends_with(ext)) {
+        return Err("That file type cannot be saved to Downloads.".into());
+    }
+    Ok(base.to_string())
+}
+
+#[tauri::command]
+fn desktop_save_download(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    let name = safe_download_filename(&filename)?;
+    if bytes.is_empty() {
+        return Err("The file is empty.".into());
+    }
+    if bytes.len() > 64 * 1024 * 1024 {
+        return Err("The file is too large to save to Downloads.".into());
+    }
+    let dir = app
+        .path()
+        .download_dir()
+        .map_err(|error| format!("Could not find the Downloads folder: {error}"))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|error| format!("Could not prepare the Downloads folder: {error}"))?;
+    let target = dir.join(&name);
+    std::fs::write(&target, bytes).map_err(|error| format!("Could not write {name}: {error}"))?;
+    Ok(target.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn desktop_open_download(app: AppHandle, filename: String) -> Result<(), String> {
+    let name = safe_download_filename(&filename)?;
+    let dir = app
+        .path()
+        .download_dir()
+        .map_err(|error| format!("Could not find the Downloads folder: {error}"))?;
+    let target = dir.join(&name);
+    if !target.is_file() {
+        return Err(format!("{name} is not in Downloads anymore."));
+    }
+    #[cfg(target_os = "windows")]
+    let spawned = Command::new("cmd")
+        .args(["/C", "start", ""])
+        .arg(&target)
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let spawned = Command::new("open").arg(&target).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let spawned = Command::new("xdg-open").arg(&target).spawn();
+    spawned.map(|_| ()).map_err(|error| format!("Could not open {name}: {error}"))
+}
+
 #[tauri::command]
 fn desktop_set_tray_status(
     status: String,
@@ -679,7 +743,9 @@ pub fn run() {
             provider_sign_out,
             desktop_set_minimize_to_tray,
             desktop_focus_main,
-            desktop_set_tray_status
+            desktop_set_tray_status,
+            desktop_save_download,
+            desktop_open_download
         ])
         .run(tauri::generate_context!())
         .expect("error while running Proxima");

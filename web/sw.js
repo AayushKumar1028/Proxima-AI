@@ -7,7 +7,15 @@ var SHELL = [
   '/icon-512.png',
   '/vendor/three.module.min.js',
   '/vendor/OrbitControls.js',
-  '/vendor/STLLoader.js'
+  '/vendor/STLLoader.js',
+  '/vendor/pptxgen/pptxgen.bundle.js',
+  '/js/local-pptx.js',
+  '/js/local-stl.js',
+  '/js/openscad-worker.js',
+  '/vendor/openscad/openscad.mjs',
+  '/vendor/openscad/openscad-factory.mjs',
+  '/vendor/openscad/core.mjs',
+  '/vendor/openscad/openscad-core.wasm'
 ];
 var RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 var OFFLINE_HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proxima is offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0e;color:#f4f4f0;font-family:system-ui,sans-serif;text-align:center;padding:24px}main{max-width:34rem}h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 10px}p{margin:0;color:#9a9a94;line-height:1.6}code{color:#D97757}</style></head><body><main><h1>Proxima is offline</h1><p>This page is not cached yet. Reconnect to your home Wi-Fi and start the Proxima backend at <code>http://&lt;LAN-IP&gt;:8000</code>, then reload.</p></main></body></html>';

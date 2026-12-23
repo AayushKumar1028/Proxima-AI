@@ -548,7 +548,7 @@ def test_local_skills_reach_research_and_builder_chat_routes(monkeypatch):
 def test_desktop_signed_updater_wiring_and_release_workflow():
     """Updater config, Rust/JS wiring, capabilities, workflow, and docs stay in sync."""
     tauri = json.loads((ROOT / "desktop" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
-    assert tauri["version"] == "1.2.0"
+    assert tauri["version"] == "1.3.0"
     assert tauri["bundle"]["createUpdaterArtifacts"] is True
     updater = tauri["plugins"]["updater"]
     assert updater["endpoints"] == [
@@ -558,7 +558,7 @@ def test_desktop_signed_updater_wiring_and_release_workflow():
     assert "dangerousInsecureTransportProtocol" not in updater
 
     package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
-    assert package["version"] == "1.2.0"
+    assert package["version"] == "1.3.0"
     for dependency in ("@tauri-apps/plugin-updater", "@tauri-apps/plugin-process"):
         assert dependency in package["dependencies"]
     cargo = (ROOT / "desktop" / "src-tauri" / "Cargo.toml").read_text(encoding="utf-8")
@@ -627,7 +627,7 @@ def test_desktop_signed_updater_wiring_and_release_workflow():
     assert "tauri signer generate" in readme
     assert "TAURI_SIGNING_PRIVATE_KEY" in readme
     assert "TAURI_SIGNING_PRIVATE_KEY_PASSWORD" in readme
-    assert "v1.2.0" in readme and "latest.json" in readme
+    assert "v1.3.0" in readme and "latest.json" in readme
     assert "includeUpdaterJson" in readme and "uploadUpdaterJson" in readme
     assert "createUpdaterArtifacts" in readme
 

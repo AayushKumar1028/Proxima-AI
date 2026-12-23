@@ -22,9 +22,18 @@ import {
   requestPermission,
   sendNotification,
 } from "@tauri-apps/plugin-notification";
+import { buildPptxBlob, pptxFileName, resolvePptxThemeKey } from "../../web/js/local-pptx.js";
+import {
+  compileLocalStl,
+  generateLocalPromptScad,
+  generateStandScad,
+  parseStlBytes,
+  validateScadSource,
+} from "../../web/js/local-stl.js";
+import OpenScadWorker from "./workers/openscad-worker.js?worker";
 
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
-const APP_VERSION_FALLBACK = "1.2.0";
+const APP_VERSION_FALLBACK = "1.3.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
 const STORAGE_KEY = "proxima.desktop.backendUrl";
 const FALLBACK_STORAGE_KEY = "proxima.desktop.fallbackUrl";
@@ -160,6 +169,8 @@ const state = {
   onboardingReopen: false,
   wizardStep: 1,
   chat: { messages: [], busy: false, attachments: [], attachmentSeq: 0 },
+  pptx: { last: null, busy: false },
+  model: { busy: false, controller: null, cachedSource: "", cachedBytes: null, cachedInfo: null, viewer: null },
   update: {
     available: null,
     currentVersion: APP_VERSION_FALLBACK,
@@ -333,9 +344,12 @@ const DOM_IDS = {
   pptxForm: "pptx-form",
   pptxTopic: "pptx-topic",
   pptxSlides: "pptx-slides",
+  pptxTheme: "pptx-theme",
+  pptxOutline: "pptx-outline",
   pptxSubmit: "pptx-submit",
   pptxStatus: "pptx-status",
   pptxResult: "pptx-result",
+  pptxModeNote: "pptx-mode-note",
   studyForm: "study-form",
   studyTopic: "study-topic",
   studyCount: "study-count",
@@ -354,8 +368,25 @@ const DOM_IDS = {
   modelLip: "model-lip",
   modelLean: "model-lean",
   modelSubmit: "model-submit",
+  modelHostBtn: "model-host-btn",
+  modelScad: "model-scad",
+  modelScadMeta: "model-scad-meta",
+  modelPreviewBtn: "model-preview-btn",
+  modelCompileBtn: "model-compile-btn",
+  modelCancelBtn: "model-cancel-btn",
+  modelLocalStatus: "model-local-status",
+  modelViewer: "model-viewer",
+  modelViewerStage: "model-viewer-stage",
+  modelViewerReset: "model-viewer-reset",
+  modelViewerWire: "model-viewer-wire",
+  modelViewerMeta: "model-viewer-meta",
+  modelLocalResult: "model-local-result",
   modelStatus: "model-status",
   modelResult: "model-result",
+  localToast: "local-toast",
+  localToastText: "local-toast-text",
+  localToastOpen: "local-toast-open",
+  localToastClose: "local-toast-close",
 };
 
 /* ---- Small helpers ------------------------------------------------------- */
@@ -654,7 +685,12 @@ function persistBackendUrl(url) {
 function backendModeLabel(mode) {
   if (mode === "home") return "HOME LAN";
   if (mode === "tailscale") return "TAILSCALE";
+  if (mode === "local") return "LOCAL ONLY";
   return "OFFLINE";
+}
+
+function isHostConnected() {
+  return state.connection.mode === "home" || state.connection.mode === "tailscale";
 }
 
 function syncTrayConnectionStatus(online) {
@@ -676,53 +712,77 @@ function updateConnectionUI(mode, activeUrl) {
   state.connection.mode = mode;
   const shown = mode === "checking" ? "offline" : mode;
   const label = backendModeLabel(mode);
+  const connected = mode === "home" || mode === "tailscale";
   if (dom.backendMode) {
     dom.backendMode.textContent = label;
     dom.backendMode.dataset.mode = shown;
   }
   if (dom.backendChip) {
     dom.backendChip.dataset.mode = shown;
-    dom.backendChip.dataset.state = mode === "home" || mode === "tailscale" ? "ok" : mode === "checking" ? "idle" : "error";
+    dom.backendChip.dataset.state = connected ? "ok" : mode === "checking" || mode === "local" ? "idle" : "error";
     dom.backendChip.title =
       mode === "home"
         ? `Home LAN: ${activeUrl || state.connection.primaryUrl}`
         : mode === "tailscale"
           ? `Away / Tailscale: ${activeUrl || state.connection.fallbackUrl}`
-          : mode === "checking"
-            ? "Checking host connection…"
-            : "Offline · Host unreachable. Click to retry.";
+          : mode === "local"
+            ? "Local only: no host configured. Local STL, PPTX, skills, and cached chat work offline. Click to check the host."
+            : mode === "checking"
+              ? "Checking host connection…"
+              : "Offline · Host unreachable. Click to retry.";
     dom.backendChip.setAttribute(
       "aria-label",
       mode === "home"
         ? `Connected via Home LAN at ${activeUrl || state.connection.primaryUrl}`
         : mode === "tailscale"
           ? `Connected via Tailscale at ${activeUrl || state.connection.fallbackUrl}`
-          : mode === "checking"
-            ? "Checking host connection"
-            : "Host offline. Click to retry.",
+          : mode === "local"
+            ? "Local only, no host configured. Click to check the host."
+            : mode === "checking"
+              ? "Checking host connection"
+              : "Host offline. Click to retry.",
     );
   }
   if (dom.backendChipUrl) {
     dom.backendChipUrl.textContent =
-      mode === "checking" ? "Checking host…" : mode === "offline" ? "Host unreachable" : activeUrl || state.backendUrl;
+      mode === "checking"
+        ? "Checking host…"
+        : mode === "offline"
+          ? "Host unreachable"
+          : mode === "local"
+            ? "Local tools ready"
+            : activeUrl || state.backendUrl;
   }
   if (dom.rewriteBackendEcho) {
-    dom.rewriteBackendEcho.textContent = activeUrl || (mode === "offline" ? "Offline" : state.backendUrl);
+    dom.rewriteBackendEcho.textContent =
+      activeUrl || (mode === "local" ? "Local only" : mode === "offline" ? "Offline" : state.backendUrl);
   }
-  syncTrayConnectionStatus(mode === "home" || mode === "tailscale");
-  if (mode === "home" || mode === "tailscale") {
+  if (dom.pptxModeNote) {
+    dom.pptxModeNote.textContent = connected
+      ? "Connected to a host: Proxima can ask its AI for a richer outline, then builds the .pptx locally with PptxGenJS."
+      : "Works offline with a local outline. When a host is connected, its AI can supply a richer structured outline.";
+  }
+  if (dom.modelHostBtn) dom.modelHostBtn.hidden = !connected;
+  syncTrayConnectionStatus(connected);
+  if (connected) {
     state.connection.localMode = false;
     state.connection.offlineDismissed = false;
+    hideOfflineBanner();
+  } else if (mode === "local") {
+    state.connection.localMode = false;
     hideOfflineBanner();
   } else if (mode === "offline") {
     if (!state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
   }
 }
-
 function setBackendHealth(health) {
   if (!dom.backendChip) return;
   if (state.connection.mode === "offline" && health !== "ok") {
     dom.backendChip.dataset.state = "error";
+    return;
+  }
+  if (state.connection.mode === "local" && health !== "ok") {
+    dom.backendChip.dataset.state = "idle";
     return;
   }
   dom.backendChip.dataset.state = health;
@@ -804,7 +864,9 @@ function hideBackendBanner() {
 }
 
 function offlineError() {
-  return new Error(`${OFFLINE_MESSAGE}. Local skills and cached chat still work.`);
+  return new Error(
+    `${OFFLINE_MESSAGE}. Local STL, PPTX, skills, and cached chat still work${state.connection.mode === "local" ? " in LOCAL ONLY mode" : ""}.`,
+  );
 }
 
 async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
@@ -876,12 +938,21 @@ async function resolveBackendConnection(options = {}) {
         return { ok: true, url: fallback, mode: "tailscale", version: report.version };
       }
     }
+    const defaultOnly = options.startup === true && !fallback && primary === DEFAULT_BACKEND_URL;
+    if (defaultOnly) {
+      state.connection.localMode = false;
+      state.connection.offlineDismissed = false;
+      setActiveBackendUrl(primary, "local");
+      hideOfflineBanner();
+      syncTrayConnectionStatus(false);
+      return { ok: false, url: primary, mode: "local", version: "" };
+    }
     if (options.showBanner !== false) state.connection.localMode = false;
     state.connection.offlineDismissed = false;
     setActiveBackendUrl(primary, "offline");
     if (options.showBanner !== false) showOfflineBanner();
     if (options.manual && dom.settingsStatus) {
-      setStatus(dom.settingsStatus, `${OFFLINE_MESSAGE}. Check the host, Wi-Fi, or Tailscale, then press Retry.`, "warn");
+      setStatus(dom.settingsStatus, `${OFFLINE_MESSAGE}. Local tools still work. Check the host, Wi-Fi, or Tailscale, then press Retry.`, "warn");
     }
     return { ok: false, url: primary, mode: "offline", version: "" };
   })();
@@ -893,7 +964,6 @@ async function resolveBackendConnection(options = {}) {
     state.connection.checking = false;
   }
 }
-
 async function retryBackendFromBanner(rawUrl, statusNode, button) {
   const checked = validateBackendUrl(rawUrl);
   if (!checked.ok) {
@@ -996,8 +1066,8 @@ async function rawFetch(url, path, options, timeoutMs) {
 }
 
 async function apiFetch(path, options = {}, timeoutMs = 420000) {
-  if (state.connection.mode === "offline") {
-    if (!state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
+  if (state.connection.mode === "offline" || state.connection.mode === "local") {
+    if (state.connection.mode === "offline" && !state.connection.localMode && !state.connection.offlineDismissed) showOfflineBanner();
     throw offlineError();
   }
   const failedUrl = state.backendUrl;
@@ -1786,7 +1856,7 @@ async function testMcpConnection(parsed) {
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "proxima-desktop", version: "1.2.0" },
+          clientInfo: { name: "proxima-desktop", version: APP_VERSION_FALLBACK },
         },
       });
       let response;
@@ -2937,7 +3007,7 @@ function initSettings() {
   if (dom.backendChip) {
     dom.backendChip.style.cursor = "pointer";
     dom.backendChip.addEventListener("click", () => {
-      if (state.connection.mode === "offline") retryOfflineConnection();
+      if (state.connection.mode === "offline" || state.connection.mode === "local") retryOfflineConnection();
     });
   }
   if (dom.routingReset) dom.routingReset.addEventListener("click", resetAllRoutes);
@@ -2977,8 +3047,18 @@ function workLocally() {
   state.connection.localMode = true;
   state.connection.offlineDismissed = true;
   hideOfflineBanner();
+  if (dom.backendMode) {
+    dom.backendMode.textContent = "LOCAL ONLY";
+    dom.backendMode.dataset.mode = "local";
+  }
+  if (dom.backendChip) {
+    dom.backendChip.dataset.mode = "local";
+    dom.backendChip.dataset.state = "idle";
+    dom.backendChip.title = "Local only: local STL, PPTX, skills, and cached chat work offline. Click to check the host.";
+  }
+  if (dom.backendChipUrl) dom.backendChipUrl.textContent = "Local tools ready";
   chatComposerStatus(
-    "Working locally. Cached chat and private skills stay available. Click OFFLINE in the header to retry when the host is reachable.",
+    "Working locally. Cached chat, private skills, local STL, and PPTX tools stay available. Click LOCAL ONLY in the header to retry when the host is reachable.",
     "info",
     7000,
   );
@@ -3558,7 +3638,235 @@ function renderSavedCard(container, info) {
   container.hidden = false;
 }
 
-/* ---- PowerPoint download ------------------------------------------------- */
+/* ---- Local toast + downloads --------------------------------------------- */
+
+let localToastTimer = null;
+
+function showLocalToast(message, options = {}) {
+  if (!dom.localToast || !dom.localToastText) return;
+  clearTimeout(localToastTimer);
+  dom.localToastText.textContent = message;
+  const openButton = dom.localToastOpen;
+  const opener = typeof options.open === "function" ? options.open : null;
+  if (openButton) {
+    openButton.hidden = !opener;
+    openButton.onclick = opener
+      ? async () => {
+          openButton.disabled = true;
+          try {
+            await opener();
+          } catch (error) {
+            dom.localToastText.textContent = errorText(error);
+          } finally {
+            openButton.disabled = false;
+          }
+        }
+      : null;
+  }
+  dom.localToast.hidden = false;
+  localToastTimer = setTimeout(() => {
+    if (dom.localToast) dom.localToast.hidden = true;
+  }, options.duration || 9000);
+}
+
+function hideLocalToast() {
+  clearTimeout(localToastTimer);
+  if (dom.localToast) dom.localToast.hidden = true;
+}
+
+async function saveBytesToDownloads(filename, bytes) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  if (!isTauriRuntime()) {
+    throw new Error("Downloads saving is only available in the desktop app. Use the download button instead.");
+  }
+  const target = await invoke("desktop_save_download", {
+    filename,
+    bytes: Array.from(data),
+  });
+  return target;
+}
+
+async function saveBytesWithDialog(filename, bytes, label = "file") {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  const target = await save({
+    title: `Save ${filename}`,
+    defaultPath: filename,
+    filters: dialogFilters(label, extOf(filename)),
+  });
+  if (!target) return "";
+  await writeFile(target, data);
+  return target;
+}
+
+function downloadBytesInBrowser(filename, bytes, mime = "application/octet-stream") {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  const blob = new Blob([data], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/* ---- PowerPoint (local PptxGenJS) ---------------------------------------- */
+
+let pptxGenPromise = null;
+
+async function loadPptxGenJS() {
+  if (!pptxGenPromise) {
+    pptxGenPromise = import("pptxgenjs")
+      .then((mod) => mod.default || mod)
+      .catch((error) => {
+        pptxGenPromise = null;
+        throw error;
+      });
+  }
+  return pptxGenPromise;
+}
+
+async function fetchHostPptxOutline(topic, slides, theme) {
+  if (!isHostConnected()) return null;
+  try {
+    const body = { topic, slide_count: slides };
+    if (theme && theme !== "proxima") body.theme = theme;
+    const response = await apiFetch(
+      "/api/pptx/outline",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      },
+      45000,
+    );
+    const data = await response.json();
+    if (data && data.deck && typeof data.deck === "object") return data.deck;
+    return data && Array.isArray(data.slides) ? data : null;
+  } catch {
+    // Host AI outlines are optional; local deterministic outlines always work.
+    return null;
+  }
+}
+
+async function buildLocalPptxDeck({ topic, slides, theme, outline = "" }) {
+  const PptxGenJS = await loadPptxGenJS();
+  const cleanOutline = String(outline || "").trim();
+  let input = cleanOutline || topic;
+  let source = cleanOutline ? "Pasted outline" : "Local outline";
+  if (!cleanOutline) {
+    const hostDeck = await fetchHostPptxOutline(topic, slides, theme);
+    if (hostDeck) {
+      input = hostDeck;
+      source = "Host AI outline";
+    }
+  }
+  const result = await buildPptxBlob(PptxGenJS, input, {
+    topic,
+    slideCount: slides,
+    theme,
+    fileName: pptxFileName(topic),
+  });
+  return { ...result, source };
+}
+
+function renderPptxLocalResult(result) {
+  const { blob, fileName, deck, theme, slideCount, source } = result;
+  dom.pptxResult.replaceChildren();
+  dom.pptxResult.hidden = false;
+
+  const head = htmlEl("div", "local-result-head");
+  const copy = htmlEl("div");
+  copy.appendChild(htmlEl("p", "saved-kicker", "LOCAL · PptxGenJS"));
+  copy.appendChild(htmlEl("h3", "local-result-title", deck?.title || "PowerPoint deck"));
+  const meta = htmlEl("div", "saved-meta");
+  [
+    `${slideCount} slide${slideCount === 1 ? "" : "s"}`,
+    theme?.name || deck?.theme || "Proxima",
+    formatBytes(blob.size),
+    source,
+  ].forEach((text) => meta.appendChild(htmlEl("span", "", text)));
+  copy.appendChild(meta);
+  head.append(htmlEl("span", "saved-icon", "P"), copy);
+  dom.pptxResult.appendChild(head);
+
+  const actions = htmlEl("div", "local-result-actions");
+  let bytesPromise = null;
+  const getBytes = () => {
+    if (!bytesPromise) bytesPromise = blob.arrayBuffer().then((buffer) => new Uint8Array(buffer));
+    return bytesPromise;
+  };
+
+  const downloads = htmlEl("button", "btn btn-primary", "Save to Downloads");
+  downloads.type = "button";
+  downloads.addEventListener("click", async () => {
+    setActionBusy(downloads, true, "Saving to Downloads…");
+    try {
+      const bytes = await getBytes();
+      await saveBytesToDownloads(fileName, bytes);
+      showLocalToast("Saved to Downloads · Open File", {
+        open: () => invoke("desktop_open_download", { filename: fileName }),
+      });
+      setStatus(dom.pptxStatus, `Saved ${fileName} to Downloads.`, "ok");
+    } catch (error) {
+      setStatus(dom.pptxStatus, errorText(error), "error");
+    } finally {
+      setActionBusy(downloads, false);
+    }
+  });
+  actions.appendChild(downloads);
+
+  const saveAs = htmlEl("button", "btn btn-secondary", "Save .pptx…");
+  saveAs.type = "button";
+  saveAs.addEventListener("click", async () => {
+    setActionBusy(saveAs, true, "Saving…");
+    try {
+      const bytes = await getBytes();
+      const target = await saveBytesWithDialog(fileName, bytes, "PowerPoint deck");
+      if (!target) {
+        setStatus(dom.pptxStatus, "Save cancelled. The deck is still ready above.", "info");
+        return;
+      }
+      setStatus(dom.pptxStatus, `Saved ${baseName(target)}.`, "ok");
+      renderSavedCard(dom.pptxResult, {
+        icon: "doc",
+        kicker: "Saved to disk · via writeFile",
+        path: target,
+        meta: [`${slideCount} slides`, formatBytes(blob.size), theme?.name || "Proxima", source],
+        note: "Built locally with PptxGenJS. No Python or LibreOffice was needed.",
+      });
+    } catch (error) {
+      setStatus(dom.pptxStatus, errorText(error), "error");
+    } finally {
+      setActionBusy(saveAs, false);
+    }
+  });
+  actions.appendChild(saveAs);
+
+  const download = htmlEl("button", "btn btn-secondary", "Download .pptx");
+  download.type = "button";
+  download.addEventListener("click", async () => {
+    const bytes = await getBytes();
+    downloadBytesInBrowser(
+      fileName,
+      bytes,
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    );
+    setStatus(dom.pptxStatus, `Downloaded ${fileName}.`, "ok");
+  });
+  actions.appendChild(download);
+  dom.pptxResult.appendChild(actions);
+
+  dom.pptxResult.appendChild(
+    htmlEl(
+      "p",
+      "local-result-note",
+      "Built on this computer with PptxGenJS. Works offline with no Python, LibreOffice, or host backend.",
+    ),
+  );
+}
 
 async function handlePptxSubmit(event) {
   event.preventDefault();
@@ -3567,6 +3875,8 @@ async function handlePptxSubmit(event) {
   if (!form.reportValidity()) return;
   const topic = dom.pptxTopic.value.trim();
   const slides = Number(dom.pptxSlides.value);
+  const theme = dom.pptxTheme ? resolvePptxThemeKey(dom.pptxTheme.value) : "proxima";
+  const outline = dom.pptxOutline ? dom.pptxOutline.value : "";
   const formError = (message, field) => {
     setStatus(dom.pptxStatus, message, "error");
     if (field) field.focus();
@@ -3577,66 +3887,34 @@ async function handlePptxSubmit(event) {
   }
 
   dom.pptxResult.hidden = true;
-  setBusy(dom.pptxSubmit, true, "Building deck…");
-  setStatus(dom.pptxStatus, "Asking the backend for a deck and waiting for the slides…", "loading", { spinner: true });
+  state.pptx.busy = true;
+  setBusy(dom.pptxSubmit, true, "Building .pptx locally…");
+  const connected = isHostConnected();
+  setStatus(
+    dom.pptxStatus,
+    connected && !outline.trim()
+      ? "Building a slide outline on the host, then rendering the .pptx locally with PptxGenJS…"
+      : "Rendering the .pptx locally with PptxGenJS…",
+    "loading",
+    { spinner: true },
+  );
   try {
-    const response = await apiFetch("/api/pptx", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/vnd.openxmlformats-officedocument.presentationml.presentation, application/json",
-      },
-      body: JSON.stringify({ topic, slide_count: slides }),
-    });
-    const contentType = (response.headers.get("content-type") || "").toLowerCase();
-    if (contentType.includes("application/json")) {
-      let data = null;
-      try {
-        data = await response.json();
-      } catch {
-        /* Fall through to the generic message. */
-      }
-      throw new Error(extractDetail(data) || "The backend returned JSON instead of a .pptx file.");
-    }
-    const buffer = await response.arrayBuffer();
-    if (!buffer || buffer.byteLength < 4) throw new Error("The backend returned an empty file.");
-
-    const fallback = `${slugify(topic, "proxima-deck")}.pptx`;
-    let defaultName = filenameFromHeaders(response.headers, fallback);
-    if (!/\.pptx$/i.test(defaultName)) defaultName = `${defaultName}.pptx`;
-    const provider = response.headers.get("x-proxima-provider") || "";
-    const badge = response.headers.get("x-proxima-badge") || "";
-    const slideCount = response.headers.get("x-proxima-slides") || String(slides);
-
-    setStatus(dom.pptxStatus, `Deck ready (${formatBytes(buffer.byteLength)}). Choose where to save it.`, "loading", { spinner: true });
-    const target = await save({
-      title: "Save PowerPoint deck",
-      defaultPath: defaultName,
-      filters: dialogFilters("PowerPoint deck", "pptx"),
-    });
-    if (!target) {
-      setStatus(dom.pptxStatus, "Save cancelled. The deck was not written to disk.", "info");
-      return;
-    }
-    await writeFile(target, new Uint8Array(buffer));
-    setStatus(dom.pptxStatus, `Saved ${baseName(target)}.`, "ok");
-    renderSavedCard(dom.pptxResult, {
-      icon: "doc",
-      kicker: "Saved to disk · via writeFile",
-      path: target,
-      meta: [`${slideCount} slides`, formatBytes(buffer.byteLength), badge || providerLabel(provider) || "Proxima backend"],
-      note: "The deck was written straight to the file you chose. Nothing stays in a browser download folder.",
-    });
+    const result = await buildLocalPptxDeck({ topic, slides, theme, outline });
+    state.pptx.last = result;
+    setStatus(dom.pptxStatus, `Deck ready (${formatBytes(result.blob.size)}). Save it to Downloads or choose a folder.`, "ok");
+    renderPptxLocalResult(result);
     notifyBackgroundJobFinished("/pptx", { route: "pptx" }).catch(() => {});
   } catch (error) {
     setStatus(dom.pptxStatus, errorText(error), "error");
   } finally {
+    state.pptx.busy = false;
     setBusy(dom.pptxSubmit, false);
   }
 }
 
 function initPptx() {
   dom.pptxForm.addEventListener("submit", handlePptxSubmit);
+  if (dom.localToastClose) dom.localToastClose.addEventListener("click", hideLocalToast);
 }
 
 /* ---- Study kit download -------------------------------------------------- */
@@ -3839,7 +4117,7 @@ function initStudy() {
   dom.studyForm.addEventListener("submit", handleStudySubmit);
 }
 
-/* ---- 3D part download ---------------------------------------------------- */
+/* ---- 3D part: local OpenSCAD WASM --------------------------------------- */
 
 const MODEL_FIELDS = [
   { key: "width", domKey: "modelWidth", label: "Width", min: 30, max: 400, unit: "mm" },
@@ -3867,110 +4145,482 @@ function syncModelMode() {
   dom.modelPrompt.required = !dimsMode;
 }
 
+function readModelDimensions() {
+  const payload = {};
+  for (const field of MODEL_FIELDS) {
+    const input = dom[field.domKey];
+    const raw = input.value.trim();
+    const value = Number(raw);
+    if (raw === "" || !Number.isFinite(value) || value < field.min || value > field.max) {
+      const error = new Error(`${field.label} must be a number from ${field.min} to ${field.max} ${field.unit}.`);
+      error.field = input;
+      throw error;
+    }
+    payload[field.key] = value;
+  }
+  return payload;
+}
+
+let threePromise = null;
+
+async function loadThree() {
+  if (!threePromise) {
+    threePromise = Promise.all([
+      import("three"),
+      import("three/addons/controls/OrbitControls.js"),
+      import("three/addons/loaders/STLLoader.js"),
+    ])
+      .then(([THREE, controls, loader]) => ({
+        THREE,
+        OrbitControls: controls.OrbitControls,
+        STLLoader: loader.STLLoader,
+      }))
+      .catch((error) => {
+        threePromise = null;
+        throw error;
+      });
+  }
+  return threePromise;
+}
+
+async function createStlViewer(container, bytes) {
+  const { THREE, OrbitControls, STLLoader } = await loadThree();
+  container.replaceChildren();
+  const width = Math.max(container.clientWidth || 0, 320);
+  const height = Math.max(container.clientHeight || 0, 260);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(width, height);
+  renderer.domElement.style.width = "100%";
+  renderer.domElement.style.height = "100%";
+  renderer.domElement.style.display = "block";
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100000);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+  keyLight.position.set(120, 180, 160);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xffd9c7, 0.85);
+  fillLight.position.set(-140, 80, -120);
+  scene.add(fillLight);
+
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const geometry = new STLLoader().parse(buffer);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  const size = new THREE.Vector3();
+  if (geometry.boundingBox) geometry.boundingBox.getSize(size);
+  geometry.center();
+  const radius = Math.max(size.x, size.y, size.z, 1);
+  const vertical = Math.max(size.z, 1);
+
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xd97757,
+    roughness: 0.52,
+    metalness: 0.18,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.rotation.x = -Math.PI / 2;
+  scene.add(mesh);
+
+  const grid = new THREE.GridHelper(radius * 5, 20, 0x4a453f, 0x2a2724);
+  grid.position.y = -vertical / 2;
+  scene.add(grid);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.minDistance = radius * 0.45;
+  controls.maxDistance = radius * 8;
+
+  const resetCamera = () => {
+    camera.position.set(radius * 1.15, radius * 1.05, radius * 1.5);
+    camera.near = Math.max(0.01, radius / 200);
+    camera.far = radius * 200;
+    camera.updateProjectionMatrix();
+    controls.target.set(0, 0, 0);
+    controls.update();
+  };
+  resetCamera();
+
+  const resize = () => {
+    const nextWidth = Math.max(container.clientWidth || 0, 320);
+    const nextHeight = Math.max(container.clientHeight || 0, 260);
+    camera.aspect = nextWidth / nextHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nextWidth, nextHeight);
+  };
+  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+  if (observer) observer.observe(container);
+
+  let running = true;
+  let frame = 0;
+  const renderLoop = () => {
+    if (!running) return;
+    frame = requestAnimationFrame(renderLoop);
+    controls.update();
+    renderer.render(scene, camera);
+  };
+  renderLoop();
+
+  return {
+    resetCamera,
+    setWireframe(enabled) {
+      material.wireframe = Boolean(enabled);
+    },
+    dispose() {
+      running = false;
+      cancelAnimationFrame(frame);
+      if (observer) observer.disconnect();
+      controls.dispose();
+      geometry.dispose();
+      material.dispose();
+      renderer.dispose();
+      container.replaceChildren();
+    },
+  };
+}
+
+function disposeModelViewer() {
+  if (state.model.viewer) {
+    try {
+      state.model.viewer.dispose();
+    } catch {
+      /* viewer may already be gone */
+    }
+    state.model.viewer = null;
+  }
+  if (dom.modelViewer) dom.modelViewer.hidden = true;
+}
+
+function invalidateModelOutput() {
+  disposeModelViewer();
+  if (dom.modelLocalResult) dom.modelLocalResult.hidden = true;
+  if (dom.modelScadMeta) dom.modelScadMeta.textContent = "LOCAL · edited";
+}
+
+function setModelBusy(busy) {
+  state.model.busy = busy;
+  [dom.modelPreviewBtn, dom.modelCompileBtn, dom.modelHostBtn].forEach((button) => {
+    if (!button) return;
+    if (busy) setBusy(button, true, "Compiling…");
+    else setBusy(button, false);
+  });
+  if (dom.modelSubmit) dom.modelSubmit.disabled = busy;
+  if (dom.modelCancelBtn) dom.modelCancelBtn.hidden = !busy;
+}
+
+function currentModelSource() {
+  return dom.modelScad ? dom.modelScad.value : "";
+}
+
+async function compileModelSource() {
+  const source = currentModelSource();
+  if (!source.trim()) {
+    throw new Error("Build a part or paste OpenSCAD source first.");
+  }
+  if (state.model.cachedSource === source && state.model.cachedBytes) {
+    return { bytes: state.model.cachedBytes, info: state.model.cachedInfo, cached: true };
+  }
+  const controller = new AbortController();
+  state.model.controller = controller;
+  try {
+    const result = await compileLocalStl(source, {
+      workerFactory: () => new OpenScadWorker(),
+      signal: controller.signal,
+      timeoutMs: 60000,
+    });
+    const info = {
+      triangles: result.triangles,
+      size: result.stl.byteLength,
+      extents: result.extents || [],
+      format: result.format || "binary",
+    };
+    state.model.cachedSource = source;
+    state.model.cachedBytes = result.stl;
+    state.model.cachedInfo = info;
+    if (dom.modelScadMeta) {
+      dom.modelScadMeta.textContent = `LOCAL · ${info.triangles} triangles · ${formatBytes(info.size)}`;
+    }
+    return { bytes: result.stl, info, cached: false };
+  } finally {
+    if (state.model.controller === controller) state.model.controller = null;
+  }
+}
+
+function modelFileName() {
+  const base = state.model.fileName || "proxima-part.stl";
+  return /\.stl$/i.test(base) ? base : `${base}.stl`;
+}
+
+function renderModelLocalResult({ fileName, target, bytes, info, where }) {
+  dom.modelLocalResult.replaceChildren();
+  dom.modelLocalResult.hidden = false;
+  const row = htmlEl("div", "local-result-head");
+  const copy = htmlEl("div");
+  copy.appendChild(htmlEl("p", "saved-kicker", where === "downloads" ? "Saved to Downloads · Open File" : "LOCAL · OpenSCAD WASM"));
+  copy.appendChild(htmlEl("h3", "local-result-title", fileName));
+  const meta = htmlEl("div", "saved-meta");
+  [
+    info ? `${info.triangles} triangles` : "",
+    formatBytes(bytes.byteLength),
+    info && info.extents && info.extents.length ? `${info.extents.join(" × ")} mm` : "",
+    "Local WebAssembly",
+  ]
+    .filter(Boolean)
+    .forEach((text) => meta.appendChild(htmlEl("span", "", text)));
+  copy.appendChild(meta);
+  if (target) copy.appendChild(htmlEl("p", "saved-path", target));
+  row.append(htmlEl("span", "saved-icon", "3D"), copy);
+  dom.modelLocalResult.appendChild(row);
+  const actions = htmlEl("div", "local-result-actions");
+  const open = htmlEl("button", "btn btn-secondary btn-small", "Open File");
+  open.type = "button";
+  open.hidden = where !== "downloads";
+  open.addEventListener("click", async () => {
+    try {
+      await invoke("desktop_open_download", { filename: fileName });
+    } catch (error) {
+      setStatus(dom.modelLocalStatus, errorText(error), "error");
+    }
+  });
+  const again = htmlEl("button", "btn btn-secondary btn-small", "Save to Downloads");
+  again.type = "button";
+  again.addEventListener("click", async () => {
+    try {
+      const saved = await saveBytesToDownloads(fileName, bytes);
+      renderModelLocalResult({ fileName, target: saved, bytes, info, where: "downloads" });
+      showLocalToast("Saved to Downloads · Open File", {
+        open: () => invoke("desktop_open_download", { filename: fileName }),
+      });
+      setStatus(dom.modelLocalStatus, `Saved ${fileName} to Downloads.`, "ok");
+    } catch (error) {
+      setStatus(dom.modelLocalStatus, errorText(error), "error");
+    }
+  });
+  actions.append(open, again);
+  dom.modelLocalResult.appendChild(actions);
+  dom.modelLocalResult.appendChild(
+    htmlEl(
+      "p",
+      "local-result-note",
+      "Compiled on this computer in a fresh OpenSCAD WASM Web Worker. No OpenSCAD install or host backend was needed.",
+    ),
+  );
+}
+
+async function handleModelPreview() {
+  if (state.model.busy) return;
+  setModelBusy(true);
+  setStatus(dom.modelLocalStatus, "Compiling OpenSCAD locally in a fresh Web Worker…", "loading", { spinner: true });
+  try {
+    const { bytes, info } = await compileModelSource();
+    if (!bytes || !bytes.byteLength) throw new Error("The OpenSCAD worker returned an empty STL mesh.");
+    dom.modelViewer.hidden = false;
+    try {
+      disposeModelViewer();
+      dom.modelViewer.hidden = false;
+      state.model.viewer = await createStlViewer(dom.modelViewerStage, bytes);
+    } catch (previewError) {
+      disposeModelViewer();
+      setStatus(
+        dom.modelLocalStatus,
+        `STL compiled (${info.triangles} triangles), but 3D preview needs WebGL in this window. You can still download the STL.`,
+        "warn",
+      );
+      return;
+    }
+    const extents = info.extents && info.extents.length ? ` · ${info.extents.join(" × ")} mm` : "";
+    if (dom.modelViewerMeta) dom.modelViewerMeta.textContent = `${info.triangles} triangles${extents}`;
+    setStatus(
+      dom.modelLocalStatus,
+      `3D preview ready (${info.triangles} triangles, ${formatBytes(bytes.byteLength)}). Drag to orbit, scroll to zoom.`,
+      "ok",
+    );
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      setStatus(dom.modelLocalStatus, "Compile cancelled. No worker is still running.", "info");
+    } else {
+      setStatus(dom.modelLocalStatus, errorText(error), "error");
+    }
+  } finally {
+    setModelBusy(false);
+  }
+}
+
+async function handleModelCompile() {
+  if (state.model.busy) return;
+  setModelBusy(true);
+  setStatus(dom.modelLocalStatus, "Compiling OpenSCAD locally in a fresh Web Worker…", "loading", { spinner: true });
+  try {
+    const { bytes, info } = await compileModelSource();
+    const fileName = modelFileName();
+    if (isTauriRuntime()) {
+      let target = "";
+      let usedDownloads = true;
+      try {
+        target = await saveBytesToDownloads(fileName, bytes);
+      } catch (downloadError) {
+        usedDownloads = false;
+        target = await saveBytesWithDialog(fileName, bytes, "STL 3D model");
+        if (!target) {
+          setStatus(dom.modelLocalStatus, "Save cancelled. The STL was compiled but was not written to disk.", "info");
+          return;
+        }
+      }
+      setStatus(dom.modelLocalStatus, `STL ready and saved to ${target || "Downloads"}.`, "ok");
+      renderModelLocalResult({ fileName, target, bytes, info, where: usedDownloads ? "downloads" : "dialog" });
+      if (usedDownloads) {
+        showLocalToast("Saved to Downloads · Open File", {
+          open: () => invoke("desktop_open_download", { filename: fileName }),
+        });
+      }
+    } else {
+      downloadBytesInBrowser(fileName, bytes, "model/stl");
+      setStatus(dom.modelLocalStatus, `Downloaded ${fileName} (${formatBytes(bytes.byteLength)}).`, "ok");
+      renderModelLocalResult({ fileName, target: "", bytes, info, where: "browser" });
+    }
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      setStatus(dom.modelLocalStatus, "Compile cancelled. No worker is still running.", "info");
+    } else {
+      setStatus(dom.modelLocalStatus, errorText(error), "error");
+    }
+  } finally {
+    setModelBusy(false);
+  }
+}
+
 async function handleModelSubmit(event) {
   event.preventDefault();
-  if (dom.modelSubmit.disabled) return;
+  if (state.model.busy) return;
   const mode = modelMode();
   if (!dom.modelForm.reportValidity()) return;
-
-  let payload;
-  let fallbackName;
-  if (mode === "prompt") {
-    const prompt = dom.modelPrompt.value.trim();
-    if (!prompt) {
-      setStatus(dom.modelStatus, "Describe the part you want OpenSCAD to build.", "error");
-      dom.modelPrompt.focus();
-      return;
-    }
-    payload = { prompt };
-    fallbackName = "proxima-part.stl";
-  } else {
-    payload = {};
-    for (const field of MODEL_FIELDS) {
-      const input = dom[field.domKey];
-      const raw = input.value.trim();
-      const value = Number(raw);
-      if (raw === "" || !Number.isFinite(value) || value < field.min || value > field.max) {
-        setStatus(
-          dom.modelStatus,
-          `${field.label} must be a number from ${field.min} to ${field.max} ${field.unit}.`,
-          "error",
-        );
-        input.focus();
+  try {
+    let scad = "";
+    if (mode === "prompt") {
+      const prompt = dom.modelPrompt.value.trim();
+      if (!prompt) {
+        setStatus(dom.modelLocalStatus, "Describe the part you want to build.", "error");
+        dom.modelPrompt.focus();
         return;
       }
-      payload[field.key] = value;
+      scad = generateLocalPromptScad(prompt);
+      state.model.fileName = `${slugify(prompt, "proxima-part")}.stl`;
+    } else {
+      const payload = readModelDimensions();
+      scad = generateStandScad(payload);
+      state.model.fileName = `proxima-stand-${payload.width}x${payload.depth}x${payload.height}.stl`;
     }
-    fallbackName = `proxima-stand-${payload.width}x${payload.depth}x${payload.height}.stl`;
-  }
-
-  dom.modelResult.hidden = true;
-  setBusy(dom.modelSubmit, true, mode === "prompt" ? "Designing part…" : "Compiling STL…");
-  setStatus(
-    dom.modelStatus,
-    mode === "prompt"
-      ? "Designing the part and compiling the STL on the backend…"
-      : "Sending the dimensions to OpenSCAD on the backend…",
-    "loading",
-    { spinner: true },
-  );
-  try {
-    const response = await apiFetch("/api/model", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "model/stl, application/octet-stream, application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-    const contentType = (response.headers.get("content-type") || "").toLowerCase();
-    if (contentType.includes("application/json")) {
-      let data = null;
-      try {
-        data = await response.json();
-      } catch {
-        /* Fall through to the generic message. */
-      }
-      throw new Error(extractDetail(data) || "The backend returned JSON instead of an STL file.");
-    }
-    const buffer = await response.arrayBuffer();
-    if (!buffer || buffer.byteLength === 0) throw new Error("The backend returned an empty STL file.");
-
-    let defaultName = filenameFromHeaders(response.headers, fallbackName);
-    if (!/\.stl$/i.test(defaultName)) defaultName = `${defaultName}.stl`;
-    const triangles = response.headers.get("x-proxima-triangles") || "";
-    const provider = response.headers.get("x-proxima-provider") || "";
-    const badge = response.headers.get("x-proxima-badge") || "";
-
-    setStatus(dom.modelStatus, `STL ready (${formatBytes(buffer.byteLength)}). Choose where to save it.`, "loading", { spinner: true });
-    const target = await save({
-      title: "Save STL part",
-      defaultPath: defaultName,
-      filters: dialogFilters("STL 3D model", "stl"),
-    });
-    if (!target) {
-      setStatus(dom.modelStatus, "Save cancelled. The STL was not written to disk.", "info");
-      return;
-    }
-    await writeFile(target, new Uint8Array(buffer));
-    setStatus(dom.modelStatus, `Saved ${baseName(target)}.`, "ok");
-    renderSavedCard(dom.modelResult, {
-      icon: "cube",
-      kicker: "Saved to disk · via writeFile",
-      path: target,
-      meta: [
-        triangles ? `${triangles} triangles` : "",
-        formatBytes(buffer.byteLength),
-        mode === "prompt" ? badge || providerLabel(provider) || "Proxima backend" : "OpenSCAD template",
-        "in millimetres",
-      ],
-      note: "OpenSCAD compiled the part and deleted the temporary .scad and .stl files on the backend.",
-    });
-    notifyBackgroundJobFinished("/cad", { route: "model" }).catch(() => {});
+    scad = validateScadSource(scad);
+    dom.modelScad.value = scad;
+    state.model.cachedSource = "";
+    state.model.cachedBytes = null;
+    state.model.cachedInfo = null;
+    invalidateModelOutput();
+    if (dom.modelResult) dom.modelResult.hidden = true;
+    if (dom.modelStatus) dom.modelStatus.hidden = true;
+    if (dom.modelScadMeta) dom.modelScadMeta.textContent = "LOCAL · ready";
+    setStatus(
+      dom.modelLocalStatus,
+      "OpenSCAD source ready. Choose Preview 3D, or Compile & Download .stl to build it on this computer.",
+      "ok",
+    );
   } catch (error) {
-    setStatus(dom.modelStatus, errorText(error), "error");
+    if (error && error.field) {
+      setStatus(dom.modelLocalStatus, error.message, "error");
+      error.field.focus();
+    } else {
+      setStatus(dom.modelLocalStatus, errorText(error), "error");
+    }
+  }
+}
+
+async function handleHostModel() {
+  if (!isHostConnected()) {
+    setStatus(dom.modelLocalStatus, "Connect to a host first. Local OpenSCAD WASM works offline.", "info");
+    return;
+  }
+  const mode = modelMode();
+  let payload;
+  let fallbackName;
+  try {
+    if (mode === "prompt") {
+      const prompt = dom.modelPrompt.value.trim();
+      if (!prompt) {
+        setStatus(dom.modelLocalStatus, "Describe the part first.", "error");
+        dom.modelPrompt.focus();
+        return;
+      }
+      payload = { prompt };
+      fallbackName = "proxima-part.stl";
+    } else {
+      payload = readModelDimensions();
+      fallbackName = `proxima-stand-${payload.width}x${payload.depth}x${payload.height}.stl`;
+    }
+  } catch (error) {
+    setStatus(dom.modelLocalStatus, errorText(error), "error");
+    if (error && error.field) error.field.focus();
+    return;
+  }
+  setModelBusy(true);
+  setStatus(dom.modelLocalStatus, "Asking the connected host for OpenSCAD…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch(
+      "/api/model",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "model/stl, application/octet-stream, application/json" },
+        body: JSON.stringify(payload),
+      },
+      180000,
+    );
+    const buffer = await response.arrayBuffer();
+    if (!buffer || buffer.byteLength === 0) throw new Error("The host returned an empty STL file.");
+    const bytes = new Uint8Array(buffer);
+    const info = parseStlBytes(bytes);
+    const headerName = filenameFromHeaders(response.headers, fallbackName);
+    const fileName = /\.stl$/i.test(headerName) ? headerName : `${headerName}.stl`;
+    state.model.cachedSource = "";
+    state.model.cachedBytes = null;
+    state.model.cachedInfo = null;
+    state.model.fileName = fileName;
+    disposeModelViewer();
+    dom.modelViewer.hidden = false;
+    try {
+      state.model.viewer = await createStlViewer(dom.modelViewerStage, bytes);
+      if (dom.modelViewerMeta) dom.modelViewerMeta.textContent = `${info.triangles} triangles · host OpenSCAD`;
+    } catch {
+      disposeModelViewer();
+    }
+    setStatus(
+      dom.modelLocalStatus,
+      `Host OpenSCAD returned ${info.triangles} triangles (${formatBytes(bytes.byteLength)}). Choose where to save it.`,
+      "ok",
+    );
+    const target = await saveBytesWithDialog(fileName, bytes, "STL 3D model");
+    if (target) {
+      renderSavedCard(dom.modelResult, {
+        icon: "cube",
+        kicker: "Saved to disk · host OpenSCAD",
+        path: target,
+        meta: [`${info.triangles} triangles`, formatBytes(bytes.byteLength), "in millimetres"],
+        note: "The host has native OpenSCAD installed. Local WASM compilation remains available offline.",
+      });
+      setStatus(dom.modelLocalStatus, `Saved ${baseName(target)}.`, "ok");
+    }
+  } catch (error) {
+    setStatus(
+      dom.modelLocalStatus,
+      `Host OpenSCAD fallback unavailable. Local OpenSCAD WASM still works. ${errorText(error)}`,
+      "warn",
+    );
   } finally {
-    setBusy(dom.modelSubmit, false);
+    setModelBusy(false);
   }
 }
 
@@ -3978,6 +4628,38 @@ function initModel() {
   dom.modelModes.forEach((input) => input.addEventListener("change", syncModelMode));
   syncModelMode();
   dom.modelForm.addEventListener("submit", handleModelSubmit);
+  if (dom.modelPreviewBtn) dom.modelPreviewBtn.addEventListener("click", handleModelPreview);
+  if (dom.modelCompileBtn) dom.modelCompileBtn.addEventListener("click", handleModelCompile);
+  if (dom.modelCancelBtn) {
+    dom.modelCancelBtn.addEventListener("click", () => {
+      if (state.model.controller) state.model.controller.abort();
+    });
+  }
+  if (dom.modelHostBtn) dom.modelHostBtn.addEventListener("click", handleHostModel);
+  if (dom.modelScad) {
+    dom.modelScad.addEventListener("input", () => {
+      if (state.model.busy) return;
+      invalidateModelOutput();
+      if (dom.modelScad.value.trim()) {
+        setStatus(dom.modelLocalStatus, "Source edited. Preview or compile to use the new model.", "info");
+      } else {
+        setStatus(dom.modelLocalStatus, "", "info");
+      }
+    });
+  }
+  if (dom.modelViewerReset) {
+    dom.modelViewerReset.addEventListener("click", () => {
+      if (state.model.viewer) state.model.viewer.resetCamera();
+    });
+  }
+  if (dom.modelViewerWire) {
+    dom.modelViewerWire.addEventListener("click", () => {
+      if (!state.model.viewer) return;
+      const next = dom.modelViewerWire.getAttribute("aria-pressed") !== "true";
+      dom.modelViewerWire.setAttribute("aria-pressed", String(next));
+      state.model.viewer.setWireframe(next);
+    });
+  }
 }
 
 /* ---- Onboarding data ----------------------------------------------------- */
@@ -4381,6 +5063,8 @@ function loadChatCache() {
         badge: typeof item.badge === "string" ? item.badge : "",
         provider: typeof item.provider === "string" ? item.provider : "",
         artifacts: Array.isArray(item.artifacts) ? item.artifacts.filter((art) => art && art.name && art.url) : [],
+        scad: typeof item.scad === "string" ? item.scad : "",
+        deck: item.deck && typeof item.deck === "object" && !Array.isArray(item.deck) ? item.deck : null,
         error: Boolean(item.error),
         attachments: Array.isArray(item.attachments)
           ? item.attachments.filter((att) => att && typeof att.name === "string").slice(0, MAX_CHAT_ATTACHMENTS)
@@ -4435,9 +5119,13 @@ function renderChat() {
       meta.appendChild(copy);
       bubble.appendChild(meta);
       bubble.appendChild(htmlEl("pre", "chat-reply-text", message.text));
-      if (Array.isArray(message.artifacts) && message.artifacts.length) {
+      const artifacts = Array.isArray(message.artifacts) ? message.artifacts : [];
+      const scadArtifact = artifacts.find((artifact) => artifact && /\.scad$/i.test(artifact.name || ""));
+      const pptxArtifact = artifacts.find((artifact) => artifact && /\.pptx$/i.test(artifact.name || ""));
+      const hasScad = Boolean((message.scad && String(message.scad).trim()) || scadArtifact || extractScadFromText(message.text));
+      if (artifacts.length) {
         const row = htmlEl("div", "chat-artifact-row");
-        message.artifacts.forEach((artifact) => {
+        artifacts.forEach((artifact) => {
           if (!artifact || !artifact.name || !artifact.url) return;
           const button = htmlEl("button", "chat-artifact", `Save ${artifact.name}`);
           button.type = "button";
@@ -4446,10 +5134,310 @@ function renderChat() {
         });
         if (row.childElementCount) bubble.appendChild(row);
       }
+      if (hasScad) {
+        bubble.appendChild(buildChatScadCard(message, scadArtifact || null));
+      }
+      if (message.deck || pptxArtifact) {
+        bubble.appendChild(buildChatPptxCard(message, pptxArtifact || null));
+      }
     }
     dom.chatThread.appendChild(bubble);
   });
   dom.chatThread.scrollTop = dom.chatThread.scrollHeight;
+}
+
+function extractScadFromText(text) {
+  const raw = String(text || "");
+  const explicit = /```(?:scad|openscad)\s*\n([\s\S]*?)```/i.exec(raw);
+  if (explicit && explicit[1].trim()) return explicit[1].trim();
+  const generic = /```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)```/g;
+  let match;
+  while ((match = generic.exec(raw))) {
+    const code = match[1].trim();
+    if (!code) continue;
+    if (/^\s*(?:def |class |function |import |from |const |let |var )/m.test(code)) continue;
+    if (/\b(?:module|cube|cylinder|sphere|linear_extrude|difference|union|intersection|hull|rotate_extrude)\s*\(/m.test(code)) {
+      return code;
+    }
+  }
+  return "";
+}
+
+const chatScadState = new WeakMap();
+
+function chatScadEntry(message) {
+  let entry = chatScadState.get(message);
+  if (!entry) {
+    entry = { source: "", bytes: null, info: null, viewer: null, busy: false, controller: null };
+    chatScadState.set(message, entry);
+  }
+  return entry;
+}
+
+async function resolveChatScadSource(message, artifact) {
+  const entry = chatScadEntry(message);
+  if (entry.source) return entry.source;
+  let source = "";
+  if (typeof message.scad === "string" && message.scad.trim()) {
+    source = message.scad.trim();
+  } else if (artifact && artifact.url) {
+    const response = await apiFetch(artifact.url, { cache: "no-store" }, 30000);
+    source = (await response.text()).trim();
+  } else {
+    source = extractScadFromText(message.text);
+  }
+  if (!source) throw new Error("No OpenSCAD source was found in this reply.");
+  source = validateScadSource(source);
+  entry.source = source;
+  return source;
+}
+
+function disposeChatScadViewer(entry) {
+  if (entry.viewer) {
+    try {
+      entry.viewer.dispose();
+    } catch {
+      /* viewer may already be gone */
+    }
+    entry.viewer = null;
+  }
+}
+
+async function compileChatScad(message, artifact) {
+  const entry = chatScadEntry(message);
+  const source = await resolveChatScadSource(message, artifact);
+  if (entry.bytes && entry.info) return { bytes: entry.bytes, info: entry.info, entry };
+  const controller = new AbortController();
+  entry.controller = controller;
+  try {
+    const result = await compileLocalStl(source, {
+      workerFactory: () => new OpenScadWorker(),
+      signal: controller.signal,
+      timeoutMs: 60000,
+    });
+    entry.bytes = result.stl;
+    entry.info = {
+      triangles: result.triangles,
+      size: result.stl.byteLength,
+      extents: result.extents || [],
+    };
+    return { bytes: entry.bytes, info: entry.info, entry };
+  } finally {
+    if (entry.controller === controller) entry.controller = null;
+  }
+}
+
+function buildChatScadCard(message, artifact) {
+  const card = htmlEl("div", "chat-local-card chat-scad-card");
+  const head = htmlEl("div", "chat-local-head");
+  head.appendChild(htmlEl("span", "chat-local-kicker", "LOCAL · OpenSCAD WASM"));
+  head.appendChild(htmlEl("span", "chat-local-title", ".scad → .stl on this computer"));
+  card.appendChild(head);
+  const actions = htmlEl("div", "chat-local-actions");
+  const preview = htmlEl("button", "btn btn-secondary btn-small", "Preview 3D");
+  preview.type = "button";
+  const compile = htmlEl("button", "btn btn-primary btn-small", "Compile & Download .stl");
+  compile.type = "button";
+  const cancel = htmlEl("button", "btn btn-secondary btn-small", "Cancel compile");
+  cancel.type = "button";
+  cancel.hidden = true;
+  actions.append(preview, compile, cancel);
+  card.appendChild(actions);
+  const status = htmlEl("p", "inline-status chat-local-status");
+  status.hidden = true;
+  card.appendChild(status);
+  const viewerWrap = htmlEl("div", "stl-viewer chat-stl-viewer");
+  viewerWrap.hidden = true;
+  const stage = htmlEl("div", "stl-viewer-stage");
+  viewerWrap.appendChild(stage);
+  card.appendChild(viewerWrap);
+
+  const entry = chatScadEntry(message);
+  const setBusy = (busy) => {
+    entry.busy = busy;
+    preview.disabled = busy;
+    compile.disabled = busy;
+    cancel.hidden = !busy;
+  };
+  cancel.addEventListener("click", () => {
+    if (entry.controller) entry.controller.abort();
+  });
+
+  const runCompile = async (mode) => {
+    if (entry.busy) return;
+    setBusy(true);
+    setStatus(status, "Compiling OpenSCAD locally in a fresh Web Worker…", "loading", { spinner: true });
+    try {
+      const { bytes, info } = await compileChatScad(message, artifact);
+      if (mode === "preview") {
+        viewerWrap.hidden = false;
+        try {
+          disposeChatScadViewer(entry);
+          viewerWrap.hidden = false;
+          entry.viewer = await createStlViewer(stage, bytes);
+        } catch (previewError) {
+          disposeChatScadViewer(entry);
+          viewerWrap.hidden = true;
+          setStatus(status, `STL compiled (${info.triangles} triangles), but 3D preview needs WebGL here. Download still works.`, "warn");
+          return;
+        }
+        setStatus(status, `3D preview ready · ${info.triangles} triangles · ${formatBytes(bytes.byteLength)}. Drag to orbit.`, "ok");
+      } else {
+        const base = (artifact && artifact.name ? artifact.name : "proxima-part.scad").replace(/\.[^.]+$/, "");
+        const fileName = `${sanitizeFilename(base).replace(/\.stl$/i, "") || "proxima-part"}.stl`;
+        if (isTauriRuntime()) {
+          let target = "";
+          let usedDownloads = true;
+          try {
+            target = await saveBytesToDownloads(fileName, bytes);
+          } catch (downloadError) {
+            usedDownloads = false;
+            target = await saveBytesWithDialog(fileName, bytes, "STL 3D model");
+            if (!target) {
+              setStatus(status, "Save cancelled. The STL is still compiled for preview.", "info");
+              return;
+            }
+          }
+          setStatus(status, `Saved ${fileName} · ${info.triangles} triangles · ${formatBytes(bytes.byteLength)}.`, "ok");
+          if (usedDownloads) {
+            showLocalToast("Saved to Downloads · Open File", {
+              open: () => invoke("desktop_open_download", { filename: fileName }),
+            });
+          }
+        } else {
+          downloadBytesInBrowser(fileName, bytes, "model/stl");
+          setStatus(status, `Downloaded ${fileName} · ${info.triangles} triangles.`, "ok");
+        }
+      }
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        setStatus(status, "Compile cancelled. No worker is still running.", "info");
+      } else {
+        setStatus(status, errorText(error), "error");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  preview.addEventListener("click", () => runCompile("preview"));
+  compile.addEventListener("click", () => runCompile("download"));
+  return card;
+}
+
+function buildChatPptxCard(message, artifact) {
+  const deck = message.deck && typeof message.deck === "object" ? message.deck : null;
+  const card = htmlEl("div", "chat-local-card chat-pptx-card");
+  const head = htmlEl("div", "chat-local-head");
+  head.appendChild(htmlEl("span", "chat-local-kicker", "LOCAL · PptxGenJS"));
+  head.appendChild(htmlEl("span", "chat-local-title", ".pptx export on this computer"));
+  card.appendChild(head);
+
+  const controls = htmlEl("div", "chat-local-controls");
+  const slidesLabel = htmlEl("label", "field chat-mini-field");
+  slidesLabel.appendChild(htmlEl("span", "", "Slides"));
+  const slidesInput = htmlEl("input");
+  slidesInput.type = "number";
+  slidesInput.min = "1";
+  slidesInput.max = "12";
+  slidesInput.step = "1";
+  slidesInput.value = String(Math.min(12, Math.max(2, deck && Array.isArray(deck.slides) ? deck.slides.length + 1 : 6)));
+  slidesInput.inputMode = "numeric";
+  slidesInput.setAttribute("aria-label", "Slide count");
+  slidesLabel.appendChild(slidesInput);
+
+  const themeLabel = htmlEl("label", "field chat-mini-field");
+  themeLabel.appendChild(htmlEl("span", "", "Theme"));
+  const themeSelect = htmlEl("select");
+  themeSelect.setAttribute("aria-label", "Deck theme");
+  [
+    ["proxima", "Proxima Dark"],
+    ["editorial_light", "Editorial Light"],
+    ["midnight_tech", "Midnight Tech"],
+    ["warm_academic", "Warm Academic"],
+    ["minimal_bold", "Minimal Bold"],
+  ].forEach(([value, label]) => {
+    const option = htmlEl("option", "", label);
+    option.value = value;
+    if (deck && deck.theme === value) option.selected = true;
+    themeSelect.appendChild(option);
+  });
+  themeLabel.appendChild(themeSelect);
+  controls.append(slidesLabel, themeLabel);
+  card.appendChild(controls);
+
+  const actions = htmlEl("div", "chat-local-actions");
+  const exportButton = htmlEl("button", "btn btn-primary btn-small", "Export .pptx locally");
+  exportButton.type = "button";
+  actions.appendChild(exportButton);
+  card.appendChild(actions);
+  const status = htmlEl("p", "inline-status chat-local-status");
+  status.hidden = true;
+  card.appendChild(status);
+
+  exportButton.addEventListener("click", async () => {
+    if (exportButton.disabled) return;
+    const slides = Number(slidesInput.value);
+    if (!Number.isInteger(slides) || slides < 1 || slides > 12) {
+      setStatus(status, "Slide count must be a whole number from 1 to 12.", "error");
+      slidesInput.focus();
+      return;
+    }
+    const theme = resolvePptxThemeKey(themeSelect.value);
+    setActionBusy(exportButton, true, "Building .pptx locally…");
+    setStatus(status, "Rendering the deck locally with PptxGenJS…", "loading", { spinner: true });
+    try {
+      const PptxGenJS = await loadPptxGenJS();
+      const topic =
+        (deck && typeof deck.title === "string" && deck.title.trim()) ||
+        (artifact && artifact.name ? artifact.name.replace(/\.pptx$/i, "") : "") ||
+        (message.text || "").trim().split(/\n/)[0].slice(0, 80) ||
+        "Proxima deck";
+      const input = deck || message.text || topic;
+      const result = await buildPptxBlob(PptxGenJS, input, {
+        topic,
+        slideCount: slides,
+        theme,
+        fileName: pptxFileName(topic),
+      });
+      const bytes = new Uint8Array(await result.blob.arrayBuffer());
+      if (isTauriRuntime()) {
+        let target = "";
+        let usedDownloads = true;
+        try {
+          target = await saveBytesToDownloads(result.fileName, bytes);
+        } catch (downloadError) {
+          usedDownloads = false;
+          target = await saveBytesWithDialog(result.fileName, bytes, "PowerPoint deck");
+          if (!target) {
+            setStatus(status, "Save cancelled. The deck was built but not written to disk.", "info");
+            return;
+          }
+        }
+        setStatus(
+          status,
+          `Saved ${result.fileName} · ${result.slideCount} slides · ${formatBytes(result.blob.size)}.`,
+          "ok",
+        );
+        if (usedDownloads) {
+          showLocalToast("Saved to Downloads · Open File", {
+            open: () => invoke("desktop_open_download", { filename: result.fileName }),
+          });
+        }
+      } else {
+        downloadBytesInBrowser(
+          result.fileName,
+          bytes,
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        );
+        setStatus(status, `Downloaded ${result.fileName} · ${result.slideCount} slides.`, "ok");
+      }
+    } catch (error) {
+      setStatus(status, errorText(error), "error");
+    } finally {
+      setActionBusy(exportButton, false);
+    }
+  });
+  return card;
 }
 
 async function saveChatArtifact(artifact, button) {
@@ -4553,12 +5541,24 @@ async function handleChatSubmit(event) {
       reply = done.result.markdown || done.result.reply || done.result.final || "";
     }
     if (!reply) reply = "Done. The task finished on the backend, but it returned no text.";
+    const resultObj = done.result && typeof done.result === "object" ? done.result : {};
+    const scadSource =
+      (typeof resultObj.scad === "string" && resultObj.scad.trim()) ||
+      (typeof done.scad === "string" && done.scad.trim()) ||
+      extractScadFromText(reply) ||
+      "";
+    const deckData =
+      resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck)
+        ? resultObj.deck
+        : null;
     state.chat.messages.push({
       role: "assistant",
       text: reply,
-      badge: done.route_badge || done.badge || (done.result && done.result.route_badge) || "",
+      badge: done.route_badge || done.badge || resultObj.route_badge || "",
       provider: done.provider || "",
       artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
+      scad: scadSource || "",
+      deck: deckData,
     });
     persistChatCache();
     notifyBackgroundJobFinished(prompt, done).catch(() => {});
@@ -4989,6 +5989,8 @@ function renderHostMcpList(container) {
 }
 
 function renderHostLibrary() {
+  const hostMode = state.connection.mode;
+  const localOnly = hostMode === "local" || hostMode === "offline";
   const status = state.hostLoading
     ? { text: "Loading Host Library from the connected backend…", kind: "loading" }
     : state.hostError
@@ -4996,9 +5998,17 @@ function renderHostLibrary() {
           text: `Host Library needs a reachable backend. My Skills and My MCP still work offline. ${state.hostError}`,
           kind: "error",
         }
-      : state.hostLoaded
-        ? { text: `Host Library is read-only · ${state.hostSkills.length} skills · ${state.hostMcp.length} MCP servers.`, kind: "ok" }
-        : { text: "Open Host Library to browse read-only items on the connected host. It needs a reachable backend.", kind: "info" };
+      : localOnly
+        ? {
+            text:
+              hostMode === "local"
+                ? "LOCAL ONLY · Host Library is optional and needs a reachable host. My Skills and My MCP work offline."
+                : "Offline · Host Library is optional and needs a reachable host. My Skills and My MCP work offline.",
+            kind: "info",
+          }
+        : state.hostLoaded
+          ? { text: `Host Library is read-only · ${state.hostSkills.length} skills · ${state.hostMcp.length} MCP servers.`, kind: "ok" }
+          : { text: "Open Host Library to browse read-only items on the connected host. It needs a reachable backend.", kind: "info" };
   for (const [statusNode, skillsNode, mcpNode] of [
     [dom.onboardingHostStatus, dom.onboardingHostSkills, dom.onboardingHostMcp],
     [dom.settingsHostStatus, dom.settingsHostSkills, dom.settingsHostMcp],
@@ -5013,6 +6023,11 @@ function renderHostLibrary() {
 
 async function loadHostLibrary(force = false) {
   if (state.hostLoading) return;
+  if (state.connection.mode === "local" || state.connection.mode === "offline") {
+    state.hostError = "";
+    renderHostLibrary();
+    return;
+  }
   if (state.hostLoaded && !force) {
     renderHostLibrary();
     return;
@@ -5037,8 +6052,12 @@ async function loadHostLibrary(force = false) {
     state.hostSkills = [];
     state.hostMcp = [];
     state.hostLoaded = false;
-    state.hostError = errorText(error);
-    showBackendBanner(errorText(error));
+    if (state.connection.mode === "local" || state.connection.mode === "offline") {
+      state.hostError = "";
+    } else {
+      state.hostError = errorText(error);
+      showBackendBanner(errorText(error));
+    }
   } finally {
     state.hostLoading = false;
     renderHostLibrary();
@@ -5572,7 +6591,7 @@ async function bootOnboarding() {
   }
   // Do not probe the backend while startup failover is still deciding, and
   // keep local answers usable when both hosts are unreachable.
-  if (state.connection.mode === "checking" || state.connection.mode === "offline") return;
+  if (state.connection.mode === "checking" || state.connection.mode === "offline" || state.connection.mode === "local") return;
   const server = await fetchOnboarding(4000);
   if (server && typeof server === "object") {
     const localDone = Boolean(local && local.completed);
@@ -5920,11 +6939,14 @@ function init() {
   loadLocalMcp();
   renderHostLibrary();
   bootOnboarding();
-  const probe = resolveBackendConnection({ manual: false });
+  const probe = resolveBackendConnection({ manual: false, startup: true });
   probe.finally(() => {
     if (state.connection.mode === "home" || state.connection.mode === "tailscale") {
       bootOnboarding();
       refreshAfterBackendChange().catch(() => {});
+    } else if (state.connection.mode === "local") {
+      hideOfflineBanner();
+      renderHostLibrary();
     }
     if (dom.offlineRetry && !dom.offlineRetry.disabled) dom.offlineRetry.textContent = "Retry";
   });

@@ -6,12 +6,18 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    fs: {
+      allow: [".."],
+    },
     watch: {
       ignored: ["**/src-tauri/**"],
     },
   },
+  worker: {
+    format: "es",
+  },
   build: {
-    target: "es2021",
+    target: "es2022",
     outDir: "dist",
     emptyOutDir: true,
   },

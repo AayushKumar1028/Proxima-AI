@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <title>Proxima v1.2 — Desktop Studio</title>
+  <title>Proxima v1.3 — Desktop Studio</title>
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body>
@@ -24,7 +24,7 @@
       </svg>
       <div class="brand-copy">
         <span class="brand-name">Proxima</span>
-        <span class="brand-sub">Desktop studio · v1.2</span>
+        <span class="brand-sub">Desktop studio · v1.3</span>
       </div>
     </div>
     <div class="topbar-right">
@@ -226,7 +226,7 @@
         <div class="about-card">
           <div class="about-row">
             <span class="about-label">Current version</span>
-            <strong class="about-version" id="about-current-version">v1.2.0</strong>
+            <strong class="about-version" id="about-current-version">v1.3.0</strong>
           </div>
           <p class="about-hint">Updates download from the official GitHub Releases feed and are verified with the app's signing key before install.</p>
           <div class="settings-actions">
@@ -272,7 +272,7 @@
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="M7.5 8.5h6M7.5 12h9.5" /></svg>
           </span>
-          <span class="nav-text"><strong>PowerPoint</strong><small>Deck download · /api/pptx</small></span>
+          <span class="nav-text"><strong>PowerPoint</strong><small>Local .pptx · PptxGenJS</small></span>
         </button>
         <button class="nav-item" type="button" role="tab" id="tab-study" aria-selected="false" aria-controls="panel-study" data-tab="study" tabindex="-1">
           <span class="nav-icon" aria-hidden="true">
@@ -284,7 +284,7 @@
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
           </span>
-          <span class="nav-text"><strong>3D part</strong><small>STL download · /api/model</small></span>
+          <span class="nav-text"><strong>3D part</strong><small>Local .stl · OpenSCAD WASM</small></span>
         </button>
       </div>
 
@@ -314,7 +314,7 @@
         <section class="card chat-card" aria-label="Chat">
           <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages">
             <div class="chat-empty" id="chat-empty">
-              <p class="eyebrow">Proxima Desktop · v1.2</p>
+              <p class="eyebrow">Proxima Desktop · v1.3</p>
               <h2 id="chat-empty-title">Hello.</h2>
               <p id="chat-empty-desc">One calm chat for questions, slide decks, study kits, 3D parts, research, and code.</p>
             </div>
@@ -412,11 +412,11 @@
       <section class="panel" id="panel-pptx" role="tabpanel" aria-labelledby="tab-pptx" hidden>
         <header class="panel-head">
           <div>
-            <p class="eyebrow">Download workflow · .pptx</p>
+            <p class="eyebrow">Local workflow · .pptx</p>
             <h1>PowerPoint deck</h1>
-            <p class="panel-lede">Write a topic and slide count. The backend builds a clean 16:9 deck, and this client saves the binary straight to this computer.</p>
+            <p class="panel-lede">Build a real 16:9 <span class="mono">.pptx</span> on this computer with PptxGenJS. No Python, LibreOffice, or host backend is needed. Pick a slide count and theme, then save the file.</p>
           </div>
-          <span class="head-tag">/api/pptx</span>
+          <span class="head-tag">LOCAL · PptxGenJS</span>
         </header>
 
         <section class="card">
@@ -431,16 +431,33 @@
                 <input id="pptx-slides" name="slide_count" type="number" min="1" max="12" step="1" value="6" required inputmode="numeric" />
               </label>
             </div>
+            <div class="form-grid">
+              <label class="field grow" for="pptx-theme">
+                <span>Theme</span>
+                <select id="pptx-theme" name="theme">
+                  <option value="proxima">Proxima Dark</option>
+                  <option value="editorial_light">Editorial Light</option>
+                  <option value="midnight_tech">Midnight Tech</option>
+                  <option value="warm_academic">Warm Academic</option>
+                  <option value="minimal_bold">Minimal Bold</option>
+                </select>
+              </label>
+            </div>
+            <label class="field" for="pptx-outline">
+              <span>Slide outline <em class="field-opt">(optional)</em></span>
+              <textarea id="pptx-outline" name="outline" rows="4" maxlength="12000" placeholder="Paste structured slide JSON or Markdown from /pptx. Leave blank and Proxima builds a clean local outline from your topic."></textarea>
+            </label>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" id="pptx-submit">
                 <span class="spinner" aria-hidden="true" hidden></span>
-                <span class="btn-label">Generate deck &amp; Save…</span>
+                <span class="btn-label">Build .pptx locally</span>
               </button>
-              <span class="form-hint">Opens a native Save dialog, then writes with <span class="mono">writeFile</span>.</span>
+              <span class="form-hint">Built in memory with <span class="mono">PptxGenJS</span>, then saved to Downloads or a native Save dialog.</span>
             </div>
           </form>
           <div class="inline-status status-box" id="pptx-status" role="status" aria-live="polite" hidden></div>
-          <div class="saved-card" id="pptx-result" hidden></div>
+          <div class="saved-card local-result-card" id="pptx-result" hidden></div>
+          <p class="form-note" id="pptx-mode-note">Works offline with a local outline. When a host is connected, its AI can supply a richer structured outline.</p>
         </section>
       </section>
 
@@ -488,11 +505,11 @@
       <section class="panel" id="panel-model" role="tabpanel" aria-labelledby="tab-model" hidden>
         <header class="panel-head">
           <div>
-            <p class="eyebrow">Download workflow · .stl</p>
+            <p class="eyebrow">Local workflow · .stl</p>
             <h1>3D part</h1>
-            <p class="panel-lede">Set the size of a printable phone stand, or describe a part in words. OpenSCAD compiles a real STL on the backend, and this client saves the binary to disk.</p>
+            <p class="panel-lede">Set the size of a printable phone stand, or describe a part in words. OpenSCAD WebAssembly compiles a real binary <span class="mono">.stl</span> on this computer. No host backend or OpenSCAD install is needed.</p>
           </div>
-          <span class="head-tag">/api/model</span>
+          <span class="head-tag">LOCAL · OpenSCAD WASM</span>
         </header>
 
         <section class="card">
@@ -517,17 +534,51 @@
             <div id="model-prompt-wrap" hidden>
               <label class="field" for="model-prompt">
                 <span>Describe the part</span>
-                <textarea id="model-prompt" rows="4" maxlength="500" placeholder="e.g. A wall hook for a 25 mm broom handle with two 4 mm screw holes."></textarea>
+                <textarea id="model-prompt" rows="4" maxlength="500" placeholder="e.g. A wall hook for a 25 mm broom handle, a small box, or a coaster."></textarea>
               </label>
+              <p class="form-hint">Offline prompt mode builds a parametric local template. Connected hosts can ask their own AI for a custom script.</p>
             </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" id="model-submit">
                 <span class="spinner" aria-hidden="true" hidden></span>
-                <span class="btn-label">Compile STL &amp; Save…</span>
+                <span class="btn-label">Build .scad</span>
               </button>
-              <span class="form-hint">Opens a native Save dialog, then writes binary with <span class="mono">writeFile</span>.</span>
+              <button type="button" class="btn btn-secondary" id="model-host-btn" hidden>
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Use host OpenSCAD AI (optional)</span>
+              </button>
+              <span class="form-hint">Builds editable OpenSCAD source, then compiles in a fresh Web Worker.</span>
             </div>
           </form>
+
+          <div class="model-local-panel">
+            <div class="model-editor-head">
+              <label class="field-label" for="model-scad">OpenSCAD source</label>
+              <span class="meta-chip" id="model-scad-meta">LOCAL · editable</span>
+            </div>
+            <textarea id="model-scad" class="code-area model-scad" spellcheck="false" maxlength="16000" placeholder="Build a part above, or paste OpenSCAD (.scad) code here. Preview and compile happen on this computer."></textarea>
+            <div class="model-local-actions">
+              <button type="button" class="btn btn-secondary" id="model-preview-btn">
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Preview 3D</span>
+              </button>
+              <button type="button" class="btn btn-primary" id="model-compile-btn">
+                <span class="spinner" aria-hidden="true" hidden></span>
+                <span class="btn-label">Compile &amp; Download .stl</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="model-cancel-btn" hidden>Cancel compile</button>
+            </div>
+            <p class="inline-status" id="model-local-status" role="status" aria-live="polite" hidden></p>
+            <div class="stl-viewer" id="model-viewer" hidden>
+              <div class="stl-viewer-stage" id="model-viewer-stage" role="img" aria-label="Interactive 3D preview of the STL mesh"></div>
+              <div class="stl-viewer-toolbar">
+                <button type="button" class="btn btn-secondary btn-small" id="model-viewer-reset">Reset camera</button>
+                <button type="button" class="btn btn-secondary btn-small" id="model-viewer-wire" aria-pressed="false">Wireframe</button>
+                <span class="meta-chip" id="model-viewer-meta">Preview</span>
+              </div>
+            </div>
+            <div class="model-local-result" id="model-local-result" hidden></div>
+          </div>
           <div class="inline-status status-box" id="model-status" role="status" aria-live="polite" hidden></div>
           <div class="saved-card" id="model-result" hidden></div>
         </section>
@@ -536,7 +587,7 @@
   </main>
 
   <footer class="app-foot">
-    <span>Proxima Desktop v1.2 · local files + LAN / Tailscale backend</span>
+    <span>Proxima Desktop v1.3 · local STL + PPTX tools + LAN / Tailscale backend</span>
     <span class="mono">Tauri v2 · fs · dialog · http</span>
   </footer>
 
@@ -788,7 +839,7 @@
       <h2 id="update-toast-title">Update ready to install</h2>
     </div>
     <p class="update-version" id="update-toast-version">
-      <span class="update-version-old" id="update-current-version">v1.2.0</span>
+      <span class="update-version-old" id="update-current-version">v1.3.0</span>
       <span class="update-version-arrow" aria-hidden="true">→</span>
       <strong class="update-version-new" id="update-new-version">v1.3.0</strong>
     </p>
@@ -805,6 +856,12 @@
       <button type="button" class="btn btn-secondary btn-small" id="update-later">Later</button>
       <button type="button" class="btn update-install-btn btn-small" id="update-install">Update &amp; Restart</button>
     </div>
+  </div>
+
+  <div class="local-toast" id="local-toast" role="status" aria-live="polite" hidden>
+    <span class="local-toast-text" id="local-toast-text"></span>
+    <button type="button" class="btn btn-secondary btn-small" id="local-toast-open" hidden>Open</button>
+    <button type="button" class="btn btn-ghost btn-small local-toast-close" id="local-toast-close" aria-label="Dismiss notification">×</button>
   </div>
 
   <script type="module" src="/src/main.js"></script>

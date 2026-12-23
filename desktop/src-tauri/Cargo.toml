@@ -1,7 +1,7 @@
 [package]
 name = "proxima-desktop"
-version = "1.2.0"
-description = "Proxima v1.2 desktop client for onboarding, single chat, local website rewrites, decks, study kits, STL parts, and signed in-app updates over your LAN."
+version = "1.3.0"
+description = "Proxima v1.3 desktop client with local OpenSCAD WASM STL compile, local PptxGenJS decks, onboarding, single chat, local website rewrites, private skills, and signed in-app updates over your LAN."
 authors = ["Proxima"]
 edition = "2021"
 rust-version = "1.77.2"

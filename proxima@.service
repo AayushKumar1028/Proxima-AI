@@ -1,0 +1,36 @@
+# Proxima - portable systemd template unit.
+#
+# Runs the FastAPI backend from backend/ and serves the PWA from web/.
+# Binds uvicorn to 0.0.0.0:8000 so any device on your home Wi-Fi can reach the
+# PWA at http://<LAN-IP>:8000 (find the address with hostname -I).
+#
+# Install for your Linux user (not done automatically):
+#   sudo cp proxima@.service /etc/systemd/system/proxima@.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now "proxima@$USER.service"
+#   systemctl status "proxima@$USER.service"
+#
+# The instance name (%i) is your Linux user name. The repository is expected at
+# /home/%i/Projects/my-ai-studio; adjust WorkingDirectory, EnvironmentFile, and
+# ExecStart if the repository lives somewhere else.
+# start.sh and this unit both run the project environment with backend/.venv/bin/python.
+# Settings come from backend/.env only if that file exists.
+
+[Unit]
+Description=Proxima - zero-API-key AI studio (FastAPI + PWA)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/Projects/my-ai-studio/backend
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/home/%i/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-/home/%i/Projects/my-ai-studio/backend/.env
+ExecStart=/home/%i/Projects/my-ai-studio/backend/.venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

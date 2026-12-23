@@ -25,7 +25,7 @@ LAN_ORIGINS = (
     "http://172.31.255.1:8000",
     "http://169.254.10.2:8000",
     "http://proxima.local:8000",
-    "http://100.123.97.38:8000",  # optional Tailscale CGNAT range still works
+    "http://100.64.0.10:8000",  # optional Tailscale CGNAT range still works
 )
 
 
@@ -79,7 +79,7 @@ def test_index_and_manifest_served(client):
     assert manifest.status_code == 200
     sw = client.get("/sw.js")
     assert sw.status_code == 200
-    assert "proxima-v8" in sw.text
+    assert "proxima-v9" in sw.text
 
 
 def test_vendor_three_is_local(client):

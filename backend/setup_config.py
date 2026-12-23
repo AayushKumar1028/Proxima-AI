@@ -159,14 +159,28 @@ def add_skill(name: str | None, content: str, *, overwrite: bool = False) -> dic
             raise SetupError("SKILL.md contains binary data.")
     skill_name = _infer_skill_name(body, name)
     skills_dir = local_ai.get_config().skills_dir
-    folder = skills_dir / skill_name
+    try:
+        skills_dir.mkdir(parents=True, exist_ok=True)
+        skills_root = skills_dir.resolve()
+        folder = (skills_root / skill_name).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise SetupError("Could not save the skill. Check folder permissions.", 500) from exc
+    # Reject symlinked skill folders that resolve outside the allowed skills root.
+    if folder == skills_root or not folder.is_relative_to(skills_root):
+        raise SetupError("Skill paths must stay inside the skills folder.")
     target = folder / "SKILL.md"
+    if target.is_symlink():
+        try:
+            resolved_target = target.resolve()
+        except (OSError, RuntimeError):
+            raise SetupError("Could not resolve the existing skill file.") from None
+        if not resolved_target.is_relative_to(skills_root) or resolved_target == skills_root:
+            raise SetupError("Skill paths must stay inside the skills folder.")
     if target.exists() and not overwrite:
         raise SetupError(f"Skill '{skill_name}' already exists. Choose another name or enable overwrite.", 409)
     if folder.exists() and not folder.is_dir():
         raise SetupError(f"Skill path for '{skill_name}' is not a folder.")
     try:
-        skills_dir.mkdir(parents=True, exist_ok=True)
         folder.mkdir(exist_ok=True)
         fd, tmp_name = tempfile.mkstemp(prefix="proxima-skill-", dir=str(folder), text=True)
         try:

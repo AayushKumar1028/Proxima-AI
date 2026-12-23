@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import pytest
 from fastapi import HTTPException
 
+import ai_context
 import local_ai
 import server
 
@@ -206,6 +207,7 @@ def test_declared_content_length_over_cap_is_rejected(client, monkeypatch):
 
 INPUT_CAP_CASES = (
     ("/api/pptx", {"topic": "t" * 121}, {}),
+    ("/api/pptx", {"topic": "Cells", "theme": "t" * 65}, {}),
     ("/api/study", {"topic": "Cells", "notes": "n" * 6001}, {}),
     ("/api/research", {"query": "q" * 301}, {}),
     ("/api/model", {"width": 1}, {}),
@@ -215,6 +217,7 @@ INPUT_CAP_CASES = (
     ("/api/chat", {"message": "m" * 20101}, {}),
     ("/api/chat", {"message": "hi", "attachments": [{"name": "a.txt", "text": "x" * 200001}]}, {}),
     ("/api/chat", {"message": "hi", "attachments": [{"id": "x" * 121}]}, {}),
+    ("/api/chat", {"message": "hi", "attachment_ids": [str(i) for i in range(9)]}, {}),
     ("/api/rewrite", {"filename": "a.txt", "code": "x" * 60001, "instructions": "Fix it."}, DESKTOP),
     ("/api/rewrite", {"filename": "a.txt", "code": "x", "instructions": "i" * 2001}, DESKTOP),
     ("/api/rewrite", {"filename": "a" * 241, "code": "x", "instructions": "Fix it."}, DESKTOP),
@@ -510,3 +513,174 @@ def test_no_hardcoded_secrets_or_unapproved_hosts_in_production_source():
             assert host in ALLOWED_HOSTS, f"{rel}: unapproved hardcoded host {host!r} in {url!r}"
             assert not host.startswith(("192.168.", "10.", "172.16.", "172.17.", "172.18.", "172.19.")), rel
             assert not host.endswith((".ts.net", ".ngrok.io", ".ngrok-free.app", ".trycloudflare.com")), rel
+
+
+# ---- Safe error handling, validation redaction, and symlink containment ------
+
+
+def test_unhandled_errors_return_safe_json_with_lan_cors(client, monkeypatch):
+    def explode():
+        raise RuntimeError("secret failure at /home/alice/private/proxima_history.db")
+
+    monkeypatch.setattr(server, "_memory_payload", explode)
+    origin = "http://192.168.1.20:8000"
+    response = client.get("/api/memory", headers={"Origin": origin})
+    assert response.status_code == 500
+    assert response.headers.get("content-type", "").startswith("application/json")
+    assert response.headers.get("access-control-allow-origin") == origin
+    assert response.headers.get("cache-control") == "no-store"
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.json() == {"detail": "Internal server error."}
+    assert "/home/alice" not in response.text and "proxima_history.db" not in response.text
+
+
+def test_validation_errors_do_not_echo_request_values_and_keep_cors(client):
+    origin = "http://10.0.0.42:8000"
+    secret_input = "TOP-SECRET-INPUT-123 " * 20
+    response = client.post("/api/study", json={"topic": secret_input}, headers={"Origin": origin})
+    assert response.status_code == 422
+    assert response.headers.get("access-control-allow-origin") == origin
+    assert response.headers.get("cache-control") == "no-store"
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert "TOP-SECRET-INPUT-123" not in response.text
+    details = response.json()["detail"]
+    assert isinstance(details, list) and details
+    assert all(set(item) == {"loc", "msg", "type"} for item in details)
+    assert any("string_too_long" == item["type"] for item in details)
+
+    malformed = client.post(
+        "/api/study",
+        content=b'{"topic": "cut off',
+        headers={"Content-Type": "application/json", "Origin": origin},
+    )
+    assert malformed.status_code == 422
+    assert malformed.headers.get("access-control-allow-origin") == origin
+    assert isinstance(malformed.json()["detail"], list)
+    assert "cut off" not in malformed.text
+
+
+def test_web_file_blocks_symlinks_and_null_bytes_with_is_relative_to(tmp_path, monkeypatch):
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "ok.txt").write_text("safe", encoding="utf-8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("private", encoding="utf-8")
+    try:
+        (web / "escape.txt").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        (web / "escape.txt").unlink(missing_ok=True)
+    monkeypatch.setattr(server, "WEB_DIR", web)
+    assert server._web_file("ok.txt") == (web / "ok.txt").resolve()
+    for parts in (("..", "outside.txt"), ("ok.txt\x00.png",)):
+        with pytest.raises(HTTPException) as caught:
+            server._web_file(*parts)
+        assert caught.value.status_code == 404, parts
+    if not (web / "escape.txt").is_symlink():
+        pytest.skip("Symlinks are not supported on this platform")
+    with pytest.raises(HTTPException) as caught:
+        server._web_file("escape.txt")
+    assert caught.value.status_code == 404
+
+
+def test_add_skill_rejects_symlink_folder_and_target_escapes(client, tmp_path, monkeypatch):
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try:
+        (skills / "evil").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are not supported on this platform")
+    monkeypatch.setenv("PROXIMA_SKILLS_DIR", str(skills))
+    monkeypatch.setenv("PROXIMA_SETTINGS_FILE", str(tmp_path / "settings.json"))
+
+    folder_escape = client.post(
+        "/api/skills",
+        json={"name": "evil", "content": "# Evil\nWrite outside."},
+        headers=DESKTOP,
+    )
+    assert folder_escape.status_code == 422
+    assert "inside the skills folder" in folder_escape.json()["detail"]
+    assert not (outside / "SKILL.md").exists()
+
+    safe = skills / "safe"
+    safe.mkdir()
+    external_file = tmp_path / "external-skill.md"
+    external_file.write_text("keep this file unchanged", encoding="utf-8")
+    (safe / "SKILL.md").symlink_to(external_file)
+    target_escape = client.post(
+        "/api/skills",
+        json={"name": "safe", "content": "# Safe\nOverwrite attempt.", "overwrite": True},
+        headers=DESKTOP,
+    )
+    assert target_escape.status_code == 422
+    assert "inside the skills folder" in target_escape.json()["detail"]
+    assert external_file.read_text(encoding="utf-8") == "keep this file unchanged"
+
+
+def test_skill_add_still_writes_normal_inside_folder(client, tmp_path, monkeypatch):
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    monkeypatch.setenv("PROXIMA_SKILLS_DIR", str(skills))
+    monkeypatch.setenv("PROXIMA_SETTINGS_FILE", str(tmp_path / "settings.json"))
+    ok = client.post(
+        "/api/skills",
+        json={"name": "inside", "content": "# Inside\nNormal skill."},
+        headers=DESKTOP,
+    )
+    assert ok.status_code == 201
+    assert (skills / "inside" / "SKILL.md").is_file()
+
+
+def test_symlinked_skills_outside_root_are_ignored_for_reads_and_context(client, tmp_path, monkeypatch):
+    skills = tmp_path / "skills"
+    alpha = skills / "alpha"
+    alpha.mkdir(parents=True)
+    (alpha / "SKILL.md").write_text(
+        "---\nname: alpha\ndescription: Safe skill\n---\n# Alpha\nSAFE_PLAYBOOK\n",
+        encoding="utf-8",
+    )
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "SKILL.md").write_text(
+        "---\nname: evil\ndescription: Escaped folder\n---\n# Evil\nLEAKED_FOLDER\n",
+        encoding="utf-8",
+    )
+    try:
+        (skills / "evil").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are not supported on this platform")
+    beta = skills / "beta"
+    beta.mkdir()
+    external = tmp_path / "outside-file.md"
+    external.write_text("---\nname: beta\ndescription: Escaped file\n---\n# Beta\nLEAKED_FILE\n", encoding="utf-8")
+    (beta / "SKILL.md").symlink_to(external)
+
+    agents = tmp_path / "AGENTS.md"
+    agents.write_text("# Rules\n\nTest rules.\n", encoding="utf-8")
+    mcp = tmp_path / "mcp.json"
+    mcp.write_text('{"mcpServers": {}}', encoding="utf-8")
+    monkeypatch.setenv("PROXIMA_SKILLS_DIR", str(skills))
+    monkeypatch.setenv("PROXIMA_SETTINGS_FILE", str(tmp_path / "settings.json"))
+    monkeypatch.setenv("PROXIMA_AGENTS_FILE", str(agents))
+    monkeypatch.setenv("PROXIMA_MCP_FILE", str(mcp))
+
+    listed = client.get("/api/skills", headers=DESKTOP)
+    assert listed.status_code == 200
+    assert [item["name"] for item in listed.json()["skills"]] == ["alpha"]
+    assert listed.json()["count"] == 1 and listed.json()["enabled"] == 1
+    assert client.put("/api/skills/evil", json={"enabled": False}, headers=DESKTOP).status_code == 404
+    assert client.put("/api/skills/beta", json={"enabled": False}, headers=DESKTOP).status_code == 404
+
+    assert [item.name for item in ai_context.skill_index(include_disabled=True)] == ["alpha"]
+    assert ai_context.known_skill("evil") is False
+    assert ai_context.known_skill("beta") is False
+    for name in ("evil", "beta"):
+        context = ai_context.build_context(f"use {name}", skill=name)
+        assert "LEAKED_FOLDER" not in context.system
+        assert "LEAKED_FILE" not in context.system
+        with pytest.raises(local_ai.AIError):
+            local_ai.load_skill(name)
+    safe_context = ai_context.build_context("use alpha", skill="alpha")
+    assert "SAFE_PLAYBOOK" in safe_context.system
+    assert "SAFE_PLAYBOOK" in local_ai.load_skill("alpha")

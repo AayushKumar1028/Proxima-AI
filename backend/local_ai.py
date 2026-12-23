@@ -175,9 +175,15 @@ def load_skill(skill: str, skills_dir: Path | None = None) -> str:
     name = (skill or "").strip()
     if not SKILL_NAME_RE.fullmatch(name):
         raise AIError("Invalid skill name. Use lowercase letters, digits, and hyphens.")
-    root = skills_dir or get_config().skills_dir
-    path = root / name / "SKILL.md"
-    if not path.is_file():
+    root = (skills_dir or get_config().skills_dir).resolve()
+    try:
+        folder = (root / name).resolve()
+        path = (root / name / "SKILL.md").resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise AIError(f"Skill playbook not found: .agents/skills/{name}/SKILL.md") from exc
+    if folder == root or not folder.is_relative_to(root):
+        raise AIError(f"Skill playbook not found: .agents/skills/{name}/SKILL.md")
+    if path == root or not path.is_relative_to(root) or not path.is_file():
         raise AIError(f"Skill playbook not found: .agents/skills/{name}/SKILL.md")
     text = path.read_text(encoding="utf-8").strip()
     if not text:

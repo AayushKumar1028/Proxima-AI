@@ -124,7 +124,7 @@ h1,h2,h3,h4,p,li,dd,a,button,label,span,div{overflow-wrap:break-word}
 :focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.skip{position:absolute;left:-9999px;top:0;z-index:60;padding:10px 14px;background:var(--accent-solid);color:var(--on-accent);font-size:13px;font-weight:600;text-decoration:none;border-radius:0 0 8px 0}
+.skip{position:absolute;left:-9999px;top:0;z-index:60;display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;background:var(--accent-solid);color:var(--on-accent);font-size:13px;font-weight:600;text-decoration:none;border-radius:0 0 8px 0}
 .skip:focus{left:0}
 /* App shell */
 .app{display:flex;width:100%;height:100vh;height:100dvh;overflow:hidden;background:var(--bg)}
@@ -640,8 +640,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .sync-chip[data-state="local"]{color:var(--accent-text)}
 .sync-chip[data-state="local"] .sync-dot{background:var(--accent)}
 @media (max-width:860px){
-  .history-search input{height:44px;font-size:16px;padding-right:40px}
-  .history-search-clear{width:40px;height:40px;margin-top:-20px}
+  .history-search input{height:44px;font-size:16px;padding-right:44px}
+  .history-search-clear{width:44px;height:44px;margin-top:-22px}
   .recent-actions{position:static;opacity:1;pointer-events:auto;background:transparent;padding:0 4px 0 0;flex:none}
   .recent-row .recent-item{padding-right:4px}
   .recent-action{width:44px;height:44px;min-width:44px}
@@ -1103,10 +1103,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   .artifact-title-wrap{flex-wrap:wrap;gap:6px}
   .artifact-title{flex:1 1 100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
   .artifact-switch-wrap{max-width:100%;flex:1 1 180px}
-  .artifact-select{height:40px;width:100%;font-size:11px}
+  .artifact-select{height:44px;width:100%;font-size:11px}
   .artifact-close{min-height:44px;padding:6px 10px;border-color:var(--line);background:var(--surface);color:var(--ink);font-size:10px}
-  .artifact-seg-btn{min-height:36px;padding:4px 10px}
-  .artifact-tool-btn{min-height:40px;padding:5px 9px}
+  .artifact-seg-btn{min-height:44px;padding:4px 10px}
+  .artifact-tool-btn{min-height:44px;padding:5px 9px}
   .artifact-body{padding:10px}
   .artifact-code{font-size:11.5px;padding:13px}
   .artifact-markdown{padding:16px}
@@ -1129,6 +1129,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   .chat-scroll{padding:20px 16px 8px}
   .composer-dock{padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
   .icon-btn{width:44px;height:44px}
+  .brand{min-height:44px}
   .new-chat,.sidebar-item,.recent-item,.sidebar-settings{min-height:44px}
   .link-btn{min-height:44px;min-width:44px;justify-content:center}
   .btn{min-height:44px}
@@ -1139,7 +1140,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   .mode-pill{min-height:44px;padding:8px 13px}
   .mode-option{min-height:48px}
   .attach-btn,.voice-btn{min-height:44px;padding:8px 12px}
-  .attachment-chip-remove{width:32px;height:32px}
+  .attachment-chip-remove{width:44px;height:44px}
+  .tpl-fill-cancel{width:44px;height:44px}
   .read-aloud-btn{min-height:44px;padding:8px 12px}
 }
 @media (max-width:560px){
@@ -1185,7 +1187,22 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   .new-chat,.sidebar-item,.recent-item,.sidebar-settings{min-height:44px}
   .suggest{min-height:44px}
   .send-btn{min-height:44px}
+  .tpl-toolbar .btn,.tpl-card-actions .btn{min-height:44px;min-width:44px;justify-content:center}
+  .logs-select{height:44px;min-height:44px}
+  .logs-toggle{min-height:44px}
+  .logs-controls .btn{min-height:44px}
+  .template-btn{min-width:44px;justify-content:center}
 }
+@media (max-width:380px){
+  .attach-btn span{display:none}
+  .attach-btn{width:44px;min-width:44px;padding:8px 0;justify-content:center;gap:0}
+  .composer-tools{flex-wrap:wrap}
+}
+
+/* 44px minimum target floor at every viewport (touch and desktop) */
+button, select, .btn, .link-btn, .dialog-tab, .sidebar-item, .recent-item, .new-chat, .suggest, .mode-pill, .attach-btn, .voice-btn, .send-btn, .logs-toggle, .brand { min-height: 44px !important; }
+.btn, .icon-btn, .link-btn, .recent-action, .history-search-clear, .tpl-pin-btn, .tpl-fill-cancel, .msg-action-caret, .palette-close, .sidebar-close, .artifact-seg-btn { min-width: 44px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), textarea, .memory-input-single, .logs-select, .artifact-select { min-height: 44px !important; }
 @media (max-width:560px){
   .preloader-mark{font-size:2.6rem}
   .welcome{padding-bottom:24px;gap:14px}
@@ -1259,19 +1276,21 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .palette-hint{display:inline-flex;align-items:center;gap:4px}
 .palette-hint kbd{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:18px;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--muted);font-family:var(--mono);font-size:9px;line-height:1}
 @media (max-width:860px){
-  .palette-trigger{height:38px;padding:0 8px}
+  .palette-trigger{height:44px;min-height:44px;padding:0 9px}
+  .palette-input{height:44px}
+  .palette-close{min-height:44px;min-width:44px;padding:2px 8px}
 }
 @media (max-width:560px){
   .palette-root{padding:0;align-items:stretch}
   .palette-panel{width:100%;max-width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top)}
   .palette-head{padding:11px 12px}
-  .palette-input{font-size:16px}
+  .palette-input{height:44px;font-size:16px}
   .palette-list{padding:6px 8px}
   .palette-option{min-height:50px;padding:8px 9px}
   .palette-badge{max-width:38%}
   .palette-foot{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
   .palette-hints{display:none}
-  .palette-close{min-height:32px}
+  .palette-close{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){
   .palette-backdrop,.palette-panel{transition:none!important}

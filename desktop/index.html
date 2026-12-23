@@ -72,7 +72,7 @@
         <div class="settings-help">
           <p class="eyebrow">If it will not connect</p>
           <ol class="help-list">
-            <li>Start the backend on the host machine: <code>sudo systemctl start proxima</code> (or <code>uvicorn server:app --host 0.0.0.0 --port 8000</code>).</li>
+            <li>Start the backend on the host machine: <code>./start.sh</code> (or <code>sudo systemctl start "proxima@$USER.service"</code>, or <code>uvicorn server:app --host 0.0.0.0 --port 8000</code>).</li>
             <li>On the host machine, run <code>hostname -I</code> to find its LAN IP address.</li>
             <li>On this device, join the same Wi-Fi and use <code>http://&lt;LAN-IP&gt;:8000</code> (port 8000). On the host itself, <code>http://localhost:8000</code> works too.</li>
           </ol>

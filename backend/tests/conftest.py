@@ -4,6 +4,7 @@ from __future__ import annotations
 import inspect
 import sys
 import time
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,17 @@ import pytest
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
+
+# Starlette 1.11 still imports httpx for its TestClient and emits a deprecation
+# warning that points at the optional (not yet available) httpx2 package. Keep
+# only that external test-harness warning quiet; product warnings stay visible.
+from starlette.exceptions import StarletteDeprecationWarning  # noqa: E402
+
+warnings.filterwarnings(
+    "ignore",
+    message=r"Using `httpx` with `starlette\.testclient` is deprecated; install `httpx2` instead\.",
+    category=StarletteDeprecationWarning,
+)
 
 from fastapi.testclient import TestClient  # noqa: E402
 

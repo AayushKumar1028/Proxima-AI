@@ -1,5 +1,5 @@
 /* Proxima service worker: fresh network first, cached shell when offline. */
-var CACHE = 'proxima-v8';
+var CACHE = 'proxima-v9';
 var SHELL = [
   '/',
   '/manifest.json',

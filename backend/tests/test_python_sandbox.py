@@ -93,3 +93,54 @@ def server_limit():
     import server
 
     return server.PYTHON_MAX_OUTPUT
+
+
+def test_runs_in_isolated_tempdir_and_cleans_up(client, monkeypatch, tmp_path):
+    marker = tmp_path / "parent-marker.txt"
+    marker.write_text("parent", encoding="utf-8")
+    monkeypatch.setenv("PROXIMA_TEST_SECRET", "do-not-leak")
+    monkeypatch.chdir(tmp_path)
+    code = (
+        "import os, pathlib\n"
+        "pathlib.Path('marker.txt').write_text('inside', encoding='utf-8')\n"
+        "print(os.getcwd())\n"
+        "print('marker=' + ('inside' if pathlib.Path('marker.txt').is_file() else 'missing'))\n"
+        "print('secret=' + os.environ.get('PROXIMA_TEST_SECRET', 'absent'))\n"
+    )
+    response = client.post("/api/run-python", json={"code": code})
+    assert response.status_code == 200
+    lines = response.json()["stdout"].strip().splitlines()
+    assert len(lines) == 3
+    run_dir = __import__("pathlib").Path(lines[0])
+    assert run_dir.name.startswith("proxima-python-")
+    assert run_dir != tmp_path
+    assert lines[1] == "marker=inside"
+    assert lines[2] == "secret=absent"
+    assert not run_dir.exists()
+    assert not (tmp_path / "marker.txt").exists()
+    assert marker.read_text(encoding="utf-8") == "parent"
+
+
+def test_tempdir_is_cleaned_after_failure_and_timeout(client):
+    code = (
+        "import os, sys, pathlib\n"
+        "pathlib.Path('partial.txt').write_text('partial', encoding='utf-8')\n"
+        "print(os.getcwd(), flush=True)\n"
+        "raise SystemExit(2)\n"
+    )
+    failed = client.post("/api/run-python", json={"code": code})
+    assert failed.status_code == 200
+    failed_dir = __import__("pathlib").Path(failed.json()["stdout"].strip())
+    assert failed_dir.name.startswith("proxima-python-")
+    assert not failed_dir.exists()
+
+    timed = client.post(
+        "/api/run-python",
+        json={"code": "import os, pathlib, time\npathlib.Path('wait.txt').write_text('x')\nprint(os.getcwd(), flush=True)\ntime.sleep(30)\n", "timeout": 1},
+    )
+    assert timed.status_code == 200
+    data = timed.json()
+    assert data["timed_out"] is True
+    timed_dir = __import__("pathlib").Path(data["stdout"].strip())
+    assert timed_dir.name.startswith("proxima-python-")
+    assert not timed_dir.exists()

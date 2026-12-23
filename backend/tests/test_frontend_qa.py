@@ -53,9 +53,9 @@ def test_web_and_desktop_no_horizontal_overflow_guards():
 
 def test_service_worker_cache_invalidation_contract():
     sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
-    assert "var CACHE = 'proxima-v8';" in sw
+    assert "var CACHE = 'proxima-v9';" in sw
+    assert "proxima-v8" not in sw
     assert "proxima-v7" not in sw
-    assert "proxima-v6" not in sw
     assert "self.skipWaiting()" in sw
     assert "self.clients.claim()" in sw
     assert "caches.keys()" in sw
@@ -160,10 +160,10 @@ def test_desktop_escape_focus_and_rewrite_limits():
     assert "Save rewritten…" in index
 
 
-def test_readme_documents_security_rewriter_and_cache_v8():
+def test_readme_documents_security_rewriter_and_cache_v9():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "proxima-v7" not in readme
-    assert "proxima-v8" in readme
+    assert "proxima-v8" not in readme
+    assert "proxima-v9" in readme
     assert "Website rewriter" in readme
     assert "POST /api/rewrite" in readme
     assert "249" in readme

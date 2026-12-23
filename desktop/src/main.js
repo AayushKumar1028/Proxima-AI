@@ -173,6 +173,49 @@ function htmlEl(tag, className = "", text = null) {
   return node;
 }
 
+async function copyText(text) {
+  const value = String(text ?? "");
+  if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      // Fall through to the legacy path (plain HTTP or denied permission).
+    }
+  }
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("readonly", "");
+  area.setAttribute("aria-hidden", "true");
+  area.style.position = "fixed";
+  area.style.left = "0";
+  area.style.top = "0";
+  area.style.width = "1px";
+  area.style.height = "1px";
+  area.style.opacity = "0";
+  const previous = document.activeElement;
+  const host = document.querySelector("dialog[open]") || document.body;
+  host.appendChild(area);
+  let ok = false;
+  try {
+    area.focus({ preventScroll: true });
+    area.select();
+    area.setSelectionRange(0, area.value.length);
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  if (previous && typeof previous.focus === "function") {
+    try {
+      previous.focus({ preventScroll: true });
+    } catch {
+      // Focus restore is optional.
+    }
+  }
+  return ok;
+}
+
 function baseName(path) {
   const parts = String(path || "").split(/[\\/]/);
   const last = parts.pop() || String(path || "");
@@ -349,7 +392,7 @@ function setBusy(button, busy, busyLabel = "Working…") {
 
 const BACKEND_EXAMPLE = "http://<LAN-IP>:8000";
 const UNREACHABLE_HELP =
-  "Start the Proxima backend on the host machine (sudo systemctl start proxima), find its LAN IP with hostname -I, and use http://<LAN-IP>:8000 on the same Wi-Fi.";
+  "Start the Proxima backend on the host machine (./start.sh, or sudo systemctl start \"proxima@$USER.service\"), find its LAN IP with hostname -I, and use http://<LAN-IP>:8000 on the same Wi-Fi.";
 
 function validateBackendUrl(value) {
   let raw = String(value ?? "").trim();
@@ -2161,15 +2204,12 @@ function renderChat() {
       const copy = htmlEl("button", "chat-copy", "Copy");
       copy.type = "button";
       copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(message.text);
-          copy.textContent = "Copied";
-          setTimeout(() => {
-            copy.textContent = "Copy";
-          }, 1400);
-        } catch {
-          copy.textContent = "Copy failed";
-        }
+        const ok = await copyText(message.text);
+        copy.textContent = ok ? "Copied" : "Copy failed";
+        clearTimeout(copy.__copyTimer);
+        copy.__copyTimer = setTimeout(() => {
+          copy.textContent = "Copy";
+        }, 1400);
       });
       meta.appendChild(copy);
       bubble.appendChild(meta);
@@ -2281,6 +2321,7 @@ function initChat() {
   if (!dom.chatForm) return;
   dom.chatForm.addEventListener("submit", handleChatSubmit);
   dom.chatInput.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       dom.chatForm.requestSubmit();

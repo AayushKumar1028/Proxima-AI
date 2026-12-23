@@ -39,11 +39,13 @@ from typing import Annotated, Any, Literal
 import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pptx import Presentation
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError, field_validator, model_validator
 from starlette.background import BackgroundTask
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 try:
     import psutil  # type: ignore[import-not-found]
@@ -296,7 +298,7 @@ def _ai_http_error(exc: Exception) -> HTTPException:
 class PptxRequest(BaseModel):
     topic: TopicText
     slide_count: int = Field(default=6, ge=1, le=12)
-    theme: str | None = None
+    theme: Annotated[str, StringConstraints(max_length=64)] | None = None
 
     @field_validator("theme")
     @classmethod
@@ -329,6 +331,9 @@ class ModelRequest(BaseModel):
 
 class ResearchRequest(BaseModel):
     query: QueryText
+
+
+CategoryLiteral = Literal["cad", "code", "research", "study", "pptx", "general"]
 
 
 # ---- PowerPoint: AI JSON -> styled 16:9 deck in memory ----------------------
@@ -1052,6 +1057,37 @@ class RequestBodyLimitMiddleware:
         await self.app(scope, replay, send)
 
 
+class SafeErrorMiddleware:
+    """Turn unhandled API exceptions into safe JSON without leaking internals or paths."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        response_started = False
+
+        async def tracking_send(message: dict[str, Any]) -> None:
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception:
+            LOG.exception(
+                "Unhandled request error for %s %s",
+                str(scope.get("method", "")).upper(),
+                str(scope.get("path", "")),
+            )
+            if response_started:
+                raise
+            await _send_json_response(send, 500, "Internal server error.")
+
+
 # ---- FastAPI app ------------------------------------------------------------
 
 app = FastAPI(
@@ -1076,7 +1112,9 @@ ALLOWED_ORIGIN_REGEX = (
 # and blocked clients are refused before the server buffers their upload.
 app.add_middleware(RequestBodyLimitMiddleware)
 app.add_middleware(RateLimitMiddleware)
-# CORS is added last so it wraps the guards and adds LAN headers to 413/429 replies.
+# Safe errors sit inside CORS so 500 JSON replies still carry LAN CORS headers.
+app.add_middleware(SafeErrorMiddleware)
+# CORS is added last so it wraps the guards and adds LAN headers to 413/429/500 replies.
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=ALLOWED_ORIGIN_REGEX,
@@ -1085,6 +1123,34 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
 )
+
+_ERROR_HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    headers = dict(_ERROR_HEADERS)
+    if exc.headers:
+        headers.update(exc.headers)
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Keep field locations and messages, but never echo raw request values,
+    # regex contexts, or secrets back in the 422 response.
+    safe_errors: list[dict[str, Any]] = []
+    for error in exc.errors()[:25]:
+        raw_loc = error.get("loc", ())
+        loc = [part if isinstance(part, int) else str(part) for part in raw_loc] if isinstance(raw_loc, (list, tuple)) else []
+        safe_errors.append(
+            {
+                "loc": loc,
+                "msg": str(error.get("msg") or "Invalid value."),
+                "type": str(error.get("type") or "value_error"),
+            }
+        )
+    return JSONResponse(status_code=422, content={"detail": safe_errors}, headers=_ERROR_HEADERS)
 
 
 @app.get("/api/health")
@@ -1802,14 +1868,13 @@ app.router.lifespan_context = _proxima_lifespan
 
 
 def _web_file(*parts: str) -> Path:
-    """Resolve a static file and reject any path that escapes web/."""
+    """Resolve a static file and reject traversal, null bytes, or symlinks outside web/."""
     root = WEB_DIR.resolve()
-    target = root.joinpath(*parts).resolve()
     try:
-        target.relative_to(root)
-    except ValueError as exc:
+        target = root.joinpath(*parts).resolve()
+    except (OSError, ValueError) as exc:
         raise HTTPException(status_code=404, detail="File not found.") from exc
-    if not target.is_file():
+    if not target.is_relative_to(root) or not target.is_file():
         raise HTTPException(status_code=404, detail="File not found.")
     return target
 
@@ -3705,9 +3770,6 @@ _CHAT_JOBS: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
 _CHAT_ARTIFACTS: dict[str, list[dict[str, Any]]] = {}
 _CHAT_TASKS: dict[str, asyncio.Task[Any]] = {}
 _CHAT_LOCK = threading.Lock()
-
-
-CategoryLiteral = Literal["cad", "code", "research", "study", "pptx", "general"]
 
 
 class ChatAttachment(BaseModel):

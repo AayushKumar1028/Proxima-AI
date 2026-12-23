@@ -193,6 +193,24 @@ def skill_description(path: Path) -> str:
     return _skill_description(path)
 
 
+def _safe_skill_file(skills_dir: Path, entry: Path) -> Path | None:
+    """Return SKILL.md only when both the skill folder and file resolve inside skills_dir."""
+    if not local_ai.SKILL_NAME_RE.fullmatch(entry.name):
+        return None
+    try:
+        root = skills_dir.resolve()
+        folder = entry.resolve()
+        path = entry / "SKILL.md"
+        resolved = path.resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if folder == root or not folder.is_relative_to(root):
+        return None
+    if resolved == root or not resolved.is_relative_to(root) or not resolved.is_file():
+        return None
+    return path
+
+
 def skill_index(*, include_disabled: bool = False) -> list[SkillInfo]:
     """List installed skills with descriptions from AGENTS.md or SKILL.md."""
     skills_dir = local_ai.get_config().skills_dir
@@ -206,12 +224,12 @@ def skill_index(*, include_disabled: bool = False) -> list[SkillInfo]:
     except OSError:
         return []
     for entry in entries:
-        if not entry.is_dir() or not local_ai.SKILL_NAME_RE.fullmatch(entry.name):
-            continue
         if entry.name in disabled:
             continue
-        path = entry / "SKILL.md"
-        if not path.is_file():
+        if not entry.is_dir() or not local_ai.SKILL_NAME_RE.fullmatch(entry.name):
+            continue
+        path = _safe_skill_file(skills_dir, entry)
+        if path is None:
             continue
         description = descriptions.get(entry.name) or _skill_description(path)
         items.append(SkillInfo(name=entry.name, description=description, path=path))
@@ -324,9 +342,13 @@ def build_context(
     if agents:
         parts.append("Project rules from AGENTS.md:\n<agents>\n" + agents + "\n</agents>")
     skills = match_skills(message, route=route, skill=skill)
+    skills_root = local_ai.get_config().skills_dir
     skill_names: list[str] = []
     for info in skills:
-        text = _read_text(info.path, SKILL_LIMIT)
+        safe_path = _safe_skill_file(skills_root, skills_root / info.name)
+        if safe_path is None:
+            continue
+        text = _read_text(safe_path, SKILL_LIMIT)
         if not text:
             continue
         skill_names.append(info.name)

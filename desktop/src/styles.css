@@ -7648,3 +7648,223 @@ a.research-source-title:focus-visible {
     transition: none;
   }
 }
+
+
+/* ---- Settings -> Data & Privacy: Local Backup & Restore ------------------ */
+.privacy-inner {
+  align-items: start;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  gap: 26px;
+}
+.backup-scope-card {
+  display: grid;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+}
+.backup-scope-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.backup-scope-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.backup-scope-list-muted {
+  color: var(--muted);
+}
+.backup-scope-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.backup-pane {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.backup-status {
+  margin: 0;
+}
+.backup-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #14171c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 14px 34px rgba(0, 0, 0, 0.22);
+}
+.backup-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.backup-card-head h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.backup-card-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.backup-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.backup-warning {
+  padding: 10px 12px;
+  border: 1px solid rgba(232, 183, 121, 0.35);
+  border-radius: 10px;
+  background: rgba(232, 183, 121, 0.07);
+}
+.backup-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.backup-check input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.backup-check strong {
+  display: block;
+  font-size: 12px;
+  color: #f6d5a8;
+}
+.backup-check small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.backup-actions {
+  justify-content: flex-start;
+}
+.backup-actions-note {
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.backup-file-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.backup-file-name {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.backup-modes {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.backup-modes legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 640;
+  letter-spacing: 0.015em;
+}
+.backup-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.015);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.backup-mode:has(input:checked) {
+  border-color: rgba(255, 106, 61, 0.55);
+  background: rgba(255, 106, 61, 0.07);
+}
+.backup-mode-danger:has(input:checked) {
+  border-color: rgba(255, 157, 138, 0.55);
+  background: rgba(255, 157, 138, 0.07);
+}
+.backup-mode:focus-within,
+.backup-check:focus-within {
+  outline: 2px solid rgba(255, 106, 61, 0.45);
+  outline-offset: 2px;
+}
+.backup-mode input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.backup-mode strong {
+  display: block;
+  font-size: 12px;
+  color: var(--ink);
+}
+.backup-mode small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.backup-pane .field input[type="password"] {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--input);
+  color: var(--ink);
+  font-size: 13px;
+}
+.backup-pane .field input[type="password"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.17);
+  outline: none;
+}
+@media (max-width: 1060px) {
+  .privacy-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .backup-card {
+    padding: 14px;
+  }
+  .backup-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backup-mode {
+    transition: none;
+  }
+}

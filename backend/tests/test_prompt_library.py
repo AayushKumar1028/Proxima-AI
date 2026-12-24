@@ -210,7 +210,7 @@ def test_desktop_prompt_library_ui_and_appdata_contract():
         "function submitPromptFill()",
         "function importPromptLibraryText(text)",
         "async function exportPromptLibrary()",
-        'const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "about"]);',
+        'const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "privacy", "about"]);',
         "initPromptLibrary();",
         "if (dom.promptFillModal && !dom.promptFillModal.hidden)",
         "if (dom.promptLibraryModal && !dom.promptLibraryModal.hidden)",

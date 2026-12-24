@@ -870,6 +870,7 @@ export function createKnowledgeShelf(deps) {
     isSupportedInputFile,
     isImageFile,
     isBusy: () => state.busy,
+    flush: () => state.saveChain.catch(() => {}),
     get documents() {
       return state.documents;
     },

@@ -24,6 +24,19 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { buildPptxBlob, pptxFileName, resolvePptxThemeKey } from "../../web/js/local-pptx.js";
 import { buildResearchPdf, buildResearchPptx, reportMarkdown, researchFileName } from "../../web/js/research-export.js";
+import {
+  BACKUP_FILES,
+  BACKUP_PREFERENCE_KEYS,
+  MAX_ARCHIVE_BYTES,
+  MIN_PASSPHRASE_LENGTH,
+  backupFileName,
+  buildBackupPayload,
+  createBackupArchive,
+  planRestore,
+  readBackupArchive,
+  restoreSummaryText,
+  validatePreferenceValue,
+} from "./backup.js";
 import { createPptxStudio } from "../../web/js/pptx-studio.js";
 import { mountSiteGallery, openSiteStudio } from "../../web/js/site-studio.js";
 import {
@@ -279,6 +292,19 @@ const DOM_IDS = {
   settingsPaneAbout: "settings-pane-about",
   settingsPaneSkills: "settings-pane-skills",
   settingsPanePrompts: "settings-pane-prompts",
+  settingsPanePrivacy: "settings-pane-privacy",
+  backupExportPassphrase: "backup-export-passphrase",
+  backupExportConfirm: "backup-export-confirm",
+  backupIncludeSensitive: "backup-include-sensitive",
+  backupExportBtn: "backup-export-btn",
+  backupRestoreFile: "backup-restore-file",
+  backupRestoreChoose: "backup-restore-choose",
+  backupRestoreFileName: "backup-restore-file-name",
+  backupRestorePassphrase: "backup-restore-passphrase",
+  backupModeMerge: "backup-mode-merge",
+  backupModeReplace: "backup-mode-replace",
+  backupRestoreBtn: "backup-restore-btn",
+  backupStatus: "backup-status",
   settingsPromptsSummary: "settings-prompts-summary",
   settingsOpenPrompts: "settings-open-prompts",
   settingsPromptsStatus: "settings-prompts-status",
@@ -3389,7 +3415,7 @@ async function loadProviders(force = false) {
 }
 
 function activateSettingsTab(name) {
-  const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "about"]);
+  const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "privacy", "about"]);
   const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
@@ -3402,6 +3428,7 @@ function activateSettingsTab(name) {
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
   if (dom.settingsPaneSkills) dom.settingsPaneSkills.hidden = target !== "skills";
   if (dom.settingsPanePrompts) dom.settingsPanePrompts.hidden = target !== "prompts";
+  if (dom.settingsPanePrivacy) dom.settingsPanePrivacy.hidden = target !== "privacy";
   if (dom.settingsPaneOnboarding) dom.settingsPaneOnboarding.hidden = target !== "onboarding";
   if (dom.settingsPaneAbout) dom.settingsPaneAbout.hidden = target !== "about";
   if (target === "providers") loadProviders(false);
@@ -11892,6 +11919,402 @@ function initSystemDiagnostics() {
   renderSystemDiagnostics();
 }
 
+/* ---- Local Backup & Restore (Settings -> Data & Privacy) ---------------- */
+
+const BACKUP_NOTICE_KEY = "proxima.desktop.backupNotice";
+let backupRestoreBusy = false;
+let backupReplaceConfirmation = "";
+
+function setBackupStatus(message, kind = "info") {
+  const node = dom.backupStatus;
+  if (!node) return;
+  node.textContent = message || "";
+  if (message) node.dataset.state = kind;
+  else delete node.dataset.state;
+  node.hidden = !message;
+}
+
+function setBackupControlsBusy(busy) {
+  backupRestoreBusy = Boolean(busy);
+  for (const node of [dom.backupExportBtn, dom.backupRestoreBtn, dom.backupRestoreChoose, dom.backupIncludeSensitive]) {
+    if (node) node.disabled = Boolean(busy);
+  }
+}
+
+function backupSummarySentence(summary) {
+  const parts = [];
+  const push = (count, singular, plural = `${singular}s`) => {
+    const value = Number(count) || 0;
+    if (value > 0) parts.push(`${value} ${value === 1 ? singular : plural}`);
+  };
+  push(summary.projects, "project");
+  push(summary.chats, "chat");
+  push(summary.prompts, "custom prompt");
+  push(summary.skills, "local skill");
+  push(summary.documents, "knowledge document");
+  push(summary.preferences, "preference");
+  push(summary.mcpServers, "MCP server");
+  return parts.length ? parts.join(", ") : "no saved items yet";
+}
+
+async function readBackupAppDataText(path) {
+  try {
+    return await appDataReadText(path);
+  } catch (error) {
+    throw new Error(`Could not read ${path} from AppData: ${errorText(error)}`);
+  }
+}
+
+async function listSkillBackupFiles() {
+  let entries = [];
+  try {
+    entries = await appDataList(LOCAL_SKILLS_DIR);
+  } catch (error) {
+    throw new Error(`Could not read local skills from AppData: ${errorText(error)}`);
+  }
+  const files = [];
+  for (const entry of entries) {
+    const name = String((entry && entry.name) || "");
+    if (!SKILL_NAME_RE.test(name) || (entry && entry.isFile)) continue;
+    const path = localSkillFile(name);
+    const content = await readBackupAppDataText(path);
+    if (typeof content === "string") files.push({ path, content });
+  }
+  return files;
+}
+
+async function collectBackupFiles(includeSensitive) {
+  const paths = [BACKUP_FILES.projects, BACKUP_FILES.knowledge, BACKUP_FILES.prompts, BACKUP_FILES.skillsMeta];
+  if (includeSensitive) paths.push(BACKUP_FILES.mcp);
+  const files = [];
+  for (const path of paths) {
+    const content = await readBackupAppDataText(path);
+    if (typeof content === "string") files.push({ path, content });
+  }
+  files.push(...(await listSkillBackupFiles()));
+  return files;
+}
+
+function collectBackupPreferences() {
+  const preferences = {};
+  for (const key of BACKUP_PREFERENCE_KEYS) {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      raw = null;
+    }
+    if (raw == null) continue;
+    try {
+      preferences[key] = validatePreferenceValue(key, raw);
+    } catch {
+      /* Skip a malformed local preference instead of blocking the whole backup. */
+    }
+  }
+  return preferences;
+}
+
+async function collectRestoreCurrent() {
+  const paths = [BACKUP_FILES.projects, BACKUP_FILES.knowledge, BACKUP_FILES.prompts, BACKUP_FILES.skillsMeta, BACKUP_FILES.mcp];
+  const files = {};
+  for (const path of paths) {
+    const content = await readBackupAppDataText(path);
+    if (typeof content === "string") files[path] = content;
+  }
+  for (const file of await listSkillBackupFiles()) files[file.path] = file.content;
+  const preferences = {};
+  for (const key of BACKUP_PREFERENCE_KEYS) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw != null) preferences[key] = raw;
+    } catch {
+      /* Storage may be blocked; missing preferences stay missing. */
+    }
+  }
+  return { files, preferences };
+}
+
+function backupBusyReason() {
+  if (state.chat.busy) return "Wait for the current reply to finish before using a backup.";
+  if (knowledgeShelf && typeof knowledgeShelf.isBusy === "function" && knowledgeShelf.isBusy()) {
+    return "Wait for document processing to finish before using a backup.";
+  }
+  return "";
+}
+
+async function exportEncryptedBackup() {
+  if (backupRestoreBusy) return;
+  const passphrase = dom.backupExportPassphrase ? dom.backupExportPassphrase.value : "";
+  const confirm = dom.backupExportConfirm ? dom.backupExportConfirm.value : "";
+  if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+    setBackupStatus(`Use a passphrase with at least ${MIN_PASSPHRASE_LENGTH} characters.`, "error");
+    if (dom.backupExportPassphrase) dom.backupExportPassphrase.focus();
+    return;
+  }
+  if (passphrase !== confirm) {
+    setBackupStatus("The passphrases do not match. Type the same passphrase twice.", "error");
+    if (dom.backupExportConfirm) dom.backupExportConfirm.focus();
+    return;
+  }
+  const busyReason = backupBusyReason();
+  if (busyReason) {
+    setBackupStatus(busyReason, "error");
+    return;
+  }
+  const includeSensitive = Boolean(dom.backupIncludeSensitive && dom.backupIncludeSensitive.checked);
+  setBackupControlsBusy(true);
+  setBackupStatus("Collecting local state and encrypting the backup on this device…", "loading");
+  try {
+    await Promise.all([
+      projectState.saveChain.catch(() => {}),
+      promptLibraryState.saveChain.catch(() => {}),
+      knowledgeShelf && typeof knowledgeShelf.flush === "function" ? knowledgeShelf.flush() : Promise.resolve(),
+    ]);
+    const files = await collectBackupFiles(includeSensitive);
+    const preferences = collectBackupPreferences();
+    const appVersion = state.update && state.update.currentVersion ? String(state.update.currentVersion) : APP_VERSION_FALLBACK;
+    const payload = buildBackupPayload({ files, preferences, includesSensitive: includeSensitive, appVersion });
+    const archive = await createBackupArchive(payload, passphrase);
+    const filename = backupFileName(payload.createdAt);
+    const summary = backupSummarySentence(payload.summary);
+    if (isTauriRuntime()) {
+      const target = await save({
+        title: "Save encrypted Proxima backup",
+        defaultPath: filename,
+        filters: dialogFilters("Proxima encrypted backup", "proxima"),
+      });
+      if (!target) {
+        setBackupStatus("Backup export canceled. No file was written.", "info");
+        return;
+      }
+      const finalTarget = String(target).toLowerCase().endsWith(".proxima") ? String(target) : `${target}.proxima`;
+      await writeTextFile(finalTarget, archive);
+      setBackupStatus(`Encrypted backup saved: ${finalTarget} (${summary}).`, "ok");
+      showLocalToast(`Encrypted backup saved as ${filename}.`, { duration: 5000 });
+    } else {
+      const blob = new Blob([archive], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setBackupStatus(`Encrypted backup downloaded as ${filename} (${summary}).`, "ok");
+    }
+    if (dom.backupExportPassphrase) dom.backupExportPassphrase.value = "";
+    if (dom.backupExportConfirm) dom.backupExportConfirm.value = "";
+    if (dom.backupIncludeSensitive) dom.backupIncludeSensitive.checked = false;
+  } catch (error) {
+    setBackupStatus(errorText(error), "error");
+  } finally {
+    setBackupControlsBusy(false);
+  }
+}
+
+function replacePlanPreview(plan) {
+  const added = (plan.stats && plan.stats.added) || {};
+  const removed = (plan.stats && plan.stats.removed) || {};
+  const restoreParts = [];
+  const push = (count, singular, plural = `${singular}s`) => {
+    const value = Number(count) || 0;
+    if (value > 0) restoreParts.push(`${value} ${value === 1 ? singular : plural}`);
+  };
+  push(added.projects, "project");
+  push(added.chats, "chat");
+  push(added.prompts, "custom prompt");
+  push(added.skills, "local skill");
+  push(added.knowledge, "knowledge document");
+  push(added.mcpServers, "MCP server");
+  push(added.preferences, "preference");
+  const removeParts = [];
+  if (removed.files > 0) removeParts.push(`${removed.files} old file${removed.files === 1 ? "" : "s"}`);
+  if (removed.skills > 0) removeParts.push(`${removed.skills} old skill${removed.skills === 1 ? "" : "s"}`);
+  if (removed.preferences > 0) removeParts.push(`${removed.preferences} old preference${removed.preferences === 1 ? "" : "s"}`);
+  const restoreText = restoreParts.length ? restoreParts.join(", ") : "an empty archive";
+  const removeText = removeParts.length ? ` Removes ${removeParts.join(", ")}.` : "";
+  const sensitiveText = plan.includesSensitive ? "Sensitive MCP config is included." : "Sensitive items are excluded.";
+  return `Archive verified. ${sensitiveText} Replace restores ${restoreText}.${removeText}`;
+}
+
+function resetReplaceConfirmation() {
+  backupReplaceConfirmation = "";
+  if (dom.backupRestoreBtn) dom.backupRestoreBtn.textContent = "Verify & Restore";
+}
+
+async function applyRestorePlan(plan) {
+  for (const write of plan.writes) {
+    await appDataWriteText(write.path, write.content);
+  }
+  for (const removal of plan.removals) {
+    await appDataRemove(removal.path, Boolean(removal.recursive));
+  }
+  for (const pref of plan.preferenceWrites) {
+    try {
+      localStorage.setItem(pref.key, pref.value);
+    } catch (error) {
+      throw new Error(`Could not save restored preference ${pref.key}: ${errorText(error)}`);
+    }
+  }
+  for (const key of plan.preferenceRemovals) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* Storage may be blocked; nothing more to remove. */
+    }
+  }
+}
+
+async function rollbackRestorePlan(plan, current) {
+  const snapshotFiles = current && current.files ? current.files : {};
+  const snapshotPrefs = current && current.preferences ? current.preferences : {};
+  for (const write of plan.writes) {
+    if (!Object.prototype.hasOwnProperty.call(snapshotFiles, write.path)) {
+      await appDataRemove(write.path, false);
+    }
+  }
+  for (const [path, content] of Object.entries(snapshotFiles)) {
+    await appDataWriteText(path, content);
+  }
+  for (const key of BACKUP_PREFERENCE_KEYS) {
+    try {
+      if (Object.prototype.hasOwnProperty.call(snapshotPrefs, key)) localStorage.setItem(key, snapshotPrefs[key]);
+      else localStorage.removeItem(key);
+    } catch {
+      /* Continue putting back the remaining preferences. */
+    }
+  }
+}
+
+async function restoreEncryptedBackup() {
+  if (backupRestoreBusy) return;
+  const file = dom.backupRestoreFile && dom.backupRestoreFile.files ? dom.backupRestoreFile.files[0] : null;
+  if (!file) {
+    setBackupStatus("Choose a .proxima backup file first.", "error");
+    if (dom.backupRestoreChoose) dom.backupRestoreChoose.focus();
+    return;
+  }
+  if (Number(file.size) > MAX_ARCHIVE_BYTES) {
+    setBackupStatus("That backup file is too large to restore safely.", "error");
+    return;
+  }
+  const passphrase = dom.backupRestorePassphrase ? dom.backupRestorePassphrase.value : "";
+  if (!passphrase) {
+    setBackupStatus("Enter the backup passphrase.", "error");
+    if (dom.backupRestorePassphrase) dom.backupRestorePassphrase.focus();
+    return;
+  }
+  const busyReason = backupBusyReason();
+  if (busyReason) {
+    setBackupStatus(busyReason, "error");
+    return;
+  }
+  const mode = dom.backupModeReplace && dom.backupModeReplace.checked ? "replace" : "merge";
+  const confirmationToken = `${file.name}:${file.size}:${file.lastModified}:${mode}`;
+  setBackupControlsBusy(true);
+  let completed = false;
+  try {
+    setBackupStatus("Verifying the backup passphrase and archive integrity…", "loading");
+    const text = await file.text();
+    const archive = await readBackupArchive(text, passphrase);
+    const current = await collectRestoreCurrent();
+    setBackupStatus("Archive verified. Planning restore changes…", "loading");
+    const plan = planRestore({ mode, archive, current });
+    if (mode === "replace" && backupReplaceConfirmation !== confirmationToken) {
+      backupReplaceConfirmation = confirmationToken;
+      if (dom.backupRestoreBtn) dom.backupRestoreBtn.textContent = "Confirm Replace";
+      setBackupStatus(`${replacePlanPreview(plan)} Click Confirm Replace to continue, or switch to Merge.`, "warn");
+      return;
+    }
+    backupReplaceConfirmation = "";
+    if (dom.backupRestoreBtn) dom.backupRestoreBtn.textContent = "Verify & Restore";
+    setBackupStatus("Writing verified data to AppData…", "loading");
+    try {
+      await applyRestorePlan(plan);
+    } catch (writeError) {
+      let rolledBack = false;
+      try {
+        await rollbackRestorePlan(plan, current);
+        rolledBack = true;
+      } catch {
+        rolledBack = false;
+      }
+      const recovery = rolledBack
+        ? "The previous local state was put back."
+        : "Some local data may be incomplete. Restore again or use Replace.";
+      throw new Error(`Restore failed while writing AppData: ${errorText(writeError)} ${recovery}`);
+    }
+    const summary = restoreSummaryText(mode, plan.stats);
+    const notice = archive.includesSensitive ? `${summary} Sensitive items from the backup were included.` : summary;
+    try {
+      sessionStorage.setItem(BACKUP_NOTICE_KEY, notice);
+    } catch {
+      /* The reload still restores data when session storage is blocked. */
+    }
+    if (dom.backupRestorePassphrase) dom.backupRestorePassphrase.value = "";
+    setBackupStatus(`${summary} Reloading Proxima…`, "ok");
+    completed = true;
+    setTimeout(() => {
+      if (typeof window !== "undefined" && window.location) window.location.reload();
+    }, 650);
+  } catch (error) {
+    resetReplaceConfirmation();
+    setBackupStatus(errorText(error), "error");
+  } finally {
+    if (!completed) setBackupControlsBusy(false);
+  }
+}
+
+function initBackupRestore() {
+  if (dom.backupExportBtn) dom.backupExportBtn.addEventListener("click", exportEncryptedBackup);
+  if (dom.backupRestoreBtn) dom.backupRestoreBtn.addEventListener("click", restoreEncryptedBackup);
+  if (dom.backupRestoreChoose && dom.backupRestoreFile) {
+    dom.backupRestoreChoose.addEventListener("click", () => dom.backupRestoreFile.click());
+  }
+  if (dom.backupRestoreFile) {
+    dom.backupRestoreFile.addEventListener("change", () => {
+      resetReplaceConfirmation();
+      const file = dom.backupRestoreFile.files && dom.backupRestoreFile.files[0];
+      if (dom.backupRestoreFileName) dom.backupRestoreFileName.textContent = file ? file.name : "No backup selected";
+      if (file) setBackupStatus(`Selected ${file.name}. Enter its passphrase and choose Merge or Replace.`, "info");
+      else if (!backupRestoreBusy) setBackupStatus("");
+    });
+  }
+  if (dom.backupRestorePassphrase) dom.backupRestorePassphrase.addEventListener("input", resetReplaceConfirmation);
+  for (const radio of [dom.backupModeMerge, dom.backupModeReplace]) {
+    if (radio) {
+      radio.addEventListener("change", () => {
+        resetReplaceConfirmation();
+        if (!backupRestoreBusy) setBackupStatus("");
+      });
+    }
+  }
+  if (dom.backupIncludeSensitive) {
+    dom.backupIncludeSensitive.addEventListener("change", () => {
+      if (backupRestoreBusy) return;
+      if (dom.backupIncludeSensitive.checked) {
+        setBackupStatus("Sensitive items will be included: My MCP config may contain API keys. Raw sign-in cookies and backend API keys stay excluded.", "warn");
+      } else {
+        setBackupStatus("");
+      }
+    });
+  }
+}
+
+function showBackupRestoreNotice() {
+  let notice = null;
+  try {
+    notice = sessionStorage.getItem(BACKUP_NOTICE_KEY);
+    if (notice) sessionStorage.removeItem(BACKUP_NOTICE_KEY);
+  } catch {
+    notice = null;
+  }
+  if (!notice) return;
+  showLocalToast(notice, { duration: 8000 });
+  setBackupStatus(notice, "ok");
+}
+
 /* ---- Boot ---------------------------------------------------------------- */
 
 function cacheDom() {
@@ -11915,6 +12338,7 @@ function init() {
     "info",
   );
   initSettings();
+  initBackupRestore();
   initDesktopSettings();
   initTabs();
   initArenaMode();
@@ -11947,6 +12371,7 @@ function init() {
   });
   initUpdater();
   initSystemDiagnostics();
+  showBackupRestoreNotice();
 }
 
 if (document.readyState === "loading") {

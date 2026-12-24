@@ -61,6 +61,7 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Smart Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-prompts" aria-selected="false" aria-controls="settings-pane-prompts" data-settings-tab="prompts" tabindex="-1">Prompts</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-privacy" aria-selected="false" aria-controls="settings-pane-privacy" data-settings-tab="privacy" tabindex="-1">Data &amp; Privacy</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-about" aria-selected="false" aria-controls="settings-pane-about" data-settings-tab="about" tabindex="-1">System</button>
     </div>
@@ -261,6 +262,106 @@
           </div>
           <p class="inline-status" id="settings-prompts-status" role="status" aria-live="polite" hidden></p>
           <p class="field-hint">Stored in <code>AppData/proxima/prompt-library.json</code>. Works offline. Use Import JSON and Export JSON to share packs with friends.</p>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-privacy" role="tabpanel" aria-labelledby="settings-tab-privacy" hidden>
+      <div class="settings-inner privacy-inner">
+        <div class="settings-copy privacy-copy">
+          <p class="eyebrow">Settings → Data &amp; Privacy · this device</p>
+          <h2>Local Backup &amp; Restore</h2>
+          <p>Export your local Proxima state into one passphrase-encrypted <code>.proxima</code> archive, or restore a verified archive with Merge or Replace.</p>
+          <div class="backup-scope-card">
+            <p class="backup-scope-title">Included in every backup</p>
+            <ul class="backup-scope-list">
+              <li>Projects, chats, and message history</li>
+              <li>Knowledge Shelf documents</li>
+              <li>Custom prompts and My Skills</li>
+              <li>Non-secret preferences: backend URLs, onboarding, compare selection, tray, and active workspace</li>
+            </ul>
+            <p class="backup-scope-title">Never included</p>
+            <ul class="backup-scope-list backup-scope-list-muted">
+              <li>Backend API keys stored on the host</li>
+              <li>Raw AI session cookies and webview session stores</li>
+            </ul>
+            <p class="backup-scope-note">Sensitive local items stay out by default. The warning checkbox in Export adds My MCP config, which can contain API keys or auth headers. Archives use PBKDF2-SHA-256 and AES-256-GCM through Web Crypto on this device.</p>
+          </div>
+        </div>
+        <div class="backup-pane">
+          <p class="inline-status backup-status" id="backup-status" role="status" aria-live="polite" hidden></p>
+          <section class="backup-card" aria-labelledby="backup-export-title">
+            <div class="backup-card-head">
+              <div>
+                <p class="eyebrow">Encrypted export</p>
+                <h3 id="backup-export-title">Export Local Backup</h3>
+              </div>
+              <span class="badge-soft">.proxima</span>
+            </div>
+            <p class="backup-card-copy">One encrypted file for this computer's local state. Keep the passphrase safe: there is no recovery if it is lost.</p>
+            <div class="backup-fields">
+              <label class="field" for="backup-export-passphrase">
+                <span>Passphrase <em class="field-opt">(8+ characters)</em></span>
+                <input id="backup-export-passphrase" type="password" autocomplete="new-password" minlength="8" maxlength="1024" placeholder="Enter a strong passphrase" />
+              </label>
+              <label class="field" for="backup-export-confirm">
+                <span>Confirm passphrase</span>
+                <input id="backup-export-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="1024" placeholder="Type it again" />
+              </label>
+            </div>
+            <div class="backup-warning">
+              <label class="backup-check" for="backup-include-sensitive">
+                <input type="checkbox" id="backup-include-sensitive" />
+                <span>
+                  <strong>Include sensitive local items</strong>
+                  <small>I understand this adds My MCP config, which can contain API keys or auth headers. Raw AI session cookies and backend API keys are still never included.</small>
+                </span>
+              </label>
+            </div>
+            <div class="settings-actions backup-actions">
+              <button type="button" class="btn btn-primary btn-small" id="backup-export-btn">Export Encrypted Backup</button>
+              <span class="backup-actions-note">The archive is encrypted on this device before it is saved.</span>
+            </div>
+          </section>
+          <section class="backup-card" aria-labelledby="backup-restore-title">
+            <div class="backup-card-head">
+              <div>
+                <p class="eyebrow">Verified restore</p>
+                <h3 id="backup-restore-title">Restore from Backup</h3>
+              </div>
+              <span class="badge-soft">Integrity check</span>
+            </div>
+            <p class="backup-card-copy">The archive is decrypted and checked before anything is written to AppData. Choose how to handle items that already exist.</p>
+            <div class="backup-file-row">
+              <input type="file" id="backup-restore-file" class="sr-only" accept=".proxima" tabindex="-1" aria-hidden="true" />
+              <button type="button" class="btn btn-secondary btn-small" id="backup-restore-choose">Choose Backup File</button>
+              <span class="backup-file-name" id="backup-restore-file-name">No backup selected</span>
+            </div>
+            <label class="field" for="backup-restore-passphrase">
+              <span>Backup passphrase</span>
+              <input id="backup-restore-passphrase" type="password" autocomplete="current-password" maxlength="1024" placeholder="Enter the archive passphrase" />
+            </label>
+            <fieldset class="backup-modes">
+              <legend>Conflict handling</legend>
+              <label class="backup-mode" for="backup-mode-merge">
+                <input type="radio" id="backup-mode-merge" name="backup-restore-mode" value="merge" checked />
+                <span>
+                  <strong>Merge</strong>
+                  <small>Keep current items and add missing ones. For the same project, chat, or document, the newer copy wins. Existing conflicting backend URLs, custom prompts, skills, and MCP servers stay.</small>
+                </span>
+              </label>
+              <label class="backup-mode backup-mode-danger" for="backup-mode-replace">
+                <input type="radio" id="backup-mode-replace" name="backup-restore-mode" value="replace" />
+                <span>
+                  <strong>Replace</strong>
+                  <small>Erase local chats, projects, Knowledge Shelf documents, prompts, skills, and saved preferences, then restore the backup exactly. Current MCP config stays unless the backup includes sensitive items. Replace asks for one more confirmation after verification.</small>
+                </span>
+              </label>
+            </fieldset>
+            <div class="settings-actions backup-actions">
+              <button type="button" class="btn btn-primary btn-small" id="backup-restore-btn">Verify &amp; Restore</button>
+              <span class="backup-actions-note">Proxima reloads after a successful restore.</span>
+            </div>
+          </section>
         </div>
       </div>
     </div>

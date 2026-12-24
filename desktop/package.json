@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --port 1420 --strictPort",
     "tauri": "tauri",
-    "check:js": "node --check src/main.js && node --check src/quick.js && node --check src/diagnostics.js && node --check src/arena-mode.js && node --check src/knowledge-shelf.js && node --check src/workers/openscad-worker.js"
+    "check:js": "node --check src/main.js && node --check src/quick.js && node --check src/diagnostics.js && node --check src/arena-mode.js && node --check src/knowledge-shelf.js && node --check src/backup.js && node --check src/workers/openscad-worker.js",
+    "test:backup": "node --test tests/local-backup.test.mjs"
   },
   "dependencies": {
     "@loumalouomega/openscad-wasm": "^0.3.1",

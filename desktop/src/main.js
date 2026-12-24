@@ -57,6 +57,7 @@ import "../../web/js/prompt-library.js";
 import "../../web/js/project-spaces.js";
 import "../../web/js/local-rag.js";
 import "../../web/js/mission-mode.js";
+import "../../web/js/context-buffer.js";
 import { createKnowledgeShelf } from "./knowledge-shelf.js";
 import { createArenaMode } from "./arena-mode.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
@@ -70,6 +71,7 @@ const PromptLib = globalThis.ProximaPromptLibrary;
 const SpacesLib = globalThis.ProximaProjectSpaces;
 const RagLib = globalThis.ProximaLocalRag;
 const MissionLib = globalThis.ProximaMissionMode;
+const ContextLib = globalThis.ProximaContextBuffer;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.4.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
@@ -83,6 +85,7 @@ const chatPptxDrafts = new Map();
 let knowledgeShelf = null;
 let arenaMode = null;
 let missionController = null;
+let contextBufferController = null;
 function chatPptxStudioKey(message) {
   if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
     message.pptxStudioKey = `pptx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -4026,6 +4029,11 @@ function initDesktopSettings() {
     handleQuickLaunchExpand(event && event.payload ? event.payload : {});
   }).catch(() => {
     /* Quick-Launch is only available in the desktop shell. */
+  });
+  listen("proxima:app-quit", () => {
+    if (contextBufferController) contextBufferController.purge("quit");
+  }).catch(() => {
+    /* The native tray is only available in the desktop shell. */
   });
 }
 
@@ -12997,6 +13005,61 @@ function initMissionMode() {
   });
 }
 
+function openContextBufferSettings() {
+  if (!dom.settingsPanel) return;
+  if (dom.settingsPanel.hidden) {
+    checklistSettingsTrigger = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    dom.settingsPanel.hidden = false;
+    if (dom.settingsToggle) dom.settingsToggle.setAttribute("aria-expanded", "true");
+  }
+  activateSettingsTab("persona");
+  const tabButton = document.querySelector('.settings-tab[data-settings-tab="persona"]');
+  if (tabButton) tabButton.focus();
+  const toggle = document.getElementById("context-buffer-enabled");
+  if (toggle) toggle.focus();
+}
+
+function initContextBuffer() {
+  if (!ContextLib || typeof ContextLib.initContextBufferPanel !== "function") return;
+  contextBufferController = ContextLib.initContextBufferPanel({
+    window,
+    document,
+    onPillClick: openContextBufferSettings,
+    onFocusApp: () => {
+      if (!isTauriRuntime()) return;
+      invoke("desktop_focus_main").catch(() => {
+        /* Focusing the main window is best-effort. */
+      });
+    },
+    onEnabledChange: (enabled) => {
+      if (!isTauriRuntime()) return;
+      invoke("desktop_set_context_buffer_status", { enabled: Boolean(enabled) }).catch(() => {
+        /* The native tray is only available in the desktop shell. */
+      });
+    },
+    onApproveStart: (missionText) => {
+      if (!missionController || typeof missionController.launchFromTrigger !== "function") {
+        throw new Error("Mission Mode is not ready yet.");
+      }
+      const chatTab = (dom.tabs || []).find((item) => item.dataset.tab === "chat");
+      if (chatTab) activateTab(chatTab);
+      if (missionController.launchFromTrigger(missionText) === false) {
+        throw new Error("Mission Mode could not start from this brief.");
+      }
+      chatComposerStatus("Mission started from the local brief.", "ok", 4000);
+    },
+    onStatus: (message, tone) => chatComposerStatus(message, tone || "info", 4000),
+  });
+  if (contextBufferController) {
+    window.ProximaContextBufferController = contextBufferController;
+    if (isTauriRuntime()) {
+      invoke("desktop_set_context_buffer_status", { enabled: contextBufferController.isEnabled() }).catch(() => {
+        /* Keep the tray and HUD in sync when the desktop shell is available. */
+      });
+    }
+  }
+}
+
 function init() {
   cacheDom();
   initAppearance();
@@ -13017,6 +13080,7 @@ function init() {
   initArenaMode();
   initChat();
   initMissionMode();
+  initContextBuffer();
   initProjectSpaces();
   initLocalKnowledge();
   initPromptLibrary();

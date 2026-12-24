@@ -45,6 +45,7 @@ struct ProviderSessionStatus {
 struct DesktopShellState {
     minimize_to_tray: AtomicBool,
     quitting: AtomicBool,
+    context_buffer_enabled: AtomicBool,
 }
 
 impl Default for DesktopShellState {
@@ -52,12 +53,20 @@ impl Default for DesktopShellState {
         Self {
             minimize_to_tray: AtomicBool::new(true),
             quitting: AtomicBool::new(false),
+            context_buffer_enabled: AtomicBool::new(false),
         }
     }
 }
 
 struct TrayMenuState {
     connection_status: MenuItem<Wry>,
+    context_buffer_status: MenuItem<Wry>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ContextBufferIndicator {
+    enabled: bool,
 }
 
 const QUICK_LAUNCH_WINDOW_LABEL: &str = "quick-launch";
@@ -124,6 +133,22 @@ fn tray_status_label(online: bool) -> &'static str {
         "Connection: Connected"
     } else {
         "Connection: Offline"
+    }
+}
+
+fn tray_context_buffer_label(enabled: bool) -> &'static str {
+    if enabled {
+        "Mic buffer: ON · 90s RAM"
+    } else {
+        "Mic buffer: OFF"
+    }
+}
+
+fn tray_tooltip_label(enabled: bool) -> &'static str {
+    if enabled {
+        "Proxima · Mic buffer ON (last 90s in RAM only)"
+    } else {
+        "Proxima"
     }
 }
 
@@ -1299,6 +1324,34 @@ fn desktop_set_tray_status(
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn desktop_set_context_buffer_status(
+    enabled: bool,
+    state: tauri::State<'_, DesktopShellState>,
+    tray: tauri::State<'_, TrayMenuState>,
+    app: AppHandle,
+) -> Result<(), String> {
+    state
+        .context_buffer_enabled
+        .store(enabled, Ordering::Relaxed);
+    tray.context_buffer_status
+        .set_text(tray_context_buffer_label(enabled))
+        .map_err(|error| error.to_string())?;
+    if let Some(tray_icon) = app.tray_by_id("main-tray") {
+        let _ = tray_icon.set_tooltip(Some(tray_tooltip_label(enabled)));
+    }
+    let _ = app.emit(
+        "proxima:context-buffer-status",
+        ContextBufferIndicator { enabled },
+    );
+    Ok(())
+}
+
+#[tauri::command]
+fn desktop_context_buffer_status(state: tauri::State<'_, DesktopShellState>) -> bool {
+    state.context_buffer_enabled.load(Ordering::Relaxed)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1358,6 +1411,13 @@ pub fn run() {
                     false,
                     None::<&str>,
                 )?;
+                let context_buffer_item = MenuItem::with_id(
+                    app,
+                    "context_buffer_status",
+                    tray_context_buffer_label(false),
+                    false,
+                    None::<&str>,
+                )?;
                 let separator = PredefinedMenuItem::separator(app)?;
                 let quit_item = MenuItem::with_id(app, "quit", "Quit Proxima", true, None::<&str>)?;
                 let tray_menu = Menu::with_items(
@@ -1367,12 +1427,14 @@ pub fn run() {
                         &new_chat_item,
                         &quick_launch_item,
                         &connection_item,
+                        &context_buffer_item,
                         &separator,
                         &quit_item,
                     ],
                 )?;
                 app.manage(TrayMenuState {
                     connection_status: connection_item,
+                    context_buffer_status: context_buffer_item,
                 });
                 let mut tray_builder = TrayIconBuilder::with_id("main-tray")
                     .tooltip("Proxima")
@@ -1388,6 +1450,7 @@ pub fn run() {
                             let _ = show_quick_launch_window(app);
                         }
                         "quit" => {
+                            let _ = app.emit("proxima:app-quit", ());
                             app.state::<DesktopShellState>()
                                 .quitting
                                 .store(true, Ordering::Relaxed);
@@ -1457,6 +1520,8 @@ pub fn run() {
             desktop_quick_launch_status,
             desktop_set_quick_launch_shortcut,
             desktop_set_tray_status,
+            desktop_set_context_buffer_status,
+            desktop_context_buffer_status,
             desktop_save_download,
             desktop_open_download,
             desktop_appdata_usage,

@@ -44,6 +44,12 @@
       </div>
     </div>
     <div class="topbar-right">
+      <button type="button" class="context-pill" id="context-buffer-pill" aria-pressed="false" aria-label="Local context buffer on. Last 90 seconds kept in RAM only. Open Voice and Persona settings." title="Local context buffer is on · last 90s in RAM only" hidden>
+        <span class="context-pill-dot" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
+        <span class="context-pill-label">Mic buffer ON · 90s RAM</span>
+        <span class="context-pill-label-compact" aria-hidden="true">Mic ON · 90s</span>
+      </button>
       <div class="backend-chip" id="backend-chip" data-state="idle" data-mode="home" title="Current host connection">
         <span class="chip-dot" aria-hidden="true"></span>
         <span class="chip-label">Host</span>
@@ -213,6 +219,17 @@
               <span class="switch-track" aria-hidden="true"></span>
             </label>
           </div>
+          <div class="appearance-field appearance-switch-row context-buffer-setting">
+            <div>
+              <label for="context-buffer-enabled">Local rolling context buffer</label>
+              <p class="appearance-help" id="context-buffer-help">Opt-in and off by default. Keep only the last 90 seconds of locally transcribed speech in volatile RAM so you can say “Hey Prox, did you catch that?” for a Mission Brief. Speech is never written to disk and never sent to a backend before you approve. Resets to off when Proxima closes.</p>
+            </div>
+            <label class="switch appearance-switch" for="context-buffer-enabled">
+              <input type="checkbox" id="context-buffer-enabled" role="switch" aria-describedby="context-buffer-help" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <p class="inline-status context-buffer-status" id="context-buffer-settings-status" role="status" aria-live="polite">Off · No speech is stored.</p>
           <div class="persona-actions">
             <button type="button" class="btn btn-secondary btn-small" id="persona-preview-button">Preview voice</button>
             <p class="inline-status" id="persona-status" role="status" aria-live="polite">Saved on this device.</p>
@@ -1175,6 +1192,61 @@
       </section>
     </div>
   </main>
+
+  <section class="context-brief-card" id="context-brief-card" role="dialog" aria-modal="true" aria-labelledby="context-brief-title" aria-describedby="context-brief-source" tabindex="-1" data-editing="false" hidden>
+    <header class="context-brief-head">
+      <div class="context-brief-head-copy">
+        <p class="eyebrow">Local voice capture</p>
+        <h2 id="context-brief-title">Mission Brief</h2>
+        <p class="context-brief-source" id="context-brief-source">Last 90s · RAM only</p>
+      </div>
+      <span class="context-brief-ram-badge">RAM only · Never sent</span>
+    </header>
+    <div class="context-brief-view" id="context-brief-view">
+      <div class="context-brief-field">
+        <span class="context-brief-label">Goal</span>
+        <p class="context-brief-value" id="context-brief-goal"></p>
+      </div>
+      <div class="context-brief-field">
+        <span class="context-brief-label">Constraints</span>
+        <p class="context-brief-value" id="context-brief-constraints"></p>
+      </div>
+      <div class="context-brief-field">
+        <span class="context-brief-label">Dimensions/Specs mentioned</span>
+        <p class="context-brief-value" id="context-brief-specs"></p>
+      </div>
+      <div class="context-brief-field">
+        <span class="context-brief-label">Estimated Time</span>
+        <p class="context-brief-value" id="context-brief-time"></p>
+      </div>
+    </div>
+    <div class="context-brief-editor" id="context-brief-editor" hidden>
+      <label class="context-brief-edit-field" for="context-brief-goal-input">
+        <span class="context-brief-label">Goal</span>
+        <input type="text" id="context-brief-goal-input" maxlength="240" autocomplete="off" />
+      </label>
+      <label class="context-brief-edit-field" for="context-brief-constraints-input">
+        <span class="context-brief-label">Constraints</span>
+        <textarea id="context-brief-constraints-input" rows="2" maxlength="1200"></textarea>
+      </label>
+      <label class="context-brief-edit-field" for="context-brief-specs-input">
+        <span class="context-brief-label">Dimensions/Specs mentioned</span>
+        <textarea id="context-brief-specs-input" rows="2" maxlength="800"></textarea>
+      </label>
+      <label class="context-brief-edit-field" for="context-brief-time-input">
+        <span class="context-brief-label">Estimated Time (minutes)</span>
+        <input type="number" id="context-brief-time-input" min="1" max="720" step="1" inputmode="numeric" />
+      </label>
+    </div>
+    <p class="context-brief-status" id="context-brief-status" role="status" aria-live="polite" hidden></p>
+    <div class="context-brief-actions">
+      <button type="button" class="btn btn-primary" id="context-brief-approve">Approve &amp; Start</button>
+      <button type="button" class="btn btn-secondary" id="context-brief-edit" aria-pressed="false">Edit Brief</button>
+      <button type="button" class="btn btn-ghost" id="context-brief-discard">Discard</button>
+    </div>
+    <p class="context-brief-foot">Stored in RAM only. Approving starts a Mission Mode run with this brief.</p>
+  </section>
+  <div class="sr-only" id="context-buffer-live" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <footer class="app-foot">
     <span>Proxima Desktop v1.4 · local STL + PPTX tools + LAN / Tailscale backend</span>

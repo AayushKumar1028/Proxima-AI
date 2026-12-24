@@ -664,6 +664,26 @@ function cacheElements() {
   els.status = document.getElementById("quick-status");
   els.answerBody = document.getElementById("quick-answer-body");
   els.expand = document.getElementById("quick-expand");
+  els.contextPill = document.getElementById("quick-context-pill");
+  els.hint = document.getElementById("quick-hint");
+}
+
+function applyContextBufferStatus(enabled) {
+  const on = Boolean(enabled);
+  if (els.contextPill) els.contextPill.hidden = !on;
+  if (els.hint) els.hint.hidden = on;
+  if (els.input) els.input.setAttribute("aria-describedby", on ? "quick-context-pill" : "quick-hint");
+}
+
+async function loadContextBufferStatus() {
+  if (!isTauriRuntime()) return;
+  try {
+    const status = await invoke("desktop_context_buffer_status");
+    const enabled = status && typeof status === "object" ? Boolean(status.enabled) : Boolean(status);
+    applyContextBufferStatus(enabled);
+  } catch {
+    /* Older shells may not report the buffer status; keep the pill hidden. */
+  }
 }
 
 function bindEvents() {
@@ -709,6 +729,13 @@ function bindEvents() {
     }).catch(() => {
       /* The event bridge is only available in the desktop shell. */
     });
+    listen("proxima:context-buffer-status", (event) => {
+      const payload = event && event.payload;
+      applyContextBufferStatus(Boolean(payload && payload.enabled));
+    }).catch(() => {
+      /* Buffer status events are optional in older desktop shells. */
+    });
+    loadContextBufferStatus();
   }
 }
 

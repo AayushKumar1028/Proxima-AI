@@ -2157,6 +2157,270 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
 @media (max-width:720px){.mission-grid{grid-template-columns:minmax(0,1fr)}.persona-options{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.mission-setup-row{grid-template-columns:minmax(0,1fr)}.mission-panel{max-height:56vh;padding:12px}.composer-tools{flex-wrap:wrap;row-gap:6px}}
 @media (prefers-reduced-motion:reduce){.mission-progress-bar{transition:none}}
+/* Opt-in rolling local context buffer */
+label.appearance-switch[for="context-buffer-enabled"] {
+  position: relative;
+}
+label.appearance-switch[for="context-buffer-enabled"] input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.context-buffer-setting .appearance-title,
+.context-buffer-setting label[for="context-buffer-enabled"] {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.context-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--accent-line, var(--accent-border, rgba(255, 106, 61, 0.48)));
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(255, 106, 61, 0.12));
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: calc(10px * var(--font-scale, 1));
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+.context-pill:hover {
+  border-color: var(--accent, var(--accent-solid, #ff6a3d));
+}
+.context-pill:focus-visible {
+  outline: 2px solid var(--accent, var(--accent-solid, #ff6a3d));
+  outline-offset: 2px;
+}
+.context-pill svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--accent-hi, var(--accent, #ff6a3d));
+}
+.context-pill-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent, #ff6a3d);
+  box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.18);
+  animation: context-pill-pulse 1.8s ease-in-out infinite;
+}
+@keyframes context-pill-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.82); }
+}
+.context-buffer-status {
+  margin: 0;
+}
+.context-buffer-status[data-tone="error"] {
+  color: var(--danger);
+}
+.context-brief-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2600;
+  width: min(580px, calc(100vw - 32px));
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(21, 25, 32, 0.99), rgba(12, 15, 20, 0.995));
+  box-shadow:
+    0 0 0 100vmax rgba(3, 5, 8, 0.64),
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  outline: none;
+}
+.context-brief-card[hidden] {
+  display: none !important;
+}
+.context-brief-card:focus-visible {
+  outline: 2px solid var(--accent, var(--accent-solid, #ff6a3d));
+  outline-offset: 3px;
+}
+.context-brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.context-brief-head-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.context-brief-head-copy .eyebrow {
+  margin: 0;
+}
+.context-brief-head h2 {
+  font-size: calc(22px * var(--font-scale, 1));
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.context-brief-source {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: calc(10px * var(--font-scale, 1));
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.context-brief-ram-badge {
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: calc(9px * var(--font-scale, 1));
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.context-brief-view,
+.context-brief-editor {
+  display: grid;
+  gap: 10px;
+}
+.context-brief-view[hidden],
+.context-brief-editor[hidden] {
+  display: none !important;
+}
+.context-brief-field,
+.context-brief-edit-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.context-brief-label {
+  font-family: var(--mono);
+  font-size: calc(9.5px * var(--font-scale, 1));
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+.context-brief-value {
+  margin: 0;
+  font-size: calc(13.5px * var(--font-scale, 1));
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.context-brief-edit-field input,
+.context-brief-edit-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--input, var(--bg));
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(13px * var(--font-scale, 1));
+}
+.context-brief-edit-field textarea {
+  min-height: 58px;
+  resize: vertical;
+}
+.context-brief-edit-field input:focus-visible,
+.context-brief-edit-field textarea:focus-visible {
+  outline: 2px solid var(--accent, var(--accent-solid, #ff6a3d));
+  outline-offset: 1px;
+}
+.context-brief-status {
+  margin: 0;
+  font-size: calc(11.5px * var(--font-scale, 1));
+  color: var(--muted);
+}
+.context-brief-status[hidden] {
+  display: none !important;
+}
+.context-brief-status[data-tone="error"] {
+  color: var(--danger);
+}
+.context-brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.context-brief-actions .btn {
+  min-height: 38px;
+}
+.context-brief-actions .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.context-brief-foot {
+  margin: 0;
+  font-size: calc(10.5px * var(--font-scale, 1));
+  line-height: 1.45;
+  color: var(--faint, var(--muted));
+}
+@media (max-width: 640px) {
+  .context-brief-card {
+    padding: 16px;
+  }
+  .context-brief-head {
+    flex-wrap: wrap;
+  }
+  .context-brief-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .context-pill-dot {
+    animation: none;
+  }
+}
+.context-pill-label-compact {
+  display: none;
+}
+@media (max-width: 640px) {
+  .context-pill {
+    padding: 4px 8px;
+    gap: 5px;
+    font-size: calc(9px * var(--font-scale, 1));
+  }
+  .context-pill svg {
+    width: 12px;
+    height: 12px;
+  }
+  .context-pill-dot {
+    width: 6px;
+    height: 6px;
+  }
+  .context-pill-label {
+    display: none;
+  }
+  .context-pill-label-compact {
+    display: inline;
+  }
+}
 </style>
 </head>
 <body>
@@ -2256,6 +2520,12 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       <span class="topbar-dot" aria-hidden="true">/</span>
       <p class="topbar-context" id="topbar-context">New chat</p>
       <div class="topbar-actions">
+        <button type="button" class="context-pill" id="context-buffer-pill" aria-pressed="false" aria-label="Local context buffer on. Last 90 seconds kept in RAM only. Open Voice and Persona settings." title="Local context buffer is on · last 90s in RAM only" hidden>
+          <span class="context-pill-dot" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
+          <span class="context-pill-label">Mic buffer ON · 90s RAM</span>
+          <span class="context-pill-label-compact" aria-hidden="true">Mic ON · 90s</span>
+        </button>
         <button type="button" class="host-badge" id="host-badge" data-mode="checking" title="Checking host connection…" aria-label="Checking host connection">
           <span class="host-dot" aria-hidden="true"></span>
           <span id="host-badge-label">CHECKING</span>
@@ -2747,6 +3017,61 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   </div>
 </dialog>
 
+  <section class="context-brief-card" id="context-brief-card" role="dialog" aria-modal="true" aria-labelledby="context-brief-title" aria-describedby="context-brief-source" tabindex="-1" data-editing="false" hidden>
+    <header class="context-brief-head">
+      <div class="context-brief-head-copy">
+        <p class="eyebrow">Local voice capture</p>
+        <h2 id="context-brief-title">Mission Brief</h2>
+        <p class="context-brief-source" id="context-brief-source">Last 90s · RAM only</p>
+      </div>
+      <span class="context-brief-ram-badge">RAM only · Never sent</span>
+    </header>
+    <div class="context-brief-view" id="context-brief-view">
+      <div class="context-brief-field">
+        <span class="context-brief-label">Goal</span>
+        <p class="context-brief-value" id="context-brief-goal"></p>
+      </div>
+      <div class="context-brief-field">
+        <span class="context-brief-label">Constraints</span>
+        <p class="context-brief-value" id="context-brief-constraints"></p>
+      </div>
+      <div class="context-brief-field">
+        <span class="context-brief-label">Dimensions/Specs mentioned</span>
+        <p class="context-brief-value" id="context-brief-specs"></p>
+      </div>
+      <div class="context-brief-field">
+        <span class="context-brief-label">Estimated Time</span>
+        <p class="context-brief-value" id="context-brief-time"></p>
+      </div>
+    </div>
+    <div class="context-brief-editor" id="context-brief-editor" hidden>
+      <label class="context-brief-edit-field" for="context-brief-goal-input">
+        <span class="context-brief-label">Goal</span>
+        <input type="text" id="context-brief-goal-input" maxlength="240" autocomplete="off" />
+      </label>
+      <label class="context-brief-edit-field" for="context-brief-constraints-input">
+        <span class="context-brief-label">Constraints</span>
+        <textarea id="context-brief-constraints-input" rows="2" maxlength="1200"></textarea>
+      </label>
+      <label class="context-brief-edit-field" for="context-brief-specs-input">
+        <span class="context-brief-label">Dimensions/Specs mentioned</span>
+        <textarea id="context-brief-specs-input" rows="2" maxlength="800"></textarea>
+      </label>
+      <label class="context-brief-edit-field" for="context-brief-time-input">
+        <span class="context-brief-label">Estimated Time (minutes)</span>
+        <input type="number" id="context-brief-time-input" min="1" max="720" step="1" inputmode="numeric" />
+      </label>
+    </div>
+    <p class="context-brief-status" id="context-brief-status" role="status" aria-live="polite" hidden></p>
+    <div class="context-brief-actions">
+      <button type="button" class="btn btn-primary" id="context-brief-approve">Approve &amp; Start</button>
+      <button type="button" class="btn btn-secondary" id="context-brief-edit" aria-pressed="false">Edit Brief</button>
+      <button type="button" class="btn btn-ghost" id="context-brief-discard">Discard</button>
+    </div>
+    <p class="context-brief-foot">Stored in RAM only. Approving starts a Mission Mode run with this brief.</p>
+  </section>
+  <div class="sr-only" id="context-buffer-live" role="status" aria-live="polite" aria-atomic="true"></div>
+
 <dialog class="dialog" id="settings-dialog" aria-modal="true" aria-labelledby="settings-title">
   <div class="dialog-head">
     <h2 id="settings-title">Settings</h2>
@@ -2867,6 +3192,19 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
           <span class="appearance-switch-track" aria-hidden="true"></span>
         </label>
       </div>
+    </section>
+    <section class="appearance-section context-buffer-setting" aria-labelledby="context-buffer-title">
+      <div class="appearance-switch-row">
+        <div>
+          <h3 class="appearance-title" id="context-buffer-title"><label for="context-buffer-enabled">Local rolling context buffer</label></h3>
+          <p class="field-hint" id="context-buffer-help">Opt-in and off by default. Keep only the last 90 seconds of locally transcribed speech in volatile RAM so you can say “Hey Prox, did you catch that?” for a Mission Brief. Speech is never written to disk and never sent to a backend before you approve. Resets to off when Proxima closes.</p>
+        </div>
+        <label class="appearance-switch" for="context-buffer-enabled">
+          <input id="context-buffer-enabled" type="checkbox" role="switch" aria-describedby="context-buffer-help">
+          <span class="appearance-switch-track" aria-hidden="true"></span>
+        </label>
+      </div>
+      <p class="inline-status context-buffer-status" id="context-buffer-settings-status" role="status" aria-live="polite">Off · No speech is stored.</p>
     </section>
     <section class="appearance-section">
       <div class="persona-actions">
@@ -3002,10 +3340,12 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
 <script src="/js/prompt-library.js"></script>
 <script src="/js/project-spaces.js"></script>
 <script src="/js/mission-mode.js"></script>
+<script src="/js/context-buffer.js"></script>
 <script>
 (function () {
   'use strict';
   var MissionLib = window.ProximaMissionMode || null;
+  var ContextLib = window.ProximaContextBuffer || null;
   /* ---- Shared helpers ---- */
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
@@ -4316,7 +4656,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       stopSystemTimer();
     }
   }
-  function openSettings() {
+  function openSettings(focusId) {
     if (!dialog) return;
     if (typeof syncAppearanceUI === 'function') syncAppearanceUI();
     setSettingsTab('general');
@@ -4326,6 +4666,8 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     else dialog.setAttribute('open', '');
     window.setTimeout(function () {
       if (!dialog.open) return;
+      var preferred = focusId && $(focusId);
+      if (preferred && preferred.focus) { preferred.focus(); return; }
       var selected = settingsTabs.filter(function (tab) { return tab.getAttribute('aria-selected') === 'true'; })[0] || settingsTabs[0];
       if (selected && selected.focus) selected.focus();
     }, 0);
@@ -12002,6 +12344,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
 
   /* ---- Send, retry, clear, init ---- */
   var missionController = null;
+  var contextBufferController = null;
   function submitRaw(rawText, overrideMode, options) {
     var text = String(rawText == null ? '' : rawText).trim();
     if (missionController && MissionLib && text && MissionLib.isMissionTrigger(text)) {
@@ -18842,8 +19185,44 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     });
   }
 
+  function initContextBuffer() {
+    if (!ContextLib || typeof ContextLib.initContextBufferPanel !== 'function') return;
+    contextBufferController = ContextLib.initContextBufferPanel({
+      window: window,
+      document: document,
+      onPillClick: function () {
+        openSettings('context-buffer-enabled');
+        setSettingsTab('persona');
+      },
+      onApproveStart: function (missionText) {
+        if (!missionController || typeof missionController.launchFromTrigger !== 'function') {
+          throw new Error('Mission Mode is not ready yet.');
+        }
+        if (missionController.launchFromTrigger(missionText) === false) {
+          throw new Error('Mission Mode could not start from this brief.');
+        }
+        return true;
+      },
+      onStatus: function (message, tone) {
+        if (composerError) {
+          composerError.textContent = message || '';
+          composerError.dataset.tone = tone || 'info';
+          composerError.hidden = !message;
+          if (message) {
+            window.setTimeout(function () {
+              if (composerError.textContent === message) composerError.hidden = true;
+            }, 5000);
+          }
+        }
+        if (message) announce(message);
+      }
+    });
+    if (contextBufferController) window.ProximaContextBufferController = contextBufferController;
+  }
+
   initPersonaSettings();
   initMissionMode();
+  initContextBuffer();
   initFirstRunChecklist();
 
   /* ---- Service worker ---- */

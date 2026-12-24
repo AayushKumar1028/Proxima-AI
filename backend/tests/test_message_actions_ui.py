@@ -34,13 +34,12 @@ def test_web_ui_has_message_action_controls_and_edit_flow():
         assert token in html, token
 
 
-def test_web_ui_groups_copy_read_aloud_regenerate_and_fork_actions():
+def test_web_ui_groups_copy_regenerate_and_fork_actions():
     html = web_html()
     for token in (
         "msg-actions-assistant",
         "msg-action-copy-md",
         "Copy Markdown",
-        "buildReadAloud(spoken)",
         "msg-action-regenerate",
         "msg-action-caret",
         "Retry same route",
@@ -92,7 +91,7 @@ def test_web_ui_message_action_accessibility_and_mobile_rules():
         ".msg-edit-input:focus-visible{",
         "@media (max-width:860px),(hover:none){",
         ".msg-actions{opacity:1;pointer-events:auto}",
-        ".msg-action,.msg-actions .read-aloud-btn{min-height:44px;padding:6px 9px;font-size:10.5px}",
+        ".msg-action{min-height:44px;padding:6px 9px;font-size:10.5px}",
         ".msg-edit-actions .btn{min-height:44px;padding:8px 12px}",
         ".msg-menu-item{min-height:44px;padding:8px 10px}",
         ".msg-action-menu{position:fixed;top:auto;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom))",

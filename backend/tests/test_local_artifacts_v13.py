@@ -1,4 +1,4 @@
-"""v1.3 local artifacts: OpenSCAD WASM STL, PptxGenJS decks, standalone polish."""
+"""Local artifacts: OpenSCAD WASM STL, PptxGenJS decks, standalone polish."""
 from __future__ import annotations
 
 import json
@@ -203,7 +203,7 @@ def test_desktop_dependencies_and_build_config():
     assert (DESKTOP_DIR / "src" / "workers" / "openscad-worker.js").is_file()
 
 
-# ---- Desktop v1.3 UI, standalone mode, and Rust commands ---------------------
+# ---- Desktop local UI, standalone mode, and Rust commands -------------------
 
 
 def test_desktop_local_ui_and_mode_wiring():
@@ -293,7 +293,7 @@ def test_desktop_rust_download_commands_and_csp():
     assert "worker-src 'self' blob:" in csp
     assert conf["bundle"]["createUpdaterArtifacts"] is True
     assert conf["plugins"]["updater"]["pubkey"].strip()
-    assert conf["version"] == "1.3.0"
+    assert conf["version"] == "1.4.0"
     assert conf["plugins"]["updater"]["endpoints"] == [
         "https://github.com/AayushKumar1028/Proxima-AI/releases/latest/download/latest.json"
     ]
@@ -333,10 +333,10 @@ def test_version_files_and_workflow_are_aligned_v13():
     lock = json.loads((DESKTOP_DIR / "package-lock.json").read_text(encoding="utf-8"))
     cargo = (DESKTOP_DIR / "src-tauri" / "Cargo.toml").read_text(encoding="utf-8")
     cargo_lock = (DESKTOP_DIR / "src-tauri" / "Cargo.lock").read_text(encoding="utf-8")
-    assert conf["version"] == package["version"] == lock["version"] == "1.3.0"
-    assert lock["packages"][""]["version"] == "1.3.0"
-    assert 'version = "1.3.0"' in cargo
-    assert 'name = "proxima-desktop"\nversion = "1.3.0"' in cargo_lock
+    assert conf["version"] == package["version"] == lock["version"] == "1.4.0"
+    assert lock["packages"][""]["version"] == "1.4.0"
+    assert 'version = "1.4.0"' in cargo
+    assert 'name = "proxima-desktop"\nversion = "1.4.0"' in cargo_lock
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     for marker in (
         '"v*.*.*"',
@@ -352,14 +352,14 @@ def test_version_files_and_workflow_are_aligned_v13():
         "PptxGenJS",
         "LOCAL ONLY",
         "Save to Downloads",
-        "v1.3.0",
+        "v1.4.0",
         "proxima-v9",
         "249",
     ):
         assert marker in readme, marker
 
 
-# ---- Web v1.3 wiring ---------------------------------------------------------
+# ---- Web local artifact wiring -----------------------------------------------
 
 
 def test_web_local_pptx_and_stl_wiring():

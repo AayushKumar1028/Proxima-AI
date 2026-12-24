@@ -161,7 +161,7 @@ function currentSnapshot() {
 test("encrypts and restores a complete backup payload without leaking plaintext", async () => {
   const archive = buildBackupPayload({
     ...baseArchiveInput(),
-    appVersion: "1.3.0",
+    appVersion: "1.4.0",
     createdAt: "2026-12-24T08:00:00.000Z",
   });
   assert.equal(archive.summary.projects, 2);

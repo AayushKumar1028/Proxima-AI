@@ -535,7 +535,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .setting-row strong{font-weight:550;color:var(--ink);text-align:right}
 .dialog-note{margin-top:8px;font-size:calc(12.5px * var(--font-scale,1));line-height:1.6;color:var(--faint)}
 .noscript{margin:12px 24px;padding:12px 14px;border:1px solid var(--danger-border);border-radius:10px;background:var(--danger-soft);color:var(--ink);font-size:calc(13.5px * var(--font-scale,1));line-height:1.6}
-/* ---- Proxima v1.1 art direction ---------------------------------------- */
+/* ---- Proxima art direction ---------------------------------------------- */
 
 /* Typography: display + technical + prose */
 .brand{font-family:var(--display);font-weight:700;font-size:calc(15px * var(--font-scale,1));letter-spacing:-.01em;text-transform:uppercase;line-height:1;gap:8px}
@@ -1190,28 +1190,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .attachment-chip-remove:hover{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
 .attachment-chip-remove:focus-visible{outline:2px solid var(--accent-border);outline-offset:1px}
 .attachment-chip-remove svg{width:11px;height:11px;pointer-events:none}
-.attach-btn,.voice-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
-.attach-btn:hover,.voice-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
-.attach-btn:focus-visible,.voice-btn:focus-visible{outline:2px solid var(--accent-border);outline-offset:1px}
-.attach-btn svg,.voice-btn svg{width:15px;height:15px;flex:none}
-.voice-btn .voice-stop-icon{display:none}
-.voice-btn.is-listening{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
-.voice-btn.is-listening .voice-mic-icon{display:none}
-.voice-btn.is-listening .voice-stop-icon{display:block}
-.voice-listening{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-height:22px;padding:0 2px;font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));font-weight:500;letter-spacing:.08em;line-height:1.5;text-transform:uppercase;color:var(--accent-text)}
-.voice-listening[hidden]{display:none}
-.voice-pulse{position:relative;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
-.voice-pulse::after{content:"";position:absolute;inset:-4px;border:1px solid var(--accent-border);border-radius:50%;animation:voice-pulse 1.35s cubic-bezier(.2,.6,.2,1) infinite}
-@keyframes voice-pulse{0%{transform:scale(.55);opacity:.95}70%,100%{transform:scale(1.55);opacity:0}}
-.voice-listening-hint{color:var(--muted);font-weight:400}
-.voice-note{margin:6px 2px 0;font-family:var(--mono);font-size:calc(11px * var(--font-scale,1));line-height:1.55;color:var(--muted)}
-.voice-note[data-tone="warn"]{color:var(--danger)}
-.read-aloud{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
-.read-aloud-btn{border-radius:6px;font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));font-weight:600;letter-spacing:.08em;text-transform:uppercase;min-height:30px;padding:5px 10px}
-.read-aloud-btn svg{width:14px;height:14px;flex:none}
-.read-aloud-btn.is-speaking{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
-.read-status{font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));line-height:1.5;letter-spacing:.04em;color:var(--muted)}
-.read-status[data-tone="warn"]{color:var(--danger)}
+.attach-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.attach-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.attach-btn:focus-visible{outline:2px solid var(--accent-border);outline-offset:1px}
+.attach-btn svg{width:15px;height:15px;flex:none}
 .msg-user-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px;width:fit-content;max-width:min(82%,600px);min-width:0}
 .msg-user-wrap .msg-user-bubble{max-width:100%;min-width:0}
 .msg-user-wrap.is-editing{width:100%}
@@ -1228,13 +1210,6 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .msg-action.is-copied{color:var(--ok)}
 .msg-action:disabled{opacity:.42;cursor:not-allowed}
 .msg-action:disabled:hover{background:transparent;border-color:transparent;color:var(--faint)}
-.msg-actions .read-aloud{margin:0;gap:4px 6px;flex-wrap:wrap}
-.msg-actions .read-aloud-btn{min-height:26px;padding:3px 7px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--faint);font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));font-weight:500;letter-spacing:.02em;text-transform:none}
-.msg-actions .read-aloud-btn svg{width:13px;height:13px}
-.msg-actions .read-aloud-btn:hover{background:var(--hover);border-color:var(--line);color:var(--ink)}
-.msg-actions .read-aloud-btn:focus-visible{background:var(--hover);color:var(--ink);outline:2px solid var(--accent-text);outline-offset:2px}
-.msg-actions .read-aloud-btn.is-speaking{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
-.msg-actions .read-status{flex-basis:100%;font-size:calc(9.5px * var(--font-scale,1))}
 .msg-regen-wrap{position:relative;display:inline-flex;align-items:center;min-width:0}
 .msg-regen-wrap .msg-action-regenerate{border-radius:6px 0 0 6px;padding-right:5px}
 .msg-action-caret{min-width:24px;padding:3px 4px;border-radius:0 6px 6px 0;border-left-color:var(--line)}
@@ -1265,7 +1240,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   .msg-actions{opacity:1;pointer-events:auto}
 }
 @media (max-width:860px){
-  .msg-action,.msg-actions .read-aloud-btn{min-height:44px;padding:6px 9px;font-size:10.5px}
+  .msg-action{min-height:44px;padding:6px 9px;font-size:10.5px}
   .msg-regen-wrap .msg-action-regenerate{padding-right:7px}
   .msg-action-caret{min-width:44px;padding:6px 7px}
   .msg-edit-actions .btn{min-height:44px;padding:8px 12px}
@@ -1553,10 +1528,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   .suggest{min-height:44px}
   .mode-pill{min-height:44px;padding:8px 13px}
   .mode-option{min-height:48px}
-  .attach-btn,.voice-btn{min-height:44px;padding:8px 12px}
+  .attach-btn{min-height:44px;padding:8px 12px}
   .attachment-chip-remove{width:44px;height:44px}
   .tpl-fill-cancel{width:44px;height:44px}
-  .read-aloud-btn{min-height:44px;padding:8px 12px}
 }
 @media (max-width:560px){
   .chat-scroll{padding:16px 14px 6px}
@@ -1581,11 +1555,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
   .artifacts-panel,.artifact-panel-inner,.artifact-resize::after{transition:none!important}
   .pulse-dot{animation:none;opacity:.9}
-  .voice-pulse::after{animation:none;opacity:.45;transform:none}
   .btn:active{transform:none}
 }
 
-/* v1.1 responsive additions */
+/* Responsive additions */
 @media (max-width:1100px){
   .hud-top{right:16px;top:58px}
   .hud-bottom{right:16px;top:74px}
@@ -1614,7 +1587,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 }
 
 /* 44px minimum target floor at every viewport (touch and desktop) */
-button, select, .btn, .link-btn, .dialog-tab, .sidebar-item, .recent-item, .new-chat, .suggest, .mode-pill, .attach-btn, .voice-btn, .send-btn, .logs-toggle, .brand { min-height: 44px !important; }
+button, select, .btn, .link-btn, .dialog-tab, .sidebar-item, .recent-item, .new-chat, .suggest, .mode-pill, .attach-btn, .send-btn, .logs-toggle, .brand { min-height: 44px !important; }
 .btn, .icon-btn, .link-btn, .recent-action, .history-search-clear, .tpl-pin-btn, .tpl-fill-cancel, .msg-action-caret, .palette-close, .sidebar-close, .artifact-seg-btn { min-width: 44px; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), textarea, .memory-input-single, .logs-select, .artifact-select { min-height: 44px !important; }
 @media (max-width:560px){
@@ -1800,7 +1773,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   *,*::before,*::after{box-shadow:none !important;text-shadow:none !important;animation:none !important;transition:none !important}
   html,body{height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important;color:#111 !important}
   body{font-size:11pt;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.code-preview,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.cad-collapse,.cad-viewport,.welcome,.chat-menu,.file-actions-note,.quiz-feedback,.msg-actions,.msg-action-menu,.msg-edit-actions,.msg-edit-hint,.artifacts-panel,.artifact-resize{display:none !important}
+  .preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.code-copy,.code-run,.code-preview,.stop-btn,.retry-btn,.result-actions,.artifact-btn,.qa-compare,.msg-avatar,.study-result .btn,.study-interactive,.study-progress-line,.cad-collapse,.cad-viewport,.welcome,.chat-menu,.file-actions-note,.quiz-feedback,.msg-actions,.msg-action-menu,.msg-edit-actions,.msg-edit-hint,.artifacts-panel,.artifact-resize{display:none !important}
   .palette-root{display:none !important}
   .app,.main{display:block !important;width:auto !important;height:auto !important;min-height:0 !important;overflow:visible !important;background:#fff !important}
   .chat-scroll{position:static !important;overflow:visible !important;height:auto !important;padding:0 !important;margin:0 !important}
@@ -1894,7 +1867,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 }
 @media print{.host-badge,.offline-banner{display:none!important}}
 
-/* ---- v1.3: local PptxGenJS export + local OpenSCAD WASM compile ---- */
+/* ---- Local PptxGenJS export + local OpenSCAD WASM compile ---- */
 .pptx-local-card,.cad-local-tools{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);min-width:0}
 .pptx-studio-mount,.pptx-studio-host{display:block;min-width:0;width:100%}
 .pptx-local-head,.cad-local-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -2053,7 +2026,7 @@ a.research-source-title:hover,a.research-source-title:focus-visible{color:var(--
 @media (max-width:560px){.appearance-theme-options{grid-template-columns:minmax(0,1fr)}.appearance-option{align-items:center}}
 
 /* Visible focus rings across sidebar, composer, modals, palette, and Artifact tabs */
-.brand:focus-visible,.icon-btn:focus-visible,.new-chat:focus-visible,.sidebar-item:focus-visible,.link-btn:focus-visible,.recent-item:focus-visible,.recent-action:focus-visible,.history-search-clear:focus-visible,.kb-folder-header:focus-visible,.kb-folder-menu-btn:focus-visible,.palette-trigger:focus-visible,.folder-color-swatch:focus-visible,.folder-icon-option:focus-visible,.tpl-pin-btn:focus-visible,.mode-pill:focus-visible,.attach-btn:focus-visible,.voice-btn:focus-visible,.send-btn:focus-visible,.btn:focus-visible,.suggest:focus-visible,.prompt-chip:focus-visible,.artifact-tool-btn:focus-visible,.artifact-seg-btn:focus-visible,.artifact-close:focus-visible,.artifact-tab:focus-visible,.artifact-version-chip:focus-visible,.artifact-inspector-switch:focus-visible,.artifact-inspector-vp:focus-visible,.dialog-tab:focus-visible,.history-menu-item:focus-visible,.tpl-menu-item:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.brand:focus-visible,.icon-btn:focus-visible,.new-chat:focus-visible,.sidebar-item:focus-visible,.link-btn:focus-visible,.recent-item:focus-visible,.recent-action:focus-visible,.history-search-clear:focus-visible,.kb-folder-header:focus-visible,.kb-folder-menu-btn:focus-visible,.palette-trigger:focus-visible,.folder-color-swatch:focus-visible,.folder-icon-option:focus-visible,.tpl-pin-btn:focus-visible,.mode-pill:focus-visible,.attach-btn:focus-visible,.send-btn:focus-visible,.btn:focus-visible,.suggest:focus-visible,.prompt-chip:focus-visible,.artifact-tool-btn:focus-visible,.artifact-seg-btn:focus-visible,.artifact-close:focus-visible,.artifact-tab:focus-visible,.artifact-version-chip:focus-visible,.artifact-inspector-switch:focus-visible,.artifact-inspector-vp:focus-visible,.dialog-tab:focus-visible,.history-menu-item:focus-visible,.tpl-menu-item:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 .recent-item:focus-visible{outline-offset:-2px}
 .sidebar-item:focus-visible,.new-chat:focus-visible,.recent-item:focus-visible{background:var(--surface-2);color:var(--ink)}
 .artifact-tab:focus-visible{background:var(--surface);color:var(--ink);outline-offset:2px}
@@ -2077,7 +2050,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
 }
 
 /* Font-size scale overrides for compact rules kept verbatim above */
-@media (max-width:860px){.msg-action,.msg-actions .read-aloud-btn{font-size:calc(10.5px * var(--font-scale,1))}}
+@media (max-width:860px){.msg-action{font-size:calc(10.5px * var(--font-scale,1))}}
 @media (max-width:1023px){.artifact-close{font-size:calc(10px * var(--font-scale,1))}}
 @media (max-width:640px){.artifact-seg-btn{font-size:calc(9px * var(--font-scale,1))}}
 @media (max-width:560px){.code-preview{font-size:calc(11px * var(--font-scale,1))}}
@@ -2232,7 +2205,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
           <span class="print-date" id="print-date"></span>
         </div>
         <section class="welcome" id="welcome" aria-labelledby="welcome-title">
-          <p class="welcome-kicker"><span class="kicker-line" aria-hidden="true"></span>Proxima Studio · v1.1</p>
+          <p class="welcome-kicker"><span class="kicker-line" aria-hidden="true"></span>Proxima Studio · v1.4</p>
           <h2 id="welcome-title"><span class="welcome-line">Ask once.</span><br><em class="welcome-line">Make it real.</em></h2>
           <p class="welcome-desc">One calm chat on your home network. Free browser AI workers answer first, local Ollama answers last. Proxima routes each message to slides, study kits, 3D CAD, research, or Python.</p>
           <section class="first-run-card" id="first-run-card" aria-labelledby="first-run-title">
@@ -2328,11 +2301,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
             <div class="attachment-drop-hint" id="attachment-drop-hint" aria-hidden="true">Drop files to attach · PDF, DOCX, TXT, MD, CSV, PY, images</div>
             <label class="sr-only" for="chat-input">Message Proxima</label>
             <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="20000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash-menu" aria-haspopup="listbox" aria-activedescendant=""></textarea>
-            <div class="voice-listening" id="voice-listening" role="status" aria-live="polite" hidden>
-              <span class="voice-pulse" aria-hidden="true"></span>
-              <span class="voice-listening-text">Listening…</span>
-              <span class="voice-listening-hint">Speak now · press Stop to finish</span>
-            </div>
             <div class="composer-row">
               <div class="composer-tools">
                 <button class="mode-pill" id="mode-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu" aria-label="Tool: Auto. Change the tool for the next message.">
@@ -2356,11 +2324,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H15"/><path d="M8.5 11.5h7M8.5 15h5"/></svg>
                   <span>Paste Clipboard</span>
                 </button>
-                <button class="attach-btn voice-btn" id="voice-button" type="button" aria-label="Start voice input" aria-pressed="false" title="Dictate with your microphone">
-                  <svg class="voice-mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
-                  <svg class="voice-stop-icon" viewBox="0 0 24 24" fill="none" stroke="none" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>
-                  <span id="voice-button-label">Voice</span>
-                </button>
                 <input class="attachment-input" id="attachment-input" type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.py,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.svg" aria-label="Choose files to attach" tabindex="-1">
               </div>
               <div class="composer-actions">
@@ -2369,7 +2332,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
             </div>
           </div>
           <p class="composer-error" id="composer-error" role="alert" hidden></p>
-          <p class="voice-note" id="voice-note" role="status" aria-live="polite" hidden></p>
         </form>
         <div class="composer-meta">
           <p class="form-note">Auto-routes to slides, study, CAD, websites, research, Python, or chat. Drop files or press Attach. Type / for commands and prompts, or open the Prompt Library.</p>
@@ -2606,7 +2568,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   </div>
   <div class="dialog-body" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general">
     <div class="setting-row"><span>Connection</span><strong id="settings-connection">LAN · Checking…</strong></div>
-    <div class="setting-row"><span>Version</span><strong id="settings-version">1.1.0</strong></div>
+    <div class="setting-row"><span>Version</span><strong id="settings-version">1.4.0</strong></div>
     <div class="setting-row"><span>Appearance</span><strong id="settings-theme">Dark</strong></div>
     <div class="setting-row"><span>Tool routing</span><strong>Auto + slash commands</strong></div>
     <div class="setting-row"><span>Python sandbox</span><strong>Local · 10 s limit</strong></div>
@@ -3022,8 +2984,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   var PREVIEW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   var CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var RUN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>';
-  var SPEAK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 3.5V6L7.5 9.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
-  var SPEAK_STOP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="none" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>';
   var PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 5.5l3 3"/></svg>';
   var REGENERATE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.2-4.2L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.2 4.2L20 15.5"/><path d="M20 20v-4.5h-4.5"/></svg>';
   var FORK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-4 4-8 4.5"/></svg>';
@@ -4667,366 +4627,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     }
   });
 
-  /* ---- Voice input (Web Speech API) + read aloud (speechSynthesis) ---- */
-  var voiceButton = $('voice-button');
-  var voiceLabelEl = $('voice-button-label');
-  var voiceListeningEl = $('voice-listening');
-  var voiceNoteEl = $('voice-note');
-  var voiceSession = null;
-  var activeRead = null;
-
-  function showVoiceNote(message, tone) {
-    if (!voiceNoteEl) return;
-    voiceNoteEl.textContent = message || '';
-    voiceNoteEl.hidden = !message;
-    if (tone) voiceNoteEl.dataset.tone = tone;
-    else delete voiceNoteEl.dataset.tone;
-  }
-  function speechRecognitionCtor() {
-    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
-  }
-  function getSpeechSynthesis() {
-    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return null;
-    return window.speechSynthesis;
-  }
-  function setVoiceListeningUI(active) {
-    if (voiceButton) {
-      voiceButton.classList.toggle('is-listening', active);
-      voiceButton.setAttribute('aria-pressed', active ? 'true' : 'false');
-      voiceButton.setAttribute('aria-label', active ? 'Stop voice input' : 'Start voice input');
-      voiceButton.title = active ? 'Stop dictation' : 'Dictate with your microphone';
-    }
-    if (voiceLabelEl) voiceLabelEl.textContent = active ? 'Stop' : 'Voice';
-    if (voiceListeningEl) voiceListeningEl.hidden = !active;
-  }
-  function voiceErrorMessage(code) {
-    if (code === 'not-allowed' || code === 'service-not-allowed') return 'Microphone access was blocked. Allow microphone access in your browser and try again.';
-    if (code === 'no-speech') return 'No speech was heard. Press Voice and try again.';
-    if (code === 'audio-capture') return 'No microphone was found. Check your device and try again.';
-    if (code === 'network') return 'Voice input needs a network connection in this browser.';
-    if (code === 'language-not-supported') return 'Voice input does not support this language.';
-    return 'Voice input stopped. Press Voice and try again.';
-  }
-  function appendSpeechChunk(base, chunk) {
-    var clean = String(chunk == null ? '' : chunk).replace(/\s+/g, ' ').trim();
-    if (!clean) return base || '';
-    if (!base) return clean;
-    return /\s$/.test(base) ? base + clean : base + ' ' + clean;
-  }
-  function applyVoiceTranscript(session) {
-    if (!chatInput || !session) return;
-    var spoken = appendSpeechChunk(session.finalText, session.interimText);
-    var before = session.prefix;
-    var after = session.suffix;
-    if (before && spoken && !/\s$/.test(before)) before += ' ';
-    if (after && spoken && !/^\s/.test(after)) after = ' ' + after;
-    chatInput.value = before + spoken + after;
-    autoGrow();
-    syncModePill();
-    if (composerError && !composerError.hidden) showComposerError('');
-    var cursor = (before + spoken).length;
-    try { chatInput.setSelectionRange(cursor, cursor); } catch (error) { /* selection optional */ }
-  }
-  function endVoiceSession(session, options) {
-    if (!session || voiceSession !== session) return;
-    options = options || {};
-    voiceSession = null;
-    var rec = session.recognition;
-    session.recognition = null;
-    if (rec) {
-      rec.onstart = null;
-      rec.onresult = null;
-      rec.onerror = null;
-      rec.onend = null;
-      try { rec.stop(); } catch (error) { try { rec.abort(); } catch (ignore) { /* already stopped */ } }
-    }
-    setVoiceListeningUI(false);
-    if (options.message) {
-      showVoiceNote(options.message, options.tone || 'info');
-    } else if (!options.silent) {
-      showVoiceNote('');
-      announce('Voice input stopped.');
-    }
-  }
-  function stopVoiceInput(silent) {
-    if (!voiceSession) return;
-    endVoiceSession(voiceSession, { silent: !!silent });
-  }
-  function startVoiceInput() {
-    var Ctor = speechRecognitionCtor();
-    if (!Ctor) {
-      var unsupported = 'Voice input is not available in this browser. Try Chrome, Edge, or Safari, or type your message.';
-      showVoiceNote(unsupported, 'info');
-      return;
-    }
-    if (!chatInput) return;
-    var rec;
-    try { rec = new Ctor(); } catch (error) {
-      var startFail = 'Voice input could not start in this browser. Check your microphone and try again.';
-      showVoiceNote(startFail, 'warn');
-      return;
-    }
-    var session = { recognition: rec, prefix: '', suffix: '', finalText: '', interimText: '' };
-    var value = chatInput.value || '';
-    var start = typeof chatInput.selectionStart === 'number' ? chatInput.selectionStart : value.length;
-    var end = typeof chatInput.selectionEnd === 'number' ? chatInput.selectionEnd : start;
-    if (end < start) end = start;
-    session.prefix = value.slice(0, start);
-    session.suffix = value.slice(end);
-    try {
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = document.documentElement.lang || (navigator && navigator.language) || 'en-US';
-    } catch (error) { /* optional options */ }
-    rec.onstart = function () { if (voiceSession === session) showVoiceNote(''); };
-    rec.onresult = function (event) {
-      if (voiceSession !== session || !event) return;
-      var results = event.results || [];
-      var startIndex = typeof event.resultIndex === 'number' ? event.resultIndex : 0;
-      var interim = '';
-      for (var i = startIndex; i < results.length; i += 1) {
-        var result = results[i];
-        if (!result) continue;
-        var alt = result[0] || (typeof result.item === 'function' ? result.item(0) : null);
-        var transcript = alt && alt.transcript ? String(alt.transcript) : '';
-        if (!transcript) continue;
-        if (result.isFinal) session.finalText = appendSpeechChunk(session.finalText, transcript);
-        else interim = appendSpeechChunk(interim, transcript);
-      }
-      session.interimText = interim;
-      applyVoiceTranscript(session);
-    };
-    rec.onerror = function (event) {
-      if (voiceSession !== session) return;
-      var code = event && event.error ? event.error : '';
-      if (code === 'aborted') {
-        endVoiceSession(session, { silent: true });
-        announce('Voice input stopped.');
-        return;
-      }
-      endVoiceSession(session, { message: voiceErrorMessage(code), tone: 'warn' });
-    };
-    rec.onend = function () {
-      if (voiceSession !== session) return;
-      endVoiceSession(session, { silent: true });
-      announce('Voice input stopped.');
-    };
-    voiceSession = session;
-    showComposerError('');
-    showVoiceNote('');
-    setVoiceListeningUI(true);
-    announce('Listening. Speak now.');
-    try {
-      rec.start();
-    } catch (error) {
-      endVoiceSession(session, { message: 'Voice input could not start. Check your microphone and try again.', tone: 'warn' });
-    }
-  }
-  if (voiceButton) {
-    voiceButton.addEventListener('click', function () {
-      if (composerError && !composerError.hidden) showComposerError('');
-      if (voiceSession) stopVoiceInput();
-      else startVoiceInput();
-    });
-  }
-  function stripSpeechListMarkers(text) {
-    function boundary(match, lead, offset, whole) {
-      if (lead !== '\n') return '';
-      var before = whole.slice(0, offset).replace(/\s+$/, '');
-      if (!before) return '';
-      return /[.!?;:,)\]"'…]/.test(before.charAt(before.length - 1)) ? ' ' : '. ';
-    }
-    text = text.replace(/(^|\n)[ \t]*[-*+][ \t]+/g, boundary);
-    return text.replace(/(^|\n)[ \t]*\d+[.)][ \t]+/g, boundary);
-  }
-  function plainSpeechText(raw) {
-    var text = String(raw == null ? '' : raw);
-    text = text.replace(/```[\s\S]*?```/g, ' Code block. ');
-    text = text.replace(/~~~[\s\S]*?~~~/g, ' Code block. ');
-    text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
-    text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-    text = text.replace(/`([^`]*)`/g, '$1');
-    text = stripSpeechListMarkers(text);
-    text = text.replace(/[ \t]*\n+[ \t]*/g, function (match, offset, whole) {
-      var before = whole.slice(0, offset).replace(/\s+$/, '');
-      if (!before) return ' ';
-      var after = whole.slice(offset + match.length);
-      var next = after.charAt(0);
-      var last = before.charAt(before.length - 1);
-      if (/[.!?;:,)\]"'…]/.test(last)) return ' ';
-      if (/^[a-z]/.test(next)) return ' ';
-      return '. ';
-    });
-    text = text.replace(/^\s{0,3}#{1,6}\s+/gm, '');
-    text = text.replace(/^\s{0,3}>\s?/gm, '');
-    text = text.replace(/^\s*([-*_])(?:\s*\1){2,}\s*$/gm, ' ');
-    text = text.replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, ' ');
-    text = text.replace(/\|/g, ', ');
-    text = text.replace(/\*\*|__|~~|\*/g, '');
-    text = text.replace(/<[^>]+>/g, ' ');
-    text = text.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-    text = text.replace(/[ \t]+/g, ' ');
-    text = text.replace(/(?:\.\s*){2,}/g, '. ');
-    text = text.replace(/\s+/g, ' ').trim();
-    if (text.length > 12000) text = text.slice(0, 11999).trim() + '…';
-    return text;
-  }
-  function speechTextForMessage(msg) {
-    if (!msg || msg.role !== 'assistant') return '';
-    var result = msg.result || {};
-    var raw = '';
-    if (msg.tool === 'python') {
-      var py = msg.python || result || {};
-      raw = [py.stdout || '', py.stderr || ''].join(' ');
-      if (!raw.trim()) raw = 'The Python script finished with no output.';
-    } else if (msg.tool === 'study') {
-      var kit = msg.study || result || {};
-      var parts = [];
-      if (kit.topic) parts.push(kit.topic);
-      if (kit.summary) parts.push(kit.summary);
-      if (Array.isArray(kit.key_points)) parts = parts.concat(kit.key_points);
-      raw = parts.join('. ');
-    } else if (msg.tool === 'pptx') {
-      var pptName = (msg.file && msg.file.name) || (msg.artifacts && msg.artifacts[0] && msg.artifacts[0].name) || 'PowerPoint file';
-      raw = 'Your PowerPoint file ' + pptName + ' is ready.';
-    } else if (msg.tool === 'model') {
-      var modelName = (msg.file && msg.file.name) || (msg.artifacts && msg.artifacts[0] && msg.artifacts[0].name) || 'STL file';
-      raw = 'Your 3D model file ' + modelName + ' is ready.';
-    } else {
-      raw = msg.text || result.markdown || '';
-    }
-    return plainSpeechText(raw);
-  }
-  function readAloudErrorMessage(code) {
-    if (code === 'not-allowed') return 'Speech playback was blocked by the browser.';
-    if (code === 'audio-busy') return 'Audio output is busy. Close other audio apps and try again.';
-    if (code === 'audio-hardware') return 'No audio output device was found.';
-    if (code === 'language-unavailable') return 'No voice is available for this language.';
-    if (code === 'network') return 'Read aloud needs a network connection for this voice.';
-    return 'Read aloud could not start in this browser.';
-  }
-  function setReadStatus(session, message, tone) {
-    if (!session || !session.statusEl) return;
-    session.statusEl.textContent = message || '';
-    session.statusEl.hidden = !message;
-    if (message && tone === 'warn') session.statusEl.dataset.tone = 'warn';
-    else delete session.statusEl.dataset.tone;
-  }
-  function resetReadButton(session) {
-    if (!session || !session.button) return;
-    session.button.classList.remove('is-speaking');
-    session.button.setAttribute('aria-pressed', 'false');
-    session.button.setAttribute('aria-label', 'Read aloud this message');
-    session.button.title = 'Read this message aloud';
-    session.button.innerHTML = SPEAK_ICON + '<span class="btn-label">Read aloud</span>';
-  }
-  function activateReadButton(session) {
-    if (!session || !session.button) return;
-    session.button.classList.add('is-speaking');
-    session.button.setAttribute('aria-pressed', 'true');
-    session.button.setAttribute('aria-label', 'Stop reading aloud');
-    session.button.title = 'Stop reading aloud';
-    session.button.innerHTML = SPEAK_STOP_ICON + '<span class="btn-label">Stop</span>';
-  }
-  function stopReadAloud(options) {
-    var current = activeRead;
-    if (!current) return;
-    options = options || {};
-    activeRead = null;
-    if (current.startTimer) {
-      window.clearTimeout(current.startTimer);
-      current.startTimer = null;
-    }
-    var synth = getSpeechSynthesis() || window.speechSynthesis;
-    if (synth && typeof synth.cancel === 'function') {
-      try { synth.cancel(); } catch (error) { /* synth already idle */ }
-    }
-    resetReadButton(current);
-    setReadStatus(current, '', '');
-    if (!options.silent) announce('Read aloud stopped.');
-  }
-  function resetSpeechControls() {
-    stopVoiceInput(true);
-    stopReadAloud({ silent: true });
-    showVoiceNote('');
-  }
-  function speakText(button, statusEl, text) {
-    var synth = getSpeechSynthesis();
-    if (!synth) {
-      var unsupported = 'Read aloud is not supported in this browser.';
-      setReadStatus({ statusEl: statusEl }, unsupported, 'warn');
-      return;
-    }
-    var switching = !!activeRead;
-    if (activeRead) stopReadAloud({ silent: true });
-    var session = { button: button, statusEl: statusEl, utterance: null, startTimer: null };
-    var utter;
-    try {
-      utter = new window.SpeechSynthesisUtterance(text);
-    } catch (error) {
-      var createFail = 'Read aloud is not supported in this browser.';
-      setReadStatus(session, createFail, 'warn');
-      return;
-    }
-    session.utterance = utter;
-    utter.lang = document.documentElement.lang || (navigator && navigator.language) || 'en-US';
-    utter.rate = 1;
-    utter.onstart = function () { if (activeRead === session) activateReadButton(session); };
-    utter.onend = function () {
-      if (activeRead !== session) return;
-      activeRead = null;
-      resetReadButton(session);
-      setReadStatus(session, '', '');
-    };
-    utter.onerror = function (event) {
-      if (activeRead !== session) return;
-      activeRead = null;
-      resetReadButton(session);
-      var code = event && event.error ? event.error : '';
-      if (code === 'interrupted' || code === 'canceled') { setReadStatus(session, '', ''); return; }
-      var message = readAloudErrorMessage(code);
-      setReadStatus(session, message, 'warn');
-    };
-    activeRead = session;
-    activateReadButton(session);
-    setReadStatus(session, '', '');
-    announce('Reading aloud.');
-    function startPlayback() {
-      if (activeRead !== session) return;
-      session.startTimer = null;
-      try {
-        synth.speak(utter);
-      } catch (error) {
-        activeRead = null;
-        resetReadButton(session);
-        var speakFail = 'Read aloud could not start in this browser.';
-        setReadStatus(session, speakFail, 'warn');
-      }
-    }
-    if (switching) session.startTimer = window.setTimeout(startPlayback, 60);
-    else startPlayback();
-  }
-  function buildReadAloud(spoken) {
-    var row = el('div', 'read-aloud');
-    var button = el('button', 'btn btn-secondary read-aloud-btn');
-    button.type = 'button';
-    button.title = 'Read this message aloud';
-    button.setAttribute('aria-label', 'Read aloud this message');
-    button.setAttribute('aria-pressed', 'false');
-    button.innerHTML = SPEAK_ICON + '<span class="btn-label">Read aloud</span>';
-    var status = el('span', 'read-status');
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    status.hidden = true;
-    button.addEventListener('click', function () {
-      if (activeRead && activeRead.button === button) stopReadAloud();
-      else speakText(button, status, spoken);
-    });
-    row.appendChild(button);
-    row.appendChild(status);
-    return row;
-  }
-  window.addEventListener('pagehide', resetSpeechControls);
   function syncModePill() {
     if (!modeLabel || !modeButton) return;
     var slash = chatInput ? parseSlash(chatInput.value) : null;
@@ -5220,14 +4820,12 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   }
   if (chatInput) {
     chatInput.addEventListener('input', function () {
-      if (voiceSession) stopVoiceInput(true);
       autoGrow();
       syncModePill();
       slashIndex = 0;
       syncSlashMenu();
       if (templateMenuOpen && typeof closeTemplateMenu === 'function') closeTemplateMenu(false);
       if (composerError && !composerError.hidden) showComposerError('');
-      if (voiceNoteEl && !voiceNoteEl.hidden) showVoiceNote('');
     });
     chatInput.addEventListener('keydown', function (event) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key).toLowerCase() === 'v') {
@@ -5927,7 +5525,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     var request = msg && msg.request;
     return !!(request && typeof request.message === 'string');
   }
-  /* Convert v3 saved requests ({tool, payload}) into v1.1 job requests. */
+  /* Convert v3 saved requests ({tool, payload}) into legacy job requests. */
   function migrateLegacyRequest(msg) {
     if (isNewJobMessage(msg)) return;
     var request = msg.request;
@@ -8190,7 +7788,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     window.setTimeout(function () { region.textContent = message; }, 30);
   }
   function renderAll(forceScroll) {
-    resetSpeechControls();
     activeMessageEdit = null;
     closeRegenerateMenus(false);
     closeChatMenu(false);
@@ -8219,7 +7816,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     var old = threadEl.querySelector('[data-msg-id="' + msg.id + '"]');
     if (!old) { renderAll(false); return; }
     var nearBottom = chatScrollEl ? chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight < 180 : false;
-    if (activeRead && activeRead.button && old.contains(activeRead.button)) stopReadAloud({ silent: true });
     if (activeMessageEdit && activeMessageEdit.bubble && old.contains(activeMessageEdit.bubble)) activeMessageEdit = null;
     closeRegenerateMenus(false);
     disposeCadViewersIn(old);
@@ -8567,8 +8163,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       });
       actions.appendChild(copyMd);
     }
-    var spoken = speechTextForMessage(msg);
-    if (spoken) actions.appendChild(buildReadAloud(spoken));
     var ctx = findRegenerateContext(msg.id);
     var canRegen = !!(ctx && ctx.prompt);
     var sameTool = msg.tool || (msg.request && msg.request.route) || 'chat';
@@ -12202,7 +11796,6 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     closeModeMenu(false);
     closeSlashMenu(false);
     closeTemplateFill();
-    resetSpeechControls();
     var chat = ensureActiveChat();
     var now = Date.now();
     var mode = overrideMode && overrideMode !== 'auto' ? overrideMode : null;

@@ -264,4 +264,4 @@ def test_release_flow_is_documented_and_release_workflow_is_untouched():
         assert marker in release, marker
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "CI Quality Gate" in readme
-    assert "git tag v1.3.0 && git push origin v1.3.0" in readme
+    assert "git tag v1.4.0 && git push origin v1.4.0" in readme

@@ -442,7 +442,7 @@ def test_web_ui_workbench_layout_responsive_and_motion_rules():
         "@media (max-width:560px){",
         ".code-preview{font-size:11px;padding:4px 7px}",
         ".artifacts-panel,.artifact-panel-inner,.artifact-resize::after{transition:none!important}",
-        ".preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.read-aloud,.code-copy,.code-run,.code-preview",
+        ".preloader,.sidebar,.sidebar-scrim,.topbar,.composer-dock,.ambient-layer,.hud-markers,.scroll-progress,.skip,.noscript,.code-copy,.code-run,.code-preview",
         ".artifacts-panel,.artifact-resize{display:none !important}",
     ):
         assert token in html, token

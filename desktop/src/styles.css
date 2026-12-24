@@ -1512,7 +1512,7 @@ select:focus-visible {
   }
 }
 
-/* v1.1 connection help */
+/* Connection help */
 .settings-help {
   margin-top: 20px;
   padding-top: 16px;
@@ -2975,7 +2975,7 @@ html[data-first-run-dismissed="true"] .first-run-card {
   cursor: default;
 }
 
-/* v1.1 local-only sign-in, hybrid Skills/MCP, modals, inline backend fix */
+/* Local-only sign-in, hybrid Skills/MCP, modals, inline backend fix */
 .settings-banner {
   margin: 12px 32px 0;
 }
@@ -4422,7 +4422,7 @@ html[data-first-run-dismissed="true"] .first-run-card {
   }
 }
 
-/* ---- v1.3: local STL + PPTX, standalone LOCAL ONLY, toast ---------------- */
+/* ---- Local STL + PPTX, standalone LOCAL ONLY, toast ---------------------- */
 .backend-chip[data-mode="local"] {
   cursor: pointer;
 }

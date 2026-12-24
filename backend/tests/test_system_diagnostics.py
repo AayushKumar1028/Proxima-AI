@@ -247,7 +247,7 @@ assert.ok(redacted.includes("<path>"));
 
 const report = buildDebugReport({
   generatedAt: "2026-12-23T12:00:00.000Z",
-  app: { version: "1.3.0", runtime: "Tauri desktop", platform: "linux" },
+  app: { version: "1.4.0", runtime: "Tauri desktop", platform: "linux" },
   update: { status: "ok", statusLabel: "Up to date", detail: "You are on the latest version." },
   appData: {
     available: true,
@@ -268,7 +268,7 @@ const report = buildDebugReport({
 });
 assert.ok(report.startsWith("Proxima Desktop - Redacted Debug Report"));
 for (const expected of [
-  "App version: v1.3.0",
+  "App version: v1.4.0",
   "App version & update check: Up to date",
   "Local AppData disk usage: 11.8 MB · 14 files · 5 folders",
   "OpenSCAD WASM engine: Ready",
@@ -282,7 +282,7 @@ for (const expected of [
 }
 
 const hostile = buildDebugReport({
-  app: { version: "1.3.0", runtime: "Tauri desktop", platform: "win32" },
+  app: { version: "1.4.0", runtime: "Tauri desktop", platform: "win32" },
   update: { status: "error", statusLabel: "Check failed", detail: "failed at C:\\Users\\Alice\\AppData\\proxima with Bearer abcdef1234567890secret and http://192.168.1.50:8000" },
   engines: { openscad: { status: "error", detail: "/home/alice/.proxima/openscad.wasm missing" } },
   backend: { modeLabel: "TAILSCALE", latencyMs: 30, version: "1.4.0" },

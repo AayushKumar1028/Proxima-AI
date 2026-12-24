@@ -103,11 +103,13 @@ test("buildRevisionRequest keeps goal, budget, and tools and appends reviewer no
   assert.equal(request.budgetMinutes, 15);
   assert.deepEqual(request.allowedTools, ["cad", "code"]);
   assert.equal(request.revisionOf, mission.id);
+  assert.equal(request.safetyLevel, mission.safetyLevel);
   assert.match(request.spec, /Revision notes from reviewer/);
   assert.match(request.spec, /two screw holes/);
   assert.equal(Mission.buildRevisionRequest(mission, "   "), null);
   const reviewRequest = Review.buildRevisionRequest(mission, "Round the corners");
   assert.equal(reviewRequest.budgetMinutes, 15);
+  assert.equal(reviewRequest.safetyLevel, mission.safetyLevel);
   assert.match(reviewRequest.spec, /Round the corners/);
 });
 

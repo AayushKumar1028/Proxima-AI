@@ -1,6 +1,43 @@
 # Changelog
 
-All notable changes to Proxima are recorded here. Proxima v1.4.0 unifies the Desktop (Tauri v2), Web, and backend releases under version `1.4.0`.
+All notable changes to Proxima are recorded here. Proxima v1.5.0 unifies the Desktop (Tauri v2), Web, and backend releases under version `1.5.0`.
+
+## [1.5.0] - 2026-12-24
+
+### Voice, "Hey Prox" Wake Word, and Persona
+
+- Added an opt-in local **"Hey Prox" wake-word listener** with wake-only follow-up listening, inline command capture, a composer **Hey Prox** toggle, and on-device speech processing requests (`processLocally`) when the browser recognizer supports it.
+- Added **VAD noise filtering** with an adaptive noise floor, minimum speech duration, hangover tail, and Low / Balanced / High sensitivity. Transcripts are gated while VAD reports steady noise, with a short grace tail for final words.
+- Added the live **Voice HUD waveform overlay** with wake state, VAD state, barge-in state, theme-aware styling, reduced-motion support, and a one-click **Stop** control.
+- Added **barge-in continuity**: Proxima cancels its spoken response when interrupted and keeps listening without dropping the command.
+- Added customizable **Voice & Persona** settings with **Professional**, **Concise**, and **FRIDAY-Style** response styles, rotating acknowledgments, voice preview, and a voice-on/off toggle.
+- Added the opt-in **rolling local context buffer**: 90 seconds of local transcript kept in volatile RAM only, an active topbar/Quick-Launch pill, and a **"Did you catch that?" Mission Brief** summary card with editable goal, constraints, specs, and time. Toggle-off, Stop, and quit purge it immediately.
+
+### Autonomous Mission Mode
+
+- Added the time-boxed spec → build → self-test → fix → review loop with five allowed tools, a 90% budget stop, up to two repair rounds, and a downloadable mission package.
+- Added spoken acknowledgments, the completion alert **"I'm finished, boss—ready for your review."**, in-app alerts, browser notifications, and native Desktop notifications.
+
+### Safe Pilot Mode
+
+- Added three explicit safety levels: **Observe Only** (plan only, no builds), **Assist** (confirm reviewed and destructive commands), and **Auto-Pilot** (autonomous builds; destructive commands still confirm).
+- Added a visible active screen border and status pill for the whole running mission.
+- Kept the global kill-switch (**Ctrl+Shift+X** / **Cmd+Shift+X** or double **Esc**) active throughout every mission, with a 250 ms latency budget and recorded kill-switch latency.
+- Added a sandboxed shell command risk classifier (**safe / review / destructive**) that labels commands locally and logs results without executing a shell.
+- Expanded the destructive-command confirmation gate and kept it active on every occurrence in every mission step. Cancel and the kill-switch block the command before it is sent to the generator.
+
+### Mission Review & Diff Gate
+
+- Added the unified review workbench that opens automatically when a mission finishes: built artifacts with clickable `.stl` 3D previews, `.pptx` decks, websites, and code files; action timeline; errors fixed and open warnings (including OpenSCAD printability); and elapsed time against the budget.
+- Added **Accept & Keep**, **Send Revision Notes** (voice or text; the revision keeps the original goal, budget, tools, and safety level), **Undo / Revert Changes** (with backend artifact cleanup and Desktop output-folder cleanup), and **Open Output Folder**.
+- Hardened previews and warnings: file-name fence matching, latest-output warning evaluation, synthetic file timeline events, and inline built items in the Desktop output folder.
+
+### Desktop, Web, Backend, and Release
+
+- Bumped every component to **`1.5.0`** across Desktop, Web, backend health, Settings/About, and the Tauri/Cargo/npm version files while preserving `bundle.createUpdaterArtifacts: true` and the existing `plugins.updater.pubkey`.
+- Clamped Quick-Launch coordinates inside the active monitor bounds, including negative-origin multi-monitor layouts and windows larger than the monitor.
+- Added a sample `.env.example`-safe configuration; no secrets or signing keys are tracked. **Cloudflare Tunnel (`PROXIMA_ACCESS_KEY`) remains excluded.**
+- Retained all v1.4.0 features: Tauri v2 local logins, Hybrid Skills/MCP, OpenSCAD WASM `.stl`, PptxGenJS `.pptx`, five-library Website Studio, Quick-Launch `Alt+Space`, System Tray, LAN/Tailscale failover, and signed auto-updates.
 
 ## [1.4.0] - 2026-12-24
 

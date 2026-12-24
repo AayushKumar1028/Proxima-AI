@@ -1,14 +1,14 @@
 {
   "name": "proxima-desktop",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 1420 --strictPort",
     "tauri": "tauri",
-    "check:js": "node --check ../web/js/mission-mode.js && node --check ../web/js/mission-review.js && node --check ../web/js/context-buffer.js && node --check src/main.js && node --check src/quick.js && node --check src/diagnostics.js && node --check src/arena-mode.js && node --check src/knowledge-shelf.js && node --check src/backup.js && node --check src/workers/openscad-worker.js",
+    "check:js": "node --check ../web/js/mission-mode.js && node --check ../web/js/mission-review.js && node --check ../web/js/voice-wake.js && node --check ../web/js/context-buffer.js && node --check src/main.js && node --check src/quick.js && node --check src/diagnostics.js && node --check src/arena-mode.js && node --check src/knowledge-shelf.js && node --check src/backup.js && node --check src/workers/openscad-worker.js",
     "test:backup": "node --test tests/local-backup.test.mjs",
     "test:a11y": "node --test tests/a11y.test.mjs",
     "test:mission": "node --test tests/mission-mode.test.mjs",
@@ -30,7 +30,7 @@
     "@tauri-apps/cli": "^2.13.1",
     "vite": "^7.0.0"
   },
-  "description": "Proxima v1.4 desktop client: local OpenSCAD WASM STL and PptxGenJS decks, private skills, Tauri v2 logins, tray notifications, and LAN/Tailscale failover.",
+  "description": "Proxima v1.5 desktop client: local Hey Prox voice wake, VAD Voice HUD, FRIDAY-style persona, Autonomous Mission Mode, Safe Pilot Mode, Mission Review, local OpenSCAD WASM STL and PptxGenJS decks, private skills, Tauri v2 logins, tray notifications, and LAN/Tailscale failover.",
   "overrides": {
     "image-size": "2.0.4"
   }

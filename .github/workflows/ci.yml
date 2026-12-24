@@ -68,6 +68,7 @@ jobs:
       - name: Check web JavaScript syntax
         run: |
           node --check web/sw.js
+          node --check web/js/voice-wake.js
           node --check web/js/prompt-library.js
           node --input-type=module --check < web/js/local-pptx.js
           node --input-type=module --check < web/js/pptx-studio.js

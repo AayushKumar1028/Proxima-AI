@@ -248,7 +248,7 @@ def test_cli_config_and_artifacts_in_temp_git_repo(tmp_path):
 
 def test_release_flow_is_documented_and_release_workflow_is_untouched():
     contributing = CONTRIBUTING_PATH.read_text(encoding="utf-8")
-    assert "git tag vX.Y.Z && git push origin vX.Y.Z" in contributing
+    assert 'git tag -a vX.Y.Z -m "Proxima vX.Y.Z" && git push origin vX.Y.Z' in contributing
     assert "CI Quality Gate" in contributing
     assert ".github/workflows/ci.yml" in contributing
     assert ".github/workflows/release.yml" in contributing
@@ -264,4 +264,4 @@ def test_release_flow_is_documented_and_release_workflow_is_untouched():
         assert marker in release, marker
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "CI Quality Gate" in readme
-    assert "git tag v1.4.0 && git push origin v1.4.0" in readme
+    assert "git tag -a v1.5.0 -m \"Proxima v1.5.0\" && git push origin v1.5.0" in readme

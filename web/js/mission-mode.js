@@ -49,6 +49,53 @@
     { label: 'shutdown / reboot', re: /\b(?:shutdown|reboot|poweroff)\b/i }
   ];
 
+  var KILL_SWITCH_LATENCY_BUDGET_MS = 250;
+  var PILOT_SAFETY_LEVELS = [
+    {
+      id: 'observe',
+      label: 'Observe Only',
+      description: 'Plan and monitor only. No build commands, shell commands, or self-tests run.',
+      allowBuilds: false,
+      confirmReviewedCommands: true
+    },
+    {
+      id: 'assist',
+      label: 'Assist',
+      description: 'Build with allowed tools. Pilot Mode asks before reviewed shell commands and every destructive command.',
+      allowBuilds: true,
+      confirmReviewedCommands: true
+    },
+    {
+      id: 'auto-pilot',
+      label: 'Auto-Pilot',
+      description: 'Build and test autonomously. Every destructive command still asks for confirmation.',
+      allowBuilds: true,
+      confirmReviewedCommands: false
+    }
+  ];
+  var PILOT_SAFETY_LABELS = {};
+  PILOT_SAFETY_LEVELS.forEach(function (item) { PILOT_SAFETY_LABELS[item.id] = item.label; });
+  var PILOT_SAFETY_STORAGE_KEYS = {
+    web: 'proxima-pilot-safety',
+    desktop: 'proxima.desktop.pilotSafety'
+  };
+  var PILOT_DEFAULTS = { level: 'assist' };
+  var SHELL_COMMAND_PREFIX_RE = /^(?:rm|del|erase|rmdir|remove-item|find|git|npm|pnpm|yarn|pip|pip3|python|python3|node|npx|deno|curl|wget|ssh|scp|sftp|rsync|docker|kubectl|terraform|chmod|chown|kill|taskkill|shutdown|reboot|poweroff|touch|mkdir|cp|mv|cat|ls|pwd|echo|printf|rg|grep|pytest|cargo|make|cmake|openscad|bash|sh|powershell|pwsh|cmd|sudo|tee|tar|zip|unzip|sed|awk)\b/i;
+  var SAFE_COMMAND_PATTERNS = [
+    { label: 'Read-only shell command', re: /^(?:ls|pwd|cat|head|tail|wc|which|whereis|echo|printf|date|uname|whoami|df|du|rg|grep|find(?!.*-delete)\b)\b/i },
+    { label: 'Read-only git command', re: /^git\s+(?:status|diff|log|show|branch(?:\s|$)|remote(?:\s+-v)?|rev-parse|ls-files)\b/i },
+    { label: 'Local check or build command', re: /^(?:node\s+--check\b|npm\s+(?:test|run\s+(?:build|test|lint|check))\b|pnpm\s+(?:test|run\s+(?:build|test|lint|check))\b|pytest\b|python3?\s+-m\s+pytest\b|cargo\s+(?:check|test|build|fmt|clippy)\b|make\s+(?:test|check|build)\b)/i }
+  ];
+  var REVIEW_COMMAND_PATTERNS = [
+    { label: 'package install or removal', re: /\b(?:npm|pnpm|yarn)\s+(?:install|i|add|remove|uninstall|update|upgrade)\b|\bpip3?\s+(?:install|uninstall|download)\b|\bcargo\s+(?:install|add|remove|publish)\b/i },
+    { label: 'network access', re: /\b(?:curl|wget|ssh|scp|sftp|rsync|telnet|netcat)\b/i },
+    { label: 'git history or remote change', re: /\bgit\s+(?:push|commit|merge|rebase|tag|cherry-pick|apply|stash|branch\s+-[dD])\b/i },
+    { label: 'privilege elevation', re: /\bsudo\b|\brunas\b|\bStart-Process\b[^\n]*-Verb\s+RunAs/i },
+    { label: 'file or archive change', re: /\b(?:mv|cp|mkdir|touch|tee|ln|tar|zip|unzip)\b|\bsed\s+-i\b|(?:^|\s)(?:>|>>)\s*[^&\s]/i },
+    { label: 'container or cloud command', re: /\b(?:docker|kubectl|podman|helm|terraform\s+(?:apply|plan|import|state))\b/i },
+    { label: 'runs a local script or interpreter', re: /\b(?:python3?|node|bash|sh|powershell|pwsh)\s+(?!-m\s+pytest\b|--check\b)\S+/i }
+  ];
+
   var FRIDAY_FINISHED = "I'm finished, boss—ready for your review.";
 
   var MISSION_TOOLS = [
@@ -114,7 +161,8 @@
     time_budget_90_percent: 'Stopped at 90% of the time budget — outputs packaged for review.',
     build_failed: 'Build needs attention — packaged for review with open issues.',
     manual_stop: 'Stopped by you — outputs packaged for review.',
-    pilot_kill_switch: 'Stopped by the Pilot Mode kill-switch — outputs packaged for review.'
+    pilot_kill_switch: 'Stopped by the Pilot Mode kill-switch — outputs packaged for review.',
+    observe_only: 'Completed in Observe Only — plan ready, no builds executed.'
   };
 
   var PERSONA_STORAGE_KEYS = {
@@ -897,6 +945,7 @@
     spec = clip(spec, MAX_SPEC_CHARS);
     var budget = normalizeBudgetMinutes(input.budgetMinutes != null ? input.budgetMinutes : input.budget, DEFAULT_BUDGET_MINUTES);
     var personaStyle = normalizePersonaStyle(input.personaStyle || input.persona);
+    var safetyLevel = normalizeSafetyLevel(input.safetyLevel || input.pilotLevel || input.pilot);
     var stages = MISSION_STAGES.map(function (stage) {
       return { id: stage.id, label: stage.label, status: 'pending', detail: '', startedAt: null, finishedAt: null };
     });
@@ -911,6 +960,8 @@
       budgetMinutes: budget,
       allowedTools: allowed,
       personaStyle: personaStyle,
+      pilotMode: true,
+      safetyLevel: safetyLevel,
       status: 'running',
       stopReason: null,
       createdAt: new Date(now).toISOString(),
@@ -935,7 +986,8 @@
       review: { ready: false, reason: null, packagedAt: null, approvedAt: null, summary: '' },
       package: null,
       notification: null,
-      lastAck: ''
+      lastAck: '',
+      killSwitchLatencyMs: null
     };
     mission.plan = createMissionPlan(mission);
     addMissionLog(mission, 'Mission accepted: ' + goal, { kind: 'mission', at: now });
@@ -1034,6 +1086,163 @@
 
   function isDestructiveCommand(text) {
     return findDestructiveCommands(text).length > 0;
+  }
+
+  function normalizeSafetyLevel(value) {
+    var key = cleanText(value).toLowerCase();
+    if (key === 'observe-only' || key === 'observe only' || key === 'observe_only') key = 'observe';
+    if (key === 'autopilot' || key === 'auto pilot' || key === 'auto_pilot') key = 'auto-pilot';
+    return PILOT_SAFETY_LABELS[key] ? key : PILOT_DEFAULTS.level;
+  }
+
+  function getSafetyOption(value) {
+    var id = normalizeSafetyLevel(value);
+    for (var i = 0; i < PILOT_SAFETY_LEVELS.length; i += 1) {
+      if (PILOT_SAFETY_LEVELS[i].id === id) return PILOT_SAFETY_LEVELS[i];
+    }
+    return PILOT_SAFETY_LEVELS[1];
+  }
+
+  function normalizePilotSettings(value) {
+    if (typeof value === 'string') return { level: normalizeSafetyLevel(value) };
+    if (!value || typeof value !== 'object') return { level: PILOT_DEFAULTS.level };
+    return { level: normalizeSafetyLevel(value.level || value.safetyLevel || value.pilot) };
+  }
+
+  function loadPilotSettings(storage, key) {
+    if (!storage) return normalizePilotSettings(null);
+    try {
+      var raw = storage.getItem(key || PILOT_SAFETY_STORAGE_KEYS.web);
+      if (!raw) return normalizePilotSettings(null);
+      return normalizePilotSettings(JSON.parse(raw));
+    } catch (error) {
+      return normalizePilotSettings(null);
+    }
+  }
+
+  function savePilotSettings(storage, key, value) {
+    var settings = normalizePilotSettings(value);
+    if (!storage) return settings;
+    try { storage.setItem(key || PILOT_SAFETY_STORAGE_KEYS.web, JSON.stringify(settings)); } catch (error) { /* optional */ }
+    return settings;
+  }
+
+  var SHELL_FENCE_LANG_RE = /^(?:sh|bash|zsh|fish|shell|console|terminal|powershell|ps1|pwsh|cmd|bat|batch|nushell)$/i;
+  var COMMAND_SYNTAX_RE = /(?:\s--?[A-Za-z0-9]|[|&;<>]|https?:\/\/|\s(?:~|\.{1,2})?[\\/]\S|\s\S+\.\w{1,8}\b|\s['"][^'"]+['"])/;
+  var PLAIN_KNOWN_COMMAND_RE = /^(?:(?:npm|pnpm|yarn)\s+(?:install|i|add|remove|uninstall|update|upgrade|test|ci|exec|init|create)\b|(?:npm|pnpm|yarn)\s+run\s+[\w:-]+|pip3?\s+(?:install|uninstall|download|list|show|freeze)\b|pytest(?:\s+-|\s+\S+\.py\b|$)|(?:make|cmake)\s+(?:test|check|build|install|clean|all)\b|(?:python3?|node)\s+(?:-m\s+[\w.]+|--?[\w-]+|\S+\.(?:py|js|mjs|cjs|ts)\b)|git\s+(?:status|diff|log|show|branch|remote|rev-parse|ls-files|push|pull|fetch|commit|merge|rebase|tag|cherry-pick|apply|stash|clone|checkout|reset|clean|restore|add|init|rm|mv)\b|(?:docker\s+(?:build|run|compose|ps|pull|push|exec|images)\b|kubectl\s+(?:get|apply|delete|describe|logs|create|rollout)\b|terraform\s+(?:plan|apply|destroy|init|validate|state|import|output)\b)|openscad\s+-|(?:curl|wget)\s+(?:--?\w|https?:\/\/|\S+\.\S+|\S+\/\S+)?)/i;
+
+  function stripCommandLine(value) {
+    return cleanText(value).replace(/^[\s>*#-]+/, '').replace(/^[$%]\s+/, '').trim();
+  }
+
+  function cleanCommandLine(value, options) {
+    options = options || {};
+    var raw = cleanText(value);
+    if (/^\s*#/.test(raw)) return '';
+    var prompted = /^(?:[$%]|>)\s+\S/.test(raw);
+    var line = stripCommandLine(value);
+    if (!line || line.length < 2 || line.length > 240) return '';
+    if (!SHELL_COMMAND_PREFIX_RE.test(line)) return '';
+    if (options.allowArbitrary) return line;
+    if (prompted) return line;
+    if (findDestructiveCommands(line).length) return line;
+    if (COMMAND_SYNTAX_RE.test(line)) return line;
+    if (PLAIN_KNOWN_COMMAND_RE.test(line)) return line;
+    return '';
+  }
+
+  function extractShellCommands(text) {
+    var source = String(text == null ? '' : text);
+    if (!source.trim()) return [];
+    var found = [];
+    var seen = {};
+    function push(value, options) {
+      var line = cleanCommandLine(value, options);
+      if (!line) return;
+      var key = line.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      found.push(clip(line, 180));
+    }
+    var fenceRe = /```([^\n`]*)\n([\s\S]*?)```/g;
+    var match;
+    while ((match = fenceRe.exec(source))) {
+      var lang = cleanText(match[1]).split(/\s+/)[0].toLowerCase();
+      var shellFence = SHELL_FENCE_LANG_RE.test(lang);
+      String(match[2] || '').split(/\r?\n/).forEach(function (line) {
+        push(line, { allowArbitrary: shellFence });
+      });
+    }
+    var inlineRe = /`([^`\n]{2,180})`/g;
+    while ((match = inlineRe.exec(source))) push(match[1]);
+    source.split(/\r?\n/).forEach(function (line) { push(line); });
+    return found.slice(0, 40);
+  }
+
+  function classifyCommandRisk(command) {
+    var text = cleanCommandLine(command) || cleanText(command);
+    if (!text) return { command: '', level: 'safe', label: 'No command', reason: 'No shell command detected.', requiresConfirmation: false, sandboxed: true };
+    var destructive = findDestructiveCommands(text);
+    if (destructive.length) {
+      return {
+        command: clip(text, 180), level: 'destructive', label: 'Destructive',
+        reason: destructive[0], requiresConfirmation: true, sandboxed: true
+      };
+    }
+    for (var i = 0; i < SAFE_COMMAND_PATTERNS.length; i += 1) {
+      if (SAFE_COMMAND_PATTERNS[i].re.test(text)) {
+        return {
+          command: clip(text, 180), level: 'safe', label: 'Safe',
+          reason: SAFE_COMMAND_PATTERNS[i].label, requiresConfirmation: false, sandboxed: true
+        };
+      }
+    }
+    for (var j = 0; j < REVIEW_COMMAND_PATTERNS.length; j += 1) {
+      if (REVIEW_COMMAND_PATTERNS[j].re.test(text)) {
+        return {
+          command: clip(text, 180), level: 'review', label: 'Review',
+          reason: REVIEW_COMMAND_PATTERNS[j].label, requiresConfirmation: true, sandboxed: true
+        };
+      }
+    }
+    return {
+      command: clip(text, 180), level: 'review', label: 'Review',
+      reason: 'Unclassified shell command', requiresConfirmation: true, sandboxed: true
+    };
+  }
+
+  function analyzeMissionCommands(text) {
+    var source = String(text == null ? '' : text);
+    var commands = [];
+    var seen = {};
+    function add(command) {
+      var risk = classifyCommandRisk(command);
+      var key = (risk.command || '').toLowerCase();
+      if (key && !seen[key]) {
+        seen[key] = true;
+        commands.push(risk);
+      }
+    }
+    extractShellCommands(source).forEach(add);
+    var destructiveSource = source.split(/\r?\n/).filter(function (line) { return !/^\s*#/.test(line); }).join('\n');
+    findDestructiveCommands(destructiveSource).forEach(function (item) {
+      if (!commands.some(function (command) { return command.level === 'destructive'; })) add(item);
+    });
+    var rank = { safe: 0, review: 1, destructive: 2 };
+    var highest = 'safe';
+    var counts = { safe: 0, review: 0, destructive: 0 };
+    commands.forEach(function (item) {
+      counts[item.level] = (counts[item.level] || 0) + 1;
+      if ((rank[item.level] || 0) > (rank[highest] || 0)) highest = item.level;
+    });
+    return {
+      commands: commands,
+      risk: highest,
+      counts: counts,
+      destructive: commands.filter(function (item) { return item.level === 'destructive'; }),
+      review: commands.filter(function (item) { return item.level === 'review'; }),
+      safe: commands.filter(function (item) { return item.level === 'safe'; })
+    };
   }
 
   function normalizeArtifact(item, fallbackTool, fallbackStage) {
@@ -1346,6 +1555,7 @@
       if (priorText) lines.push('Previous output excerpt: ' + clip(priorText, 800));
     }
     lines.push('Deliverable (' + tool.label + '): ' + tool.buildInstruction);
+    lines.push('Pilot Mode safety level: ' + getSafetyOption(mission.safetyLevel).label + '. Never run a destructive command without explicit confirmation.');
     if (stage !== 'fix') {
       lines.push('Allowed tools: ' + (mission.allowedTools || []).map(toolLabel).join(', ') + '.');
     }
@@ -1459,6 +1669,8 @@
       budgetMinutes: mission.budgetMinutes,
       allowedTools: mission.allowedTools.slice(),
       personaStyle: styleId,
+      pilotMode: true,
+      safetyLevel: normalizeSafetyLevel(mission.safetyLevel),
       stopReason: reason,
       stopLabel: stopLabel,
       stages: stageSummary,
@@ -1571,6 +1783,7 @@
       brief: clip(goal + '\n\nRevision notes: ' + cleanNotes, 2000),
       budgetMinutes: Number(mission.budgetMinutes) || DEFAULT_BUDGET_MINUTES,
       allowedTools: Array.isArray(mission.allowedTools) ? mission.allowedTools.slice() : [],
+      safetyLevel: normalizeSafetyLevel(mission.safetyLevel),
       revisionOf: mission.id || null,
       revisionNotes: cleanNotes
     };
@@ -1714,6 +1927,8 @@
       stop: byId('mission-stop-button'),
       reopenReview: byId('mission-open-review-screen'),
       pilotStatus: byId('mission-pilot-status'),
+      screenBorder: byId('pilot-screen-border'),
+      safetyLevel: byId('mission-safety-level'),
       destructiveGate: byId('mission-destructive-gate'),
       destructiveTitle: byId('mission-destructive-title'),
       destructiveDetail: byId('mission-destructive-detail'),
@@ -1736,7 +1951,13 @@
     var personaStorageKey = options.personaStorageKey || PERSONA_STORAGE_KEYS.web;
     var storage = safeStorage(options, win);
     var personaState = createPersonaState();
+    var safetyStorageKey = options.pilotStorageKey || PILOT_SAFETY_STORAGE_KEYS.web;
+    var pilotSettings = loadPilotSettings(storage, safetyStorageKey);
     var activeMission = null;
+    var lastKillSwitchLatencyMs = null;
+    var perfNow = typeof options.perfNow === 'function' ? options.perfNow : function () {
+      return win && win.performance && typeof win.performance.now === 'function' ? win.performance.now() : nowFn();
+    };
     var runToken = 0;
     var runAbort = null;
     var timerId = null;
@@ -2022,6 +2243,29 @@
       if (els.stop) els.stop.hidden = true;
     }
 
+    function syncSafetySelect() {
+      if (els.safetyLevel) els.safetyLevel.value = pilotSettings.level;
+    }
+
+    function setPilotActive(active, level) {
+      var safety = getSafetyOption(level || pilotSettings.level);
+      if (els.screenBorder) {
+        els.screenBorder.hidden = !active;
+        els.screenBorder.dataset.level = safety.id;
+        els.screenBorder.classList.toggle('is-active', active);
+      }
+      if (doc && doc.body && doc.body.classList) {
+        doc.body.classList.toggle('pilot-mode-active', Boolean(active));
+        PILOT_SAFETY_LEVELS.forEach(function (item) {
+          doc.body.classList.toggle('pilot-level-' + item.id, Boolean(active) && item.id === safety.id);
+        });
+      }
+      if (doc && doc.documentElement && doc.documentElement.classList) {
+        doc.documentElement.classList.toggle('pilot-mode-active', Boolean(active));
+        doc.documentElement.dataset.pilotLevel = active ? safety.id : '';
+      }
+    }
+
     function renderRun() {
       var mission = activeMission;
       if (!mission) return;
@@ -2037,10 +2281,14 @@
         els.ack.hidden = !mission.lastAck;
       }
       if (els.stop) els.stop.hidden = mission.status !== 'running';
+      var safety = getSafetyOption(mission.safetyLevel);
       if (els.pilotStatus) {
         els.pilotStatus.hidden = mission.status !== 'running';
+        els.pilotStatus.dataset.level = safety.id;
+        els.pilotStatus.textContent = 'Pilot Mode · ' + safety.label + ' · Kill switch: Ctrl+Shift+X or double Esc';
         if (mission.status !== 'running') els.pilotStatus.classList.remove('is-armed');
       }
+      setPilotActive(mission.status === 'running', safety.id);
       renderStages(mission);
       renderOutputs(mission);
       renderArtifacts(mission);
@@ -2052,6 +2300,7 @@
     function renderAll() {
       renderSetupVisibility();
       if (activeMission) renderRun();
+      else setPilotActive(false, pilotSettings.level);
     }
 
     function openPanel(focusTarget) {
@@ -2141,6 +2390,7 @@
         allowedTools: parsed.allowedTools,
         triggerText: parsed.brief || parsed.goal,
         personaStyle: persona.style,
+        safetyLevel: normalizeSafetyLevel(parsed.safetyLevel || pilotSettings.level),
         revisionOf: parsed.revisionOf || null,
         revisionNotes: parsed.revisionNotes || ''
       }, { now: nowFn() });
@@ -2159,6 +2409,8 @@
       var ack = pickPersonaPhrase(mission.personaStyle, 'start', personaState);
       mission.lastAck = ack;
       addMissionLog(mission, 'Proxima: ' + ack, { kind: 'persona', at: nowFn() });
+      addMissionLog(mission, 'Pilot Mode active · ' + getSafetyOption(mission.safetyLevel).label + ' · Kill switch: Ctrl+Shift+X or double Esc.', { kind: 'safety', at: nowFn() });
+      addTimelineEvent(mission, { at: nowFn(), kind: 'safety', status: 'passed', label: 'Pilot Mode active', detail: getSafetyOption(mission.safetyLevel).label + ' · screen border and status pill on.' });
       setSetupStatus('', 'info');
       renderAll();
       announce(mission.goal + '. ' + ack);
@@ -2310,26 +2562,46 @@
         issues: stage === 'fix' ? mission._pendingIssues || [] : [],
         priorText: stage === 'fix' && mission._pendingPriorText ? mission._pendingPriorText : ''
       });
-      var unconfirmed = findDestructiveCommands(prompt + '\n' + (mission.spec || ''));
+      var safety = getSafetyOption(mission.safetyLevel);
+      var risk = analyzeMissionCommands(prompt + '\n' + (mission.spec || ''));
+      var destructiveMatches = risk.destructive.map(function (item) { return item.command; });
+      var reviewedMatches = risk.review.map(function (item) { return item.command; });
+      var unconfirmed = destructiveMatches.slice();
+      var gateKind = destructiveMatches.length ? 'destructive' : 'review';
+      if (!unconfirmed.length && safety.confirmReviewedCommands && reviewedMatches.length) unconfirmed = reviewedMatches.slice();
+      if (risk.commands.length) {
+        var riskDetail = 'Sandboxed command risk: ' + risk.risk + ' (' + risk.counts.safe + ' safe, ' + risk.counts.review + ' review, ' + risk.counts.destructive + ' destructive).';
+        addMissionLog(mission, 'Pilot Mode risk classifier — ' + riskDetail, { kind: 'safety', at: nowFn() });
+        addTimelineEvent(mission, { at: nowFn(), kind: 'safety', status: risk.destructive.length ? 'pending' : 'passed', label: 'Command risk classified', detail: riskDetail, tool: tool.id, stage: stage });
+      }
       if (unconfirmed.length) {
-        addMissionLog(mission, 'Pilot Mode gate: destructive command needs confirmation — ' + unconfirmed[0], { kind: 'safety' });
-        addTimelineEvent(mission, { kind: 'safety', status: 'pending', label: 'Destructive command gate', detail: 'Waiting for confirmation: ' + unconfirmed[0], command: unconfirmed[0], tool: tool.id, stage: stage });
+        var isDestructiveGate = gateKind === 'destructive';
+        addMissionLog(mission, isDestructiveGate
+          ? 'Pilot Mode gate: destructive command needs confirmation — ' + unconfirmed[0]
+          : 'Pilot Mode Assist gate: reviewed command needs confirmation — ' + unconfirmed[0], { kind: 'safety', at: nowFn() });
+        addTimelineEvent(mission, {
+          at: nowFn(), kind: 'safety', status: 'pending',
+          label: isDestructiveGate ? 'Destructive command gate' : 'Assist command gate',
+          detail: 'Waiting for confirmation: ' + unconfirmed.join(' · '), command: unconfirmed.join(' · '), tool: tool.id, stage: stage
+        });
         renderRun();
         var allowed = await confirmDestructive({
-          title: 'Confirm destructive command',
-          detail: 'Pilot Mode found a destructive command in this mission step. Review it before Proxima continues.',
+          title: isDestructiveGate ? 'Confirm destructive command' : 'Confirm reviewed command (Assist)',
+          detail: isDestructiveGate
+            ? 'Pilot Mode found a destructive command in this mission step. Review it before Proxima continues.'
+            : 'Assist mode asks for confirmation before commands classified as review. Auto-Pilot runs these automatically.',
           command: unconfirmed.join(' · '),
-          confirmLabel: 'Run destructive command'
+          confirmLabel: isDestructiveGate ? 'Run destructive command' : 'Run reviewed command'
         });
         if (!alive()) return null;
         if (!allowed) {
-          addMissionLog(mission, 'Destructive command blocked by Pilot Mode gate: ' + unconfirmed[0], { kind: 'safety' });
-          addTimelineEvent(mission, { kind: 'safety', status: 'failed', label: 'Destructive command blocked', detail: unconfirmed[0], tool: tool.id, stage: stage });
-          recordOutput(mission, { stage: stage, tool: tool.id, text: '', artifacts: [], error: 'Blocked by Pilot Mode destructive-command confirmation gate: ' + unconfirmed[0], createdAt: nowFn() });
+          addMissionLog(mission, (isDestructiveGate ? 'Destructive command blocked by Pilot Mode gate: ' : 'Reviewed command blocked by Pilot Mode Assist gate: ') + unconfirmed[0], { kind: 'safety', at: nowFn() });
+          addTimelineEvent(mission, { at: nowFn(), kind: 'safety', status: 'failed', label: isDestructiveGate ? 'Destructive command blocked' : 'Reviewed command blocked', detail: unconfirmed.join(' · '), tool: tool.id, stage: stage });
+          recordOutput(mission, { stage: stage, tool: tool.id, text: '', artifacts: [], error: (isDestructiveGate ? 'Blocked by Pilot Mode destructive-command confirmation gate: ' : 'Blocked by Pilot Mode Assist confirmation gate: ') + unconfirmed[0], createdAt: nowFn() });
           return null;
         }
-        addMissionLog(mission, 'Pilot Mode gate confirmed: ' + unconfirmed[0], { kind: 'safety' });
-        addTimelineEvent(mission, { kind: 'safety', status: 'passed', label: 'Destructive command confirmed', detail: unconfirmed[0], tool: tool.id, stage: stage });
+        addMissionLog(mission, 'Pilot Mode gate confirmed: ' + unconfirmed[0], { kind: 'safety', at: nowFn() });
+        addTimelineEvent(mission, { at: nowFn(), kind: 'safety', status: 'passed', label: isDestructiveGate ? 'Destructive command confirmed' : 'Reviewed command confirmed', detail: unconfirmed.join(' · '), tool: tool.id, stage: stage });
       }
       addMissionLog(mission, (stage === 'fix' ? 'Fix request' : 'Build request') + ' sent for ' + tool.label + '.', { kind: stage });
       addTimelineEvent(mission, {
@@ -2420,6 +2692,18 @@
       setAck(mission, 'plan', false);
       renderRun();
       if (!alive() || budgetHit()) return;
+
+      if (!getSafetyOption(mission.safetyLevel).allowBuilds) {
+        var observedPlan = mission.plan.deliverables.map(function (item) { return item.label; }).join(', ');
+        addMissionLog(mission, 'Pilot Mode (Observe Only): build, self-test, and repair steps skipped. No commands were executed.', { kind: 'safety', at: nowFn() });
+        addTimelineEvent(mission, { at: nowFn(), kind: 'safety', status: 'passed', label: 'Pilot Mode observed plan', detail: 'Observe Only kept the mission read-only. Planned deliverables: ' + observedPlan });
+        updateStage(mission, 'build', 'skipped', 'Observe Only — no build commands executed.', nowFn());
+        updateStage(mission, 'test', 'skipped', 'Observe Only — no self-tests executed.', nowFn());
+        updateStage(mission, 'fix', 'skipped', 'Observe Only — no repair commands executed.', nowFn());
+        renderRun();
+        finalizeCurrent('observe_only', token);
+        return;
+      }
 
       // 2) Build
       updateStage(mission, 'build', 'active', 'Drafting: ' + mission.plan.deliverables.map(function (item) { return item.label; }).join(', ') + '.', nowFn());
@@ -2787,6 +3071,7 @@
 
     function triggerKillSwitch(triggerLabel) {
       if (!activeMission || activeMission.status !== 'running') return false;
+      var startedAt = perfNow();
       escapeKillAt = 0;
       if (els.pilotStatus) els.pilotStatus.classList.remove('is-armed');
       addMissionLog(activeMission, 'Pilot Mode kill-switch pressed (' + triggerLabel + '). Stopping mission.', { kind: 'safety', at: nowFn() });
@@ -2794,6 +3079,13 @@
       if (pendingDestructive) resolveDestructiveGate(false, 'kill_switch');
       if (runAbort) { try { runAbort.abort(); } catch (error) { /* optional */ } }
       finalizeCurrent('pilot_kill_switch', runToken);
+      var latency = Math.max(0, Math.round((perfNow() - startedAt) * 100) / 100);
+      lastKillSwitchLatencyMs = latency;
+      if (activeMission) {
+        activeMission.killSwitchLatencyMs = latency;
+        addMissionLog(activeMission, 'Pilot Mode kill-switch completed in ' + latency + ' ms (budget ' + KILL_SWITCH_LATENCY_BUDGET_MS + ' ms).', { kind: 'safety', at: nowFn() });
+        addTimelineEvent(activeMission, { at: nowFn(), kind: 'safety', status: latency <= KILL_SWITCH_LATENCY_BUDGET_MS ? 'passed' : 'failed', label: 'Kill-switch latency', detail: latency + ' ms · budget ' + KILL_SWITCH_LATENCY_BUDGET_MS + ' ms' });
+      }
       return true;
     }
 
@@ -2815,6 +3107,7 @@
         brief: input.brief,
         budgetMinutes: input.budgetMinutes,
         allowedTools: input.allowedTools,
+        safetyLevel: input.safetyLevel,
         hasGoal: true,
         revisionOf: input.revisionOf,
         revisionNotes: input.revisionNotes
@@ -2968,6 +3261,23 @@
     if (els.destructiveCancel) els.destructiveCancel.addEventListener('click', function () { resolveDestructiveGate(false, 'cancelled'); });
     doc.addEventListener('keydown', onGlobalKeydown, true);
     if (els.trigger) els.trigger.setAttribute('aria-expanded', 'false');
+    if (els.safetyLevel) {
+      if (!els.safetyLevel.querySelector('option[value="observe"]')) {
+        PILOT_SAFETY_LEVELS.forEach(function (item) {
+          var option = doc.createElement('option');
+          option.value = item.id;
+          option.textContent = item.label;
+          els.safetyLevel.appendChild(option);
+        });
+      }
+      syncSafetySelect();
+      els.safetyLevel.addEventListener('change', function () {
+        pilotSettings = savePilotSettings(storage, safetyStorageKey, { level: els.safetyLevel.value });
+        syncSafetySelect();
+        if (!activeMission) setPilotActive(false, pilotSettings.level);
+        setSetupStatus('Pilot Mode safety level: ' + getSafetyOption(pilotSettings.level).label + '.', 'info');
+      });
+    }
 
     renderAll();
 
@@ -2989,6 +3299,8 @@
       openReview: openReviewScreen,
       addTimelineEvent: function (event) { return activeMission ? addTimelineEvent(activeMission, event) : null; },
       getState: function () { return activeMission; },
+      getLastKillSwitchLatency: function () { return lastKillSwitchLatencyMs; },
+      getSafetyLevel: function () { return pilotSettings.level; },
       isOpen: function () { return !els.panel.hidden; },
       elements: els
     };
@@ -3010,6 +3322,8 @@
     STOP_RATIO: STOP_RATIO,
     DEFAULT_BUDGET_MINUTES: DEFAULT_BUDGET_MINUTES,
     MAX_FIX_ATTEMPTS: MAX_FIX_ATTEMPTS,
+    ESCAPE_KILL_WINDOW_MS: ESCAPE_KILL_WINDOW_MS,
+    KILL_SWITCH_LATENCY_BUDGET_MS: KILL_SWITCH_LATENCY_BUDGET_MS,
     FRIDAY_FINISHED: FRIDAY_FINISHED,
     MISSION_TOOLS: MISSION_TOOLS,
     TOOL_IDS: TOOL_IDS,
@@ -3021,6 +3335,18 @@
     PERSONA_COMPLETION_ALERTS: PERSONA_COMPLETION_ALERTS,
     PERSONA_STORAGE_KEYS: PERSONA_STORAGE_KEYS,
     PERSONA_DEFAULTS: PERSONA_DEFAULTS,
+    PILOT_SAFETY_LEVELS: PILOT_SAFETY_LEVELS,
+    PILOT_SAFETY_LABELS: PILOT_SAFETY_LABELS,
+    PILOT_SAFETY_STORAGE_KEYS: PILOT_SAFETY_STORAGE_KEYS,
+    PILOT_DEFAULTS: PILOT_DEFAULTS,
+    normalizeSafetyLevel: normalizeSafetyLevel,
+    getSafetyOption: getSafetyOption,
+    normalizePilotSettings: normalizePilotSettings,
+    loadPilotSettings: loadPilotSettings,
+    savePilotSettings: savePilotSettings,
+    extractShellCommands: extractShellCommands,
+    classifyCommandRisk: classifyCommandRisk,
+    analyzeMissionCommands: analyzeMissionCommands,
     parseTimeBudget: parseTimeBudget,
     timeBudgetInText: timeBudgetInText,
     detectMissionTools: detectMissionTools,

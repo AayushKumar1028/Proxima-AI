@@ -319,6 +319,28 @@ fn quick_launch_status_for(app: &AppHandle, state: &QuickLaunchState) -> QuickLa
     }
 }
 
+fn clamp_quick_launch_coordinates(
+    monitor_x: i32,
+    monitor_y: i32,
+    monitor_width: i32,
+    monitor_height: i32,
+    window_width: i32,
+    window_height: i32,
+) -> (i32, i32) {
+    let usable_width = monitor_width.max(1);
+    let usable_height = monitor_height.max(1);
+    let width = window_width.max(1);
+    let height = window_height.max(1);
+    let max_x = monitor_x + (usable_width - width).max(0);
+    let max_y = monitor_y + (usable_height - height).max(0);
+    let centered_x = monitor_x + (usable_width - width) / 2;
+    let centered_y = monitor_y + (usable_height - height) / 2;
+    (
+        centered_x.clamp(monitor_x, max_x),
+        centered_y.clamp(monitor_y, max_y),
+    )
+}
+
 fn position_quick_launch(
     app: &AppHandle,
     window: &WebviewWindow,
@@ -384,8 +406,14 @@ fn position_quick_launch(
     };
     let monitor_position = monitor.position();
     let monitor_size = monitor.size();
-    let x = monitor_position.x + ((monitor_size.width as i32 - width as i32) / 2).max(0);
-    let y = monitor_position.y + ((monitor_size.height as i32 - height as i32) / 2).max(0);
+    let (x, y) = clamp_quick_launch_coordinates(
+        monitor_position.x,
+        monitor_position.y,
+        monitor_size.width as i32,
+        monitor_size.height as i32,
+        width as i32,
+        height as i32,
+    );
     window
         .set_position(PhysicalPosition::new(x, y))
         .map_err(|error| format!("Could not position Quick-Launch: {error}"))?;
@@ -1670,4 +1698,33 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Proxima");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clamp_quick_launch_coordinates;
+
+    #[test]
+    fn quick_launch_coordinates_center_inside_the_monitor() {
+        assert_eq!(
+            clamp_quick_launch_coordinates(0, 0, 1920, 1080, 720, 108),
+            (600, 486)
+        );
+        assert_eq!(
+            clamp_quick_launch_coordinates(-1920, 0, 1920, 1080, 720, 108),
+            (-1320, 486)
+        );
+    }
+
+    #[test]
+    fn quick_launch_coordinates_clamp_when_the_window_is_too_large() {
+        assert_eq!(
+            clamp_quick_launch_coordinates(100, 50, 480, 90, 720, 108),
+            (100, 50)
+        );
+        assert_eq!(
+            clamp_quick_launch_coordinates(-1280, 0, 640, 60, 720, 108),
+            (-1280, 0)
+        );
+    }
 }

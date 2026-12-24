@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
-  <title>Proxima v1.4 — Desktop Studio</title>
+  <title>Proxima v1.5 — Desktop Studio</title>
   <script>
     (function () {
       try {
@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body>
+  <div class="pilot-screen-border" id="pilot-screen-border" aria-hidden="true" hidden></div>
   <a class="skip" href="#workspace">Skip to workspace</a>
   <div class="bg" aria-hidden="true">
     <span class="bg-glow"></span>
@@ -40,7 +41,7 @@
       </svg>
       <div class="brand-copy">
         <span class="brand-name">Proxima</span>
-        <span class="brand-sub">Desktop studio · v1.4</span>
+        <span class="brand-sub">Desktop studio · v1.5</span>
       </div>
     </div>
     <div class="topbar-right">
@@ -218,6 +219,26 @@
               <input type="checkbox" id="persona-voice-enabled" checked aria-describedby="persona-voice-help" />
               <span class="switch-track" aria-hidden="true"></span>
             </label>
+          </div>
+          <div class="appearance-field voice-wake-setting">
+            <div class="appearance-switch-row">
+              <div>
+                <label for="voice-wake-enabled" id="voice-wake-title">“Hey Prox” wake-word listener</label>
+                <p class="appearance-help" id="voice-wake-help">Opt-in and off by default. Detect “Hey Prox” locally, filter background noise with VAD, show the live Voice HUD waveform, and interrupt Proxima speech to keep listening. Audio is not saved to disk.</p>
+              </div>
+              <label class="switch appearance-switch" for="voice-wake-enabled">
+                <input type="checkbox" id="voice-wake-enabled" role="switch" aria-describedby="voice-wake-help" />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="voice-vad-row">
+              <label for="voice-vad-sensitivity">VAD noise filter</label>
+              <select id="voice-vad-sensitivity" aria-label="VAD noise filter sensitivity">
+                <option value="low">Low</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="high">High</option>
+              </select>
+            </div>
           </div>
           <div class="appearance-field appearance-switch-row context-buffer-setting">
             <div>
@@ -520,7 +541,7 @@
           <div class="about-card system-about-card">
             <div class="about-row">
               <span class="about-label">Current version</span>
-              <strong class="about-version" id="about-current-version">v1.4.0</strong>
+              <strong class="about-version" id="about-current-version">v1.5.0</strong>
             </div>
             <p class="about-hint">Proxima Desktop checks GitHub Releases for signed updates at startup. Nothing installs until you choose <strong>Update &amp; Restart</strong>. Update checks fail quietly when you are offline.</p>
             <div class="settings-actions">
@@ -543,7 +564,7 @@
               <span class="diag-dot" aria-hidden="true"></span>
               <div class="diag-body">
                 <div class="diag-row-head"><span class="diag-name">App version &amp; update check</span><span class="diag-state" id="diag-version-state">Not checked</span></div>
-                <p class="diag-value" id="diag-version-value">v1.4.0</p>
+                <p class="diag-value" id="diag-version-value">v1.5.0</p>
                 <p class="diag-detail" id="diag-version-detail">Startup update check runs when the desktop app opens.</p>
               </div>
             </li>
@@ -717,7 +738,7 @@
         <section class="card chat-card" aria-label="Chat">
           <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages" aria-busy="false" aria-relevant="additions text">
             <div class="chat-empty" id="chat-empty">
-              <p class="eyebrow">Proxima Desktop · v1.4</p>
+              <p class="eyebrow">Proxima Desktop · v1.5</p>
               <h2 id="chat-empty-title">Hello.</h2>
               <p id="chat-empty-desc">One calm chat for questions, slide decks, study kits, 3D parts, research, and code.</p>
               <section class="first-run-card" id="first-run-card" aria-labelledby="first-run-title">
@@ -820,7 +841,18 @@
                   </div>
                 </div>
               </div>
-              <div class="mission-actions">
+              <div class="mission-safety-row">
+                  <div class="mission-field mission-safety-field">
+                    <label for="mission-safety-level">Pilot Mode safety</label>
+                    <select id="mission-safety-level" class="mission-select" aria-describedby="mission-safety-hint">
+                      <option value="observe">Observe Only</option>
+                      <option value="assist" selected>Assist</option>
+                      <option value="auto-pilot">Auto-Pilot</option>
+                    </select>
+                  </div>
+                  <p class="mission-hint" id="mission-safety-hint">Observe Only plans without running builds. Assist confirms reviewed shell commands. Auto-Pilot runs builds; every destructive command still asks first.</p>
+                </div>
+                <div class="mission-actions">
                 <button type="button" class="btn btn-secondary btn-small mission-voice" id="mission-voice-button" aria-pressed="false" title="Speak a mission trigger or brief">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
                   <span class="mission-voice-label">Speak brief</span>
@@ -926,6 +958,10 @@
                 <button type="button" class="btn btn-secondary mission-trigger-btn" id="mission-button" aria-controls="mission-panel" aria-expanded="false" title="Open Autonomous Mission Mode">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg>
                   <span>Mission</span>
+                </button>
+                <button class="attach-btn voice-wake-trigger" id="voice-wake-button" type="button" aria-pressed="false" aria-controls="voice-hud" aria-label="Start the local Hey Prox wake-word listener" title="Start the local “Hey Prox” wake-word listener">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4"/></svg>
+                  <span>Hey Prox</span>
                 </button>
                 <button type="button" class="btn btn-secondary paste-clipboard-btn" id="chat-paste" title="Paste an image or text from the clipboard (Ctrl+Shift+V)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M8.5 12h7M8.5 16h4.5"/></svg>
@@ -1251,7 +1287,7 @@
   <div class="sr-only" id="context-buffer-live" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <footer class="app-foot">
-    <span>Proxima Desktop v1.4 · local STL + PPTX tools + LAN / Tailscale backend</span>
+    <span>Proxima Desktop v1.5 · local STL + PPTX tools + LAN / Tailscale backend</span>
     <span class="mono">Tauri v2 · fs · dialog · http</span>
   </footer>
 
@@ -1671,9 +1707,9 @@
       <h2 id="update-toast-title">Update ready to install</h2>
     </div>
     <p class="update-version" id="update-toast-version">
-      <span class="update-version-old" id="update-current-version">v1.4.0</span>
+      <span class="update-version-old" id="update-current-version">v1.5.0</span>
       <span class="update-version-arrow" aria-hidden="true">→</span>
-      <strong class="update-version-new" id="update-new-version">v1.4.0</strong>
+      <strong class="update-version-new" id="update-new-version">v1.5.0</strong>
     </p>
     <div class="update-notes-wrap">
       <p class="update-notes-label" id="update-notes-label">Release notes</p>
@@ -1691,6 +1727,22 @@
   </div>
 
 
+<!-- Voice Wake + live Voice HUD waveform overlay -->
+<div class="voice-hud" id="voice-hud" role="region" aria-label="Voice HUD" hidden>
+  <div class="voice-hud-card">
+    <div class="voice-hud-head">
+      <div class="voice-hud-title-wrap">
+        <span class="voice-hud-eyebrow">Hey Prox</span>
+        <strong class="voice-hud-title" id="voice-hud-state" role="status" aria-live="polite">Ready</strong>
+      </div>
+      <span class="voice-hud-vad" id="voice-hud-vad">VAD noise filter ready</span>
+      <button type="button" class="btn btn-secondary btn-small voice-hud-close" id="voice-hud-close">Stop</button>
+    </div>
+    <canvas id="voice-hud-waveform" class="voice-hud-waveform" aria-hidden="true"></canvas>
+    <p class="voice-hud-hint" id="voice-hud-hint">Say “Hey Prox” then your request. Wake-phrase detection runs locally in this window. Barge-in stops Proxima speech and keeps listening.</p>
+  </div>
+</div>
+<div class="sr-only" id="voice-hud-live" role="status" aria-live="polite" aria-atomic="true"></div>
 <!-- Mission Review & Diff Gate + Pilot Mode safety gate -->
 <div class="mission-review-screen" id="mission-review-screen" role="dialog" aria-modal="true" aria-labelledby="mission-review-heading" tabindex="-1" hidden>
   <section class="mission-review-card" id="mission-review-card">

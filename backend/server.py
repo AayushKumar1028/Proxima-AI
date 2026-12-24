@@ -186,7 +186,7 @@ for _logger_name in ("proxima", "", "uvicorn.error", "uvicorn.access"):
     if not any(isinstance(handler, LogRingBuffer) for handler in _target_logger.handlers):
         _target_logger.addHandler(LOG_BUFFER)
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 _APP_START_MONOTONIC = time.monotonic()
 PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 STL_MIME = "model/stl"

@@ -7,13 +7,55 @@ Proxima is a self-hosted productivity engine with two clear modes:
 - **Web mode (LAN-hosted PWA)** — a free-tier-first **Playwright browser worker pool**. Web requests try **ChatGPT**, **Microsoft Copilot**, and **Perplexity** as guest workers first, then **Gemini**, **Claude**, and **GitHub Copilot** when a saved browser session exists on the backend. Login walls, CAPTCHAs, and free-tier rate limits fail over to the next worker automatically; **local Ollama** answers as the final fallback. `AGENTS.md`, the matching `.agents/skills/<skill>/SKILL.md` playbook, the MCP server list from `.agents/mcp.json`, and `MEMORY.md` are injected into every prompt.
 - **Desktop mode** — **strict category router + local workers + mandatory Ollama QA**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, a native-file **Website rewriter** tab, cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**, and an editable category routing table in **Settings → Routing**. Each assistant message shows its chosen route as a monospace badge (for example `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`).
 
-The web app keeps the single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light/high-contrast design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Proxima v1.4.0 ships as one unified release: the backend, web app, and Desktop app all report version `1.4.0`.
+The web app keeps the single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light/high-contrast design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Proxima v1.5.0 ships as one unified release: the backend, web app, and Desktop app all report version `1.5.0`.
 
 ---
 
-## What is new in v1.4.0
+## What is new in v1.5.0
 
-Proxima v1.4.0 is the unified release for the Web app, Desktop app (Tauri v2), and backend. Every component reports version `1.4.0` and ships the same local-first feature set.
+Proxima v1.5.0 is the unified release for the Web app, Desktop app (Tauri v2), and backend. Every component reports version `1.5.0` and ships the complete voice, persona, autonomous mission, and safety suite on top of all v1.4.0 features. Cloudflare Tunnel (`PROXIMA_ACCESS_KEY`) remains excluded.
+
+### Voice, "Hey Prox" Wake Word, and FRIDAY-Style Persona
+
+- **Local "Hey Prox" wake-word listener** — opt in from **Settings → Voice & Persona** or press **Hey Prox** in the composer. Wake-phrase detection runs locally on transcript text in the page; no extra service or key is needed. Speech capture uses browser speech recognition and requests on-device processing (`processLocally`) when the browser supports it. Say "Hey Prox, open my project" or say just "Hey Prox" and give the request on the next turn.
+- **VAD noise filtering** — an energy-based voice-activity gate with an adaptive noise floor, minimum speech duration, hangover tail, and Low / Balanced / High sensitivity filters steady background noise, rejects transcript packets while the gate reports steady noise (with a short grace tail for final words), and shows whether voice is detected or noise is filtered.
+- **Live Voice HUD waveform overlay** — a floating Voice HUD shows the waveform, wake state, VAD state, and barge-in state with a one-click **Stop** control. It uses the active Dark, Light, or High-Contrast theme and respects reduced motion.
+- **Barge-in continuity** — when Proxima is speaking and you say "Hey Prox" or continue a request, Proxima cancels its speech and keeps listening without dropping the command.
+- **Customizable Voice & Persona settings** — choose **Professional**, **Concise**, or **FRIDAY-Style** acknowledgments. Acknowledgments rotate so they never repeat back to back. Voice responses can be turned off while in-app, browser, and native notifications stay on. Preview the selected style with **Preview voice**.
+- **Opt-in rolling local context buffer** — off by default. When enabled, only the last **90 seconds** of locally transcribed speech stay in volatile RAM. Say "Hey Prox, did you catch that?" (or a common variant) to open the **Mission Brief** summary card, review or edit the goal, constraints, specs, and time, and approve it as a mission. Turn the toggle off, press Stop, or quit Proxima to purge the buffer and any active brief immediately. The topbar pill and Quick-Launch HUD show when the buffer is on. Nothing is written to disk or sent to the backend before approval.
+
+### Autonomous Mission Mode
+
+- **Time-boxed mission loop** — Proxima plans a spec, drafts and builds deliverables with the allowed tools (`CAD / OpenSCAD`, `Code / Repo`, `Slides / PPTX`, `Docs`, `Web`), runs self-tests and compile checks, fixes failures for up to two repair rounds, and pauses at the **Review Gate** at completion, at 90% of the time budget, or when stopped.
+- **Spoken and native completion alerts** — the chosen persona speaks mission acknowledgments and the completion line **"I'm finished, boss—ready for your review."**, with in-app alerts, browser notifications, native desktop notifications, and a notification chime option.
+- **Session package** — download a mission package (`proxima-mission-package-*.md` / `.json`) with the goal, stages, outputs, artifacts, test results, open issues, and review status.
+
+### Safe Pilot Mode
+
+- **Three explicit safety levels** — choose **Observe Only**, **Assist**, or **Auto-Pilot** in Mission setup:
+  - **Observe Only** plans and monitors only. Build, self-test, and repair commands never run; the mission pauses at the Review Gate with the plan ready.
+  - **Assist** builds with allowed tools and asks for confirmation before commands classified as review and before every destructive command.
+  - **Auto-Pilot** builds and tests autonomously, but every destructive command still asks for confirmation.
+- **Visible active screen border and status pill** — a color-coded screen border and the **Pilot Mode · `<level>` · Kill switch: Ctrl+Shift+X or double Esc** status pill stay visible for the whole running mission and disappear when the mission reaches the Review Gate.
+- **Global kill-switch** — press **`Ctrl+Shift+X`** (or **`Cmd+Shift+X`** on macOS), or press **Esc twice quickly**. The mission aborts immediately, cancels any open destructive-command gate, packages the outputs collected so far for review, and logs the kill-switch latency against the 250 ms budget.
+- **Sandboxed shell command risk classifier** — mission steps are scanned locally for shell commands and classified as **safe**, **review**, or **destructive** with a reason. The classifier only labels commands; it never executes a shell in the browser. Results appear in the mission log and activity timeline.
+- **Destructive-command confirmation gate** — dangerous commands (`rm -rf`, `del` / `erase`, `find -delete`, `rmdir /s`, `Remove-Item`, `git reset --hard`, `git clean -f`, `git checkout -- .`, force push, `git restore`, `terraform destroy`, `chmod -R`, `kill -9`, `format`, `mkfs`, `dd`, `DROP DATABASE/TABLE`, `truncate`, shutdown/reboot, and more) always pause for explicit confirmation, at every occurrence, in every safety level that can run builds. Cancel or the kill-switch blocks the command before it reaches the generator.
+
+### Mission Review & Diff Gate
+
+- **Unified review workbench** — opens automatically when a mission finishes. One summary card shows **What was built** (clickable `.stl` 3D previews, `.pptx` deck previews, generated websites, and code files), the **Action timeline** (commands, files created or edited, compile and test results, safety events), **Errors fixed / open warnings** (including OpenSCAD printability warnings and failed checks), and **Time elapsed vs. time budget**.
+- **One-click final actions** — **Accept & Keep**, **Send Revision Notes** (voice or text; starts a new mission with the same goal, budget, tools, and safety level), **Undo / Revert Changes** (removes generated artifacts and desktop output files), and **Open Output Folder** (opens `AppData/proxima/outputs/<mission-id>` in the Desktop app, including inline code, websites, and deck outlines; the web app explains the desktop-only action).
+- **Safe rendering** — review text uses `textContent`, websites preview in a sandboxed `iframe` with `allow-scripts` only, and stale warnings are cleared when a repair output passes.
+
+### Retained from v1.4.0
+
+All v1.4.0 features remain intact: Tauri v2 local logins, Hybrid Skills/MCP and read-only Host Library, OpenSCAD WASM `.stl` compile and Three.js viewer, PptxGenJS `.pptx` export, the five-library Website Studio, Split-Pane Artifact Workbench, Prompt Library, folders and FTS5 search, Projects, Knowledge Base, Multi-Model Arena, Smart Auto-Router, Deep Research, encrypted `.proxima` backup, System Diagnostics, accessibility and High-Contrast mode, Quick-Launch (`Alt+Space`), System Tray, LAN/Tailscale failover, and signed in-app updates.
+
+---
+
+## v1.4.0 highlights
+
+Proxima v1.4.0 was the unified release for the Web app, Desktop app (Tauri v2), and backend. Every component reported version `1.4.0` and shipped the same local-first feature set. These features are all retained in v1.5.0.
 
 ### Desktop
 
@@ -40,6 +82,7 @@ Proxima v1.4.0 is the unified release for the Web app, Desktop app (Tauri v2), a
 - **Encrypted `.proxima` backup and restore** — export a complete local backup (projects, chats, skills, prompts, knowledge, preferences) as an AES-256-GCM encrypted `.proxima` archive with PBKDF2 key derivation, and restore it on this device.
 - **System Diagnostics & Health Check** — **Settings → System** shows app version and update status, local `AppData` disk usage, OpenSCAD WASM and PptxGenJS readiness, and backend health (**HOME LAN**, **TAILSCALE**, or `LOCAL ONLY`). Actions include **Clear Cache**, **Reset Failed Connection**, **Open AppData Folder**, and **Copy Redacted Debug Report**.
 - **Accessibility and High-Contrast mode** — Dark, Light, and High-Contrast themes, reduced-motion support, visible focus rings, ARIA labels, 44 px touch targets, and responsive layouts from narrow mobile widths to desktop.
+- **Cloudflare Tunnel excluded** — `PROXIMA_ACCESS_KEY` and Cloudflare Tunnel setup are not part of v1.5.0; use the LAN or Tailscale backend URLs.
 - **Guided first-run experience** — onboarding wizard (Desktop) and First-Run Checklist (Web + Desktop) get new users to their first useful result quickly.
 
 ### Privacy & Security
@@ -123,7 +166,7 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | `{status, service, version, mode, python, memory, workers}`; version is `1.4.0`. |
+| `GET` | `/api/health` | `{status, service, version, mode, python, memory, workers}`; version is `1.5.0`. |
 | `GET` | `/api/mode` | Current mode, default mode, mode header name, and capability summary (web workers + Ollama fallback). |
 | `GET` | `/api/workers` | Browser worker order, labels, guest/login flags, saved-session status, and Ollama fallback. |
 | `POST` | `/api/workers/{id}/login` | Desktop mode and **localhost only** (remote LAN clients get `403` with instructions to use local on-device sign-in). Opens a browser window on the backend host and saves a verified profile for a worker. |
@@ -242,12 +285,16 @@ my-ai-studio/
 │   └── tests/                 # pytest + TestClient suite (mocked AI workers, security + UI regression checks)
 ├── web/
 │   ├── index.html             # Unified chat PWA
+│   ├── js/voice-wake.js       # Local Hey Prox wake-word listener, VAD gate, Voice HUD, barge-in
+│   ├── js/context-buffer.js   # 90s RAM-only rolling transcript buffer + Mission Brief card
+│   ├── js/mission-mode.js     # Autonomous Mission Mode, Pilot Mode safety levels, FRIDAY persona
+│   ├── js/mission-review.js   # Mission Review & Diff Gate workbench
 │   ├── sw.js                  # Service worker (proxima-v9)
 │   └── vendor/
 │       ├── three.module.min.js
 │       ├── OrbitControls.js
 │       └── STLLoader.js
-├── desktop/                   # Tauri v2 client (v1.4.0) with local OpenSCAD WASM STL, local PptxGenJS decks, onboarding wizard, single chat, Website rewriter, and signed auto-updates
+├── desktop/                   # Tauri v2 client (v1.5.0) with Voice Wake/VAD HUD, mission + Pilot Mode safety, Mission Review, local OpenSCAD WASM STL, PptxGenJS decks, Website rewriter, and signed auto-updates
 ├── .github/workflows/
 │   ├── ci.yml                 # CI Quality Gate (pytest, frontend checks, config + secret scan)
 │   └── release.yml            # Signed release workflow (version tags only)
@@ -354,7 +401,7 @@ Web mode is the default. To make desktop mode the default for non-browser client
 backend/.venv/bin/python -m pytest backend/tests -q
 ```
 
-The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **542 tests**; **540 pass** and 2 skip by default (the matplotlib plot test and the live CDN check unless `PROXIMA_TEST_LIVE_CDN=1` is set). The suite has expanded from the original 249 tests.
+The suite uses FastAPI `TestClient` with AI workers mocked, so it runs without Ollama, OpenSCAD, Playwright browsers, or network access. It collects **565 tests**; **563 pass** and 2 skip by default (the matplotlib plot test and the live CDN check unless `PROXIMA_TEST_LIVE_CDN=1` is set). The suite has expanded from the original 249 tests and includes the Pilot Mode safety tests for kill-switch latency, blocked destructive commands, and Quick-Launch coordinate clamping.
 
 Coverage highlights:
 
@@ -428,7 +475,7 @@ The desktop app checks `https://github.com/AayushKumar1028/Proxima-AI/releases/l
 
 The updater public key lives in `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`; the public key is safe to commit. The private signing key and its password are stored only as GitHub Actions secrets. The checked-in `pubkey` is a generated example public key so the config gate has a valid value; replace it with your production public key from `proxima-updater.key.pub` before tagging your first signed release (see below).
 
-### Signing keys and GitHub Secrets (one-time, before tagging `v1.4.0`)
+### Signing keys and GitHub Secrets (one-time, before tagging `v1.5.0`)
 
 Tauri refuses to build updater artifacts without a signing key. Do this once on your workstation:
 
@@ -451,23 +498,23 @@ npx tauri signer generate -w ~/.tauri/proxima-updater.key
 
    Never commit the private key or password. Only the public key belongs in `tauri.conf.json`.
 
-4. Confirm all five Desktop version files read `1.4.0`: `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock`.
+4. Confirm all five Desktop version files read `1.5.0`: `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock`. Keep `bundle.createUpdaterArtifacts: true` and the existing `plugins.updater.pubkey` in `tauri.conf.json`.
 
-### Tagging a `v1.4.0` Windows installer release
+### Tagging a `v1.5.0` Windows installer release
 
-The GitHub Actions workflow `.github/workflows/release.yml` runs on every pushed version tag matching `v*.*.*`. It passes `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from GitHub Secrets to `tauri-apps/tauri-action@v1`, builds signed updater artifacts (`createUpdaterArtifacts: true`), and uploads the **Windows NSIS installer** (`Proxima_1.4.0_x64-setup.exe` + `.sig`), Linux AppImage (`.AppImage` + `.sig`) and `.deb` packages, plus the merged `latest.json` manifest to a GitHub Release named `Proxima v1.4.0`. In `tauri-action@v1` the manifest upload input is `uploadUpdaterJson: true` (the v1 name for `includeUpdaterJson`, default true); `updaterJsonPreferNsis: true` makes the Windows manifest entry point at the NSIS setup executable.
+The GitHub Actions workflow `.github/workflows/release.yml` runs on every pushed version tag matching `v*.*.*`. It passes `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from GitHub Secrets to `tauri-apps/tauri-action@v1`, builds signed updater artifacts (`createUpdaterArtifacts: true`), and uploads the **Windows NSIS installer** (`Proxima_1.5.0_x64-setup.exe` + `.sig`), Linux AppImage (`.AppImage` + `.sig`) and `.deb` packages, plus the merged `latest.json` manifest to a GitHub Release named `Proxima v1.5.0`. In `tauri-action@v1` the manifest upload input is `uploadUpdaterJson: true` (the v1 name for `includeUpdaterJson`, default true); `updaterJsonPreferNsis: true` makes the Windows manifest entry point at the NSIS setup executable.
 
 1. Make sure `main` is pushed and the **CI Quality Gate** workflow (`.github/workflows/ci.yml`) is green.
 2. Create and push the tag:
 
 ```bash
-git tag v1.4.0 && git push origin v1.4.0
+git tag -a v1.5.0 -m "Proxima v1.5.0" && git push origin v1.5.0
 ```
 
    For any other version, use the same pattern: `git tag vX.Y.Z && git push origin vX.Y.Z`. See `CONTRIBUTING.md` for the complete release flow.
 
 3. Open **GitHub → Actions → Release Proxima Desktop** and wait for both matrix jobs. The release should contain the Windows installer, `.sig` files, Linux packages, and `latest.json` with `windows-x86_64` and `linux-x86_64` platform entries.
-4. Open the installed `v1.4.0` app. Later `v1.4.x`/`v1.5.0` releases are offered automatically when the tag uses a higher semantic version and the same signing key.
+4. Open the installed `v1.4.0` app. Later `v1.5.x`/`v1.6.0` releases are offered automatically when the tag uses a higher semantic version and the same signing key.
 5. To re-run after a fix, delete the tag and release on GitHub, then re-tag the new commit with the same version. Never rotate the signing key without shipping a fresh installer that embeds the new public key; older apps reject updates signed with a different key.
 
 If no tag is pushed, build an unsigned local Windows installer (updater artifact signing off) from `desktop/`:
@@ -478,7 +525,7 @@ npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifac
 
 On PowerShell the same quoting works; on `cmd.exe` use escaped double quotes around the JSON. A plain `npm run tauri build` uses the committed `createUpdaterArtifacts: true` and therefore needs a real `plugins.updater.pubkey` plus `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in the environment; without them the signed bundle step fails. Development builds (`npm run tauri dev`) and unsigned installers skip updater checks silently because they have no valid signing key. The updates work without a Proxima backend connection because GitHub Releases is the update source.
 
-To verify a real update end to end on Windows: install a signed `v1.4.0` build, bump all five Desktop version files to the next version (for example `1.4.1`), commit, and push a matching `v1.4.1` tag with the same signing key. Open the installed `v1.4.0` app, wait for the update toast, press **Update & Restart**, and confirm the installed version changes after relaunch.
+To verify a real update end to end on Windows: install a signed `v1.5.0` build, bump all five Desktop version files to the next version (for example `1.5.1`), commit, and push a matching `v1.5.1` tag with the same signing key. Open the installed `v1.5.0` app, wait for the update toast, press **Update & Restart**, and confirm the installed version changes after relaunch.
 
 ---
 

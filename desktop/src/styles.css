@@ -9403,6 +9403,216 @@ label.appearance-switch[for="context-buffer-enabled"] input {
   }
 }
 
+/* ---- Voice Wake + VAD + Voice HUD + Pilot Mode safety levels ---- */
+.attach-btn.voice-wake-trigger[aria-pressed="true"],
+.voice-wake-trigger.is-listening {
+  border-color: var(--accent-border, var(--accent-line, rgba(255, 106, 61, 0.48)));
+  background: var(--accent-soft, rgba(255, 106, 61, 0.12));
+  color: var(--ink);
+}
+.voice-hud {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  z-index: 3200;
+  width: min(560px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.voice-hud[hidden] {
+  display: none !important;
+}
+.voice-hud-card {
+  pointer-events: auto;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-border, var(--accent-line, rgba(255, 106, 61, 0.48)));
+  border-radius: 14px;
+  background: var(--surface, var(--panel, #141414));
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  font-family: var(--sans, system-ui, sans-serif);
+}
+.voice-hud-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.voice-hud-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.voice-hud-eyebrow {
+  flex: none;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: calc(9px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text, var(--accent, #D97757));
+}
+.voice-hud-title {
+  min-width: 0;
+  font-size: calc(12px * var(--font-scale, 1));
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.voice-hud-title[data-tone="error"] {
+  color: var(--danger, #f09380);
+}
+.voice-hud-title[data-tone="bargein"] {
+  color: var(--warn, #ffd08a);
+}
+.voice-hud-vad {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: calc(9px * var(--font-scale, 1));
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.voice-hud[data-vad="speech"] .voice-hud-vad {
+  border-color: var(--ok-border, var(--ok, #8fc7a0));
+  color: var(--ok, #8fc7a0);
+}
+.voice-hud-waveform {
+  display: block;
+  width: 100%;
+  height: 62px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.voice-hud-hint {
+  margin: 0;
+  font-size: calc(10.5px * var(--font-scale, 1));
+  line-height: 1.45;
+  color: var(--muted);
+}
+.voice-wake-setting .voice-vad-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.voice-wake-setting .voice-vad-row label {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: calc(10px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.voice-vad-row select,
+.voice-hud-close:focus-visible,
+.voice-wake-trigger:focus-visible,
+.voice-hud-card button:focus-visible {
+  outline: 2px solid var(--accent-text, var(--accent, #D97757));
+  outline-offset: 2px;
+}
+.voice-vad-row select {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.mission-safety-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.mission-safety-row .mission-hint {
+  align-self: center;
+}
+.pilot-screen-border {
+  position: fixed;
+  inset: 0;
+  z-index: 4500;
+  pointer-events: none;
+  border: 3px solid var(--accent, #ff6a3d);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 26px rgba(255, 106, 61, 0.14);
+  opacity: 0.94;
+}
+.pilot-screen-border[hidden] {
+  display: none !important;
+}
+.pilot-screen-border[data-level="observe"] {
+  border-color: var(--ok, #7fe0a5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 26px rgba(127, 224, 165, 0.12);
+}
+.pilot-screen-border[data-level="auto-pilot"] {
+  border-color: var(--warn, #ffd08a);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 26px rgba(255, 208, 138, 0.14);
+}
+.mission-pilot-status[data-level="observe"] {
+  border-color: var(--ok-border, var(--ok, #7fe0a5));
+}
+.mission-pilot-status[data-level="auto-pilot"] {
+  border-color: var(--warn, #ffd08a);
+}
+[data-theme="high-contrast"] .pilot-screen-border {
+  border-width: 4px;
+  box-shadow: none;
+}
+[data-theme="high-contrast"] .voice-hud-card {
+  border-width: 2px;
+  box-shadow: none;
+}
+@media (max-width: 820px) {
+  .mission-safety-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .voice-hud {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 20px);
+  }
+  .voice-hud-waveform {
+    height: 52px;
+  }
+  .pilot-screen-border {
+    border-width: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pilot-screen-border,
+  .voice-hud-card,
+  .voice-hud-vad {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+html[data-reduced-motion="true"] .pilot-screen-border,
+html[data-reduced-motion="true"] .voice-hud-card,
+html[data-reduced-motion="true"] .voice-hud-vad {
+  transition: none !important;
+  animation: none !important;
+}
+
 /* Mission Review & Diff Gate + Pilot Mode safety UI */
 .mission-pilot-status {
   display: inline-flex;

@@ -47,14 +47,16 @@ The GitHub Actions workflow `.github/workflows/ci.yml` runs these checks on ever
 4. Create and push the version tag:
 
    ```bash
-   git tag vX.Y.Z && git push origin vX.Y.Z
+   git tag -a vX.Y.Z -m "Proxima vX.Y.Z" && git push origin vX.Y.Z
    ```
 
-   For example, to release version `1.4.0`:
+   For example, to release version `1.5.0`:
 
    ```bash
-   git tag v1.4.0 && git push origin v1.4.0
+   git tag -a v1.5.0 -m "Proxima v1.5.0" && git push origin v1.5.0
    ```
+
+   Use an annotated tag so the tag carries the release message. README shows the same command.
 
 5. Open **GitHub → Actions → Release Proxima Desktop** and wait for both matrix jobs. Confirm the GitHub Release has the Windows NSIS installer and `.sig` files, the Linux AppImage and `.deb` packages, and `latest.json`.
 6. Install the older version and check that the new release appears in the update toast. Updates only install after the user chooses **Update & Restart**.

@@ -2422,6 +2422,216 @@ label.appearance-switch[for="context-buffer-enabled"] input {
   }
 }
 
+/* ---- Voice Wake + VAD + Voice HUD + Pilot Mode safety levels ---- */
+.attach-btn.voice-wake-trigger[aria-pressed="true"],
+.voice-wake-trigger.is-listening {
+  border-color: var(--accent-border, var(--accent-line, rgba(255, 106, 61, 0.48)));
+  background: var(--accent-soft, rgba(255, 106, 61, 0.12));
+  color: var(--ink);
+}
+.voice-hud {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  z-index: 3200;
+  width: min(560px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.voice-hud[hidden] {
+  display: none !important;
+}
+.voice-hud-card {
+  pointer-events: auto;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-border, var(--accent-line, rgba(255, 106, 61, 0.48)));
+  border-radius: 14px;
+  background: var(--surface, var(--panel, #141414));
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  font-family: var(--sans, system-ui, sans-serif);
+}
+.voice-hud-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.voice-hud-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.voice-hud-eyebrow {
+  flex: none;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: calc(9px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text, var(--accent, #D97757));
+}
+.voice-hud-title {
+  min-width: 0;
+  font-size: calc(12px * var(--font-scale, 1));
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.voice-hud-title[data-tone="error"] {
+  color: var(--danger, #f09380);
+}
+.voice-hud-title[data-tone="bargein"] {
+  color: var(--warn, #ffd08a);
+}
+.voice-hud-vad {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: calc(9px * var(--font-scale, 1));
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.voice-hud[data-vad="speech"] .voice-hud-vad {
+  border-color: var(--ok-border, var(--ok, #8fc7a0));
+  color: var(--ok, #8fc7a0);
+}
+.voice-hud-waveform {
+  display: block;
+  width: 100%;
+  height: 62px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.voice-hud-hint {
+  margin: 0;
+  font-size: calc(10.5px * var(--font-scale, 1));
+  line-height: 1.45;
+  color: var(--muted);
+}
+.voice-wake-setting .voice-vad-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.voice-wake-setting .voice-vad-row label {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: calc(10px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.voice-vad-row select,
+.voice-hud-close:focus-visible,
+.voice-wake-trigger:focus-visible,
+.voice-hud-card button:focus-visible {
+  outline: 2px solid var(--accent-text, var(--accent, #D97757));
+  outline-offset: 2px;
+}
+.voice-vad-row select {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.mission-safety-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.mission-safety-row .mission-hint {
+  align-self: center;
+}
+.pilot-screen-border {
+  position: fixed;
+  inset: 0;
+  z-index: 4500;
+  pointer-events: none;
+  border: 3px solid var(--accent, #ff6a3d);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 26px rgba(255, 106, 61, 0.14);
+  opacity: 0.94;
+}
+.pilot-screen-border[hidden] {
+  display: none !important;
+}
+.pilot-screen-border[data-level="observe"] {
+  border-color: var(--ok, #7fe0a5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 26px rgba(127, 224, 165, 0.12);
+}
+.pilot-screen-border[data-level="auto-pilot"] {
+  border-color: var(--warn, #ffd08a);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 26px rgba(255, 208, 138, 0.14);
+}
+.mission-pilot-status[data-level="observe"] {
+  border-color: var(--ok-border, var(--ok, #7fe0a5));
+}
+.mission-pilot-status[data-level="auto-pilot"] {
+  border-color: var(--warn, #ffd08a);
+}
+[data-theme="high-contrast"] .pilot-screen-border {
+  border-width: 4px;
+  box-shadow: none;
+}
+[data-theme="high-contrast"] .voice-hud-card {
+  border-width: 2px;
+  box-shadow: none;
+}
+@media (max-width: 820px) {
+  .mission-safety-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .voice-hud {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 20px);
+  }
+  .voice-hud-waveform {
+    height: 52px;
+  }
+  .pilot-screen-border {
+    border-width: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pilot-screen-border,
+  .voice-hud-card,
+  .voice-hud-vad {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+html[data-reduced-motion="true"] .pilot-screen-border,
+html[data-reduced-motion="true"] .voice-hud-card,
+html[data-reduced-motion="true"] .voice-hud-vad {
+  transition: none !important;
+  animation: none !important;
+}
+
 /* Mission Review & Diff Gate + Pilot Mode safety UI */
 .mission-pilot-status {
   display: inline-flex;
@@ -3455,6 +3665,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
 </style>
 </head>
 <body>
+<div class="pilot-screen-border" id="pilot-screen-border" aria-hidden="true" hidden></div>
 <a class="skip" href="#main">Skip to content</a>
 <noscript><style>#preloader{display:none!important}</style></noscript>
 <div class="preloader" id="preloader" aria-hidden="true">
@@ -3609,7 +3820,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
           <span class="print-date" id="print-date"></span>
         </div>
         <section class="welcome" id="welcome" aria-labelledby="welcome-title">
-          <p class="welcome-kicker"><span class="kicker-line" aria-hidden="true"></span>Proxima Studio · v1.4</p>
+          <p class="welcome-kicker"><span class="kicker-line" aria-hidden="true"></span>Proxima Studio · v1.5</p>
           <h2 id="welcome-title"><span class="welcome-line">Ask once.</span><br><em class="welcome-line">Make it real.</em></h2>
           <p class="welcome-desc">One calm chat on your home network. Free browser AI workers answer first, local Ollama answers last. Proxima routes each message to slides, study kits, 3D CAD, research, or Python.</p>
           <section class="first-run-card" id="first-run-card" aria-labelledby="first-run-title">
@@ -3733,7 +3944,18 @@ html[data-reduced-motion="true"] .mission-destructive-card {
                 </div>
               </div>
             </div>
-            <div class="mission-actions">
+            <div class="mission-safety-row">
+                <div class="mission-field mission-safety-field">
+                  <label for="mission-safety-level">Pilot Mode safety</label>
+                  <select id="mission-safety-level" class="mission-select" aria-describedby="mission-safety-hint">
+                    <option value="observe">Observe Only</option>
+                    <option value="assist" selected>Assist</option>
+                    <option value="auto-pilot">Auto-Pilot</option>
+                  </select>
+                </div>
+                <p class="mission-hint" id="mission-safety-hint">Observe Only plans without running builds. Assist confirms reviewed shell commands. Auto-Pilot runs builds; every destructive command still asks first.</p>
+              </div>
+              <div class="mission-actions">
               <button type="button" class="btn btn-secondary btn-small mission-voice" id="mission-voice-button" aria-pressed="false" title="Speak a mission trigger or brief">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
                 <span class="mission-voice-label">Speak brief</span>
@@ -3806,6 +4028,10 @@ html[data-reduced-motion="true"] .mission-destructive-card {
                 <button class="attach-btn mission-trigger-btn" id="mission-button" type="button" aria-controls="mission-panel" aria-expanded="false" aria-label="Open Autonomous Mission Mode" title="Open Autonomous Mission Mode">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg>
                   <span>Mission</span>
+                </button>
+                <button class="attach-btn voice-wake-trigger" id="voice-wake-button" type="button" aria-pressed="false" aria-controls="voice-hud" aria-label="Start the local Hey Prox wake-word listener" title="Start the local “Hey Prox” wake-word listener">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4"/></svg>
+                  <span>Hey Prox</span>
                 </button>
                 <button class="attach-btn template-btn" id="template-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="template-menu" aria-label="Open Prompt Library" title="Prompt Library & slash command manager">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -4123,7 +4349,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
   </div>
   <div class="dialog-body" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general">
     <div class="setting-row"><span>Connection</span><strong id="settings-connection">LAN · Checking…</strong></div>
-    <div class="setting-row"><span>Version</span><strong id="settings-version">1.4.0</strong></div>
+    <div class="setting-row"><span>Version</span><strong id="settings-version">1.5.0</strong></div>
     <div class="setting-row"><span>Appearance</span><strong id="settings-theme">Dark</strong></div>
     <div class="setting-row"><span>Tool routing</span><strong>Auto + slash commands</strong></div>
     <div class="setting-row"><span>Python sandbox</span><strong>Local · 10 s limit</strong></div>
@@ -4224,6 +4450,26 @@ html[data-reduced-motion="true"] .mission-destructive-card {
           <input id="persona-voice-enabled" type="checkbox" role="switch" checked aria-describedby="persona-voice-help">
           <span class="appearance-switch-track" aria-hidden="true"></span>
         </label>
+      </div>
+    </section>
+    <section class="appearance-section voice-wake-setting" aria-labelledby="voice-wake-title">
+      <div class="appearance-switch-row">
+        <div>
+          <h3 class="appearance-title" id="voice-wake-title"><label for="voice-wake-enabled">“Hey Prox” wake-word listener</label></h3>
+          <p class="field-hint" id="voice-wake-help">Opt-in and off by default. Detect “Hey Prox” locally, filter background noise with VAD, show the live Voice HUD waveform, and interrupt Proxima speech to keep listening. Audio is not saved to disk.</p>
+        </div>
+        <label class="appearance-switch" for="voice-wake-enabled">
+          <input id="voice-wake-enabled" type="checkbox" role="switch" aria-describedby="voice-wake-help">
+          <span class="appearance-switch-track" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="voice-vad-row">
+        <label for="voice-vad-sensitivity">VAD noise filter</label>
+        <select id="voice-vad-sensitivity" aria-label="VAD noise filter sensitivity">
+          <option value="low">Low</option>
+          <option value="balanced" selected>Balanced</option>
+          <option value="high">High</option>
+        </select>
       </div>
     </section>
     <section class="appearance-section context-buffer-setting" aria-labelledby="context-buffer-title">
@@ -4368,6 +4614,22 @@ html[data-reduced-motion="true"] .mission-destructive-card {
 </div>
 
 
+<!-- Voice Wake + live Voice HUD waveform overlay -->
+<div class="voice-hud" id="voice-hud" role="region" aria-label="Voice HUD" hidden>
+  <div class="voice-hud-card">
+    <div class="voice-hud-head">
+      <div class="voice-hud-title-wrap">
+        <span class="voice-hud-eyebrow">Hey Prox</span>
+        <strong class="voice-hud-title" id="voice-hud-state" role="status" aria-live="polite">Ready</strong>
+      </div>
+      <span class="voice-hud-vad" id="voice-hud-vad">VAD noise filter ready</span>
+      <button type="button" class="btn btn-secondary btn-small voice-hud-close" id="voice-hud-close">Stop</button>
+    </div>
+    <canvas id="voice-hud-waveform" class="voice-hud-waveform" aria-hidden="true"></canvas>
+    <p class="voice-hud-hint" id="voice-hud-hint">Say “Hey Prox” then your request. Wake-phrase detection runs locally in this window. Barge-in stops Proxima speech and keeps listening.</p>
+  </div>
+</div>
+<div class="sr-only" id="voice-hud-live" role="status" aria-live="polite" aria-atomic="true"></div>
 <!-- Mission Review & Diff Gate + Pilot Mode safety gate -->
 <div class="mission-review-screen" id="mission-review-screen" role="dialog" aria-modal="true" aria-labelledby="mission-review-heading" tabindex="-1" hidden>
   <section class="mission-review-card" id="mission-review-card">
@@ -4468,6 +4730,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
 <div class="sr-only" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/vendor/pptxgen/pptxgen.bundle.js"></script>
+<script src="/js/voice-wake.js"></script>
 <script src="/js/mission-review.js"></script>
 <script src="/js/prompt-library.js"></script>
 <script src="/js/project-spaces.js"></script>
@@ -4479,6 +4742,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
   var MissionLib = window.ProximaMissionMode || null;
   var MissionReviewLib = window.ProximaMissionReview || null;
   var ContextLib = window.ProximaContextBuffer || null;
+  var VoiceWakeLib = window.ProximaVoiceWake || null;
   /* ---- Shared helpers ---- */
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
@@ -13479,6 +13743,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
   var missionController = null;
   var missionReviewController = null;
   var contextBufferController = null;
+  var voiceWakeController = null;
   function submitRaw(rawText, overrideMode, options) {
     var text = String(rawText == null ? '' : rawText).trim();
     if (missionController && MissionLib && text && MissionLib.isMissionTrigger(text)) {
@@ -20403,6 +20668,7 @@ html[data-reduced-motion="true"] .mission-destructive-card {
       getTranscript: getRecentMissionTranscript,
       getPersonaSettings: function () { return MissionLib.loadPersonaSettings(storage, MissionLib.PERSONA_STORAGE_KEYS.web); },
       personaStorageKey: MissionLib.PERSONA_STORAGE_KEYS.web,
+      pilotStorageKey: MissionLib.PILOT_SAFETY_STORAGE_KEYS.web,
       storage: storage,
       notify: notifyMissionReady,
       prepareNotifications: prepareMissionNotifications,
@@ -20474,10 +20740,41 @@ html[data-reduced-motion="true"] .mission-destructive-card {
     if (contextBufferController) window.ProximaContextBufferController = contextBufferController;
   }
 
+  function initVoiceWake() {
+    if (!VoiceWakeLib || typeof VoiceWakeLib.initVoiceWakePanel !== 'function') return;
+    voiceWakeController = VoiceWakeLib.initVoiceWakePanel({
+      window: window,
+      document: document,
+      storage: webPersonaStorage(),
+      storageKey: VoiceWakeLib.VOICE_STORAGE_KEYS.web,
+      onCommand: function (text) {
+        if (chatInput) { chatInput.value = text; autoGrow(); }
+        submitRaw(text, 'auto');
+      },
+      onStatus: function (message, tone) {
+        if (!message) return;
+        if (composerError) {
+          composerError.textContent = message;
+          composerError.dataset.tone = tone || 'info';
+          composerError.hidden = false;
+          window.setTimeout(function () {
+            if (composerError.textContent === message) composerError.hidden = true;
+          }, 4500);
+        }
+        announce(message);
+      }
+    });
+    if (voiceWakeController) {
+      window.ProximaVoiceWakeController = voiceWakeController;
+      window.addEventListener('pagehide', function () { voiceWakeController.stop('quit'); });
+    }
+  }
+
   initPersonaSettings();
   initMissionMode();
   initContextBuffer();
   initMissionReview();
+  initVoiceWake();
   initFirstRunChecklist();
 
   /* ---- Service worker ---- */

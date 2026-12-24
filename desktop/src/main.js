@@ -59,6 +59,7 @@ import "../../web/js/local-rag.js";
 import "../../web/js/mission-mode.js";
 import "../../web/js/mission-review.js";
 import "../../web/js/context-buffer.js";
+import "../../web/js/voice-wake.js";
 import { createKnowledgeShelf } from "./knowledge-shelf.js";
 import { createArenaMode } from "./arena-mode.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
@@ -74,8 +75,9 @@ const RagLib = globalThis.ProximaLocalRag;
 const MissionLib = globalThis.ProximaMissionMode;
 const MissionReviewLib = globalThis.ProximaMissionReview;
 const ContextLib = globalThis.ProximaContextBuffer;
+const VoiceWakeLib = globalThis.ProximaVoiceWake;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
-const APP_VERSION_FALLBACK = "1.4.0";
+const APP_VERSION_FALLBACK = "1.5.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
 const STORAGE_KEY = "proxima.desktop.backendUrl";
 const FALLBACK_STORAGE_KEY = "proxima.desktop.fallbackUrl";
@@ -89,6 +91,7 @@ let arenaMode = null;
 let missionController = null;
 let missionReviewController = null;
 let contextBufferController = null;
+let voiceWakeController = null;
 function chatPptxStudioKey(message) {
   if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
     message.pptxStudioKey = `pptx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -13113,6 +13116,7 @@ function initMissionMode() {
     getTranscript: getRecentMissionTranscript,
     getPersonaSettings: () => MissionLib.loadPersonaSettings(storage, MissionLib.PERSONA_STORAGE_KEYS.desktop),
     personaStorageKey: MissionLib.PERSONA_STORAGE_KEYS.desktop,
+    pilotStorageKey: MissionLib.PILOT_SAFETY_STORAGE_KEYS.desktop,
     storage,
     notify: notifyMissionFinished,
     prepareNotifications: prepareMissionNotifications,
@@ -13189,6 +13193,25 @@ function initContextBuffer() {
   }
 }
 
+function initVoiceWake() {
+  if (!VoiceWakeLib || typeof VoiceWakeLib.initVoiceWakePanel !== "function") return;
+  voiceWakeController = VoiceWakeLib.initVoiceWakePanel({
+    window,
+    document,
+    storage: missionPersonaStorage(),
+    storageKey: VoiceWakeLib.VOICE_STORAGE_KEYS.desktop,
+    onCommand: (text) => {
+      if (dom.chatInput) dom.chatInput.value = text;
+      if (dom.chatForm && typeof dom.chatForm.requestSubmit === "function") dom.chatForm.requestSubmit();
+    },
+    onStatus: (message, tone) => chatComposerStatus(message, tone || "info", 4000),
+  });
+  if (voiceWakeController) {
+    window.ProximaVoiceWakeController = voiceWakeController;
+    window.addEventListener("pagehide", () => voiceWakeController.stop("quit"));
+  }
+}
+
 function init() {
   cacheDom();
   initAppearance();
@@ -13211,6 +13234,7 @@ function init() {
   initMissionMode();
   initContextBuffer();
   initMissionReview();
+  initVoiceWake();
   initProjectSpaces();
   initLocalKnowledge();
   initPromptLibrary();

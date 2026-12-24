@@ -70,7 +70,7 @@ def has_website_build_intent(message: str) -> bool:
 
 
 WEBSITE_CREATIVE_STACK_PROMPT = f"""\
-MANDATORY WEBSITE CREATIVE & MOTION STACK (Proxima v1.4 web builder). Apply this to EVERY website, landing page, portfolio, web app UI, or single-file HTML page you generate, even when the user does not mention libraries. Use all five parts with pinned versions and one clear owner per job so libraries never conflict.
+MANDATORY WEBSITE CREATIVE & MOTION STACK (Proxima v1.5 web builder). Apply this to EVERY website, landing page, portfolio, web app UI, or single-file HTML page you generate, even when the user does not mention libraries. Use all five parts with pinned versions and one clear owner per job so libraries never conflict.
 
 1) p5.js {P5_VERSION} — generative 2D canvas layer.
 - Use for a generative 2D canvas background, a subtle particle/noise field, or an interactive sketch section. Use instance mode: new p5((p) => {{ p.setup = () => {{ ... }}; p.draw = () => {{ ... }}; }}, container). Initialize the canvas and observers inside p.setup, because a new p5() instance is not ready synchronously.

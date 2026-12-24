@@ -561,6 +561,7 @@
       brief: goal + '\n\nRevision notes: ' + cleanNotes,
       budgetMinutes: Number(mission.budgetMinutes) || 30,
       allowedTools: Array.isArray(mission.allowedTools) ? mission.allowedTools.slice() : [],
+      safetyLevel: mission.safetyLevel || 'assist',
       revisionOf: mission.id || null,
       revisionNotes: cleanNotes
     };

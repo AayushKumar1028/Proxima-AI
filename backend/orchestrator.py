@@ -627,6 +627,23 @@ def _fallback_order(task_type: str, enabled: list[str]) -> list[str]:
     return resolve_targets(task_type if task_type in CATEGORY_META else "general", enabled)
 
 
+def apply_preferred_target(
+    targets: list[str], preferred: str | None, enabled: list[str] | None = None
+) -> list[str]:
+    """Reorder a resolved fallback chain to honor a project's default model."""
+    chain = list(targets)
+    value = str(preferred or "").strip().lower()
+    if not value:
+        return chain
+    if value == "ollama":
+        return ["ollama"]
+    if value in chain:
+        return [value] + [target for target in chain if target != value]
+    if enabled and value in enabled and value in CLOUD_TARGETS:
+        return [value] + chain
+    return chain
+
+
 # ---- QA pass -----------------------------------------------------------------
 
 QA_SYSTEM = (
@@ -677,6 +694,8 @@ async def _run_qa(
     memory_block: str,
     expect_json: bool,
     validate: Callable[[str], Any] | None,
+    extra_context: str = "",
+    project_context: str = "",
 ) -> dict[str, Any]:
     """Run the mandatory local Ollama review and rewrite pass."""
     config = local_ai.get_config()
@@ -694,6 +713,8 @@ async def _run_qa(
         route=route,
         skill=skill,
         memory_block=memory_block,
+        extra_context=extra_context,
+        project_context=project_context,
     )
     prompt = build_qa_prompt(draft, request, expect_json=expect_json, task_type=task_type)
     try:
@@ -851,8 +872,10 @@ async def orchestrate(
     context_message: str | None = None,
     memory_block: str = "",
     extra_context: str = "",
+    project_context: str = "",
     expect_json: bool = False,
     validate: Callable[[str], Any] | None = None,
+    preferred_target: str | None = None,
 ) -> OrchestrationResult:
     """Route a desktop request by strict category, then run cloud + Ollama QA.
 
@@ -888,7 +911,12 @@ async def orchestrate(
     }.get(resolved_category, route if route in ("chat", "research", "model", "study", "pptx") else "chat")
     skill_name = skill or CATEGORY_META[resolved_category].get("skill")
     context = ai_context.build_context(
-        message, route=resolved_route, skill=skill_name, memory_block=memory_block, extra_context=extra_context
+        message,
+        route=resolved_route,
+        skill=skill_name,
+        memory_block=memory_block,
+        extra_context=extra_context,
+        project_context=project_context,
     )
     meta = CATEGORY_META[resolved_category]
 
@@ -917,7 +945,7 @@ async def orchestrate(
         )
 
     enabled = providers.enabled_provider_ids()
-    targets = resolve_targets(resolved_category, enabled)
+    targets = apply_preferred_target(resolve_targets(resolved_category, enabled), preferred_target, enabled)
     attempted: list[dict[str, Any]] = []
     chosen: str | None = None
     chosen_model = ""
@@ -991,6 +1019,8 @@ async def orchestrate(
         memory_block=memory_block,
         expect_json=expect_json,
         validate=validate,
+        extra_context=extra_context,
+        project_context=project_context,
     )
     label = provider_badge(chosen)
     if qa["status"] in ("ok", "kept_draft"):

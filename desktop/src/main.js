@@ -40,6 +40,7 @@ import {
   transformAnalysis,
 } from "../../web/js/stl-inspector.js";
 import "../../web/js/prompt-library.js";
+import "../../web/js/project-spaces.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
 import {
   buildDebugReport,
@@ -48,6 +49,7 @@ import {
 } from "./diagnostics.js";
 
 const PromptLib = globalThis.ProximaPromptLibrary;
+const SpacesLib = globalThis.ProximaProjectSpaces;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.3.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
@@ -199,6 +201,10 @@ const state = {
   onboardingReopen: false,
   wizardStep: 1,
   chat: { messages: [], busy: false, attachments: [], attachmentSeq: 0 },
+  projects: [],
+  chats: [],
+  activeProjectId: null,
+  activeChatId: null,
   pptx: { last: null, busy: false },
   model: { busy: false, controller: null, cachedSource: "", cachedBytes: null, cachedInfo: null, viewer: null, checker: null, fileName: "" },
   update: {
@@ -391,6 +397,36 @@ const DOM_IDS = {
   chatPasteStatus: "chat-paste-status",
   chatSend: "chat-send",
   chatStatus: "chat-status",
+  projectList: "project-list",
+  projectRail: "project-rail",
+  projectRailNote: "project-rail-note",
+  projectChatList: "project-chat-list",
+  projectNew: "project-new",
+  chatNew: "chat-new",
+  projectContextBar: "project-context-bar",
+  projectComposerContext: "project-composer-context",
+  projectEdit: "project-edit",
+  chatSpaceEyebrow: "chat-space-eyebrow",
+  projectModal: "project-modal",
+  projectModalTitle: "project-modal-title",
+  projectModalClose: "project-modal-close",
+  projectForm: "project-form",
+  projectName: "project-name",
+  projectIconGrid: "project-icon-grid",
+  projectInstructions: "project-instructions",
+  projectModel: "project-model",
+  projectSkill: "project-skill",
+  projectAddRefs: "project-add-refs",
+  projectRefInput: "project-ref-input",
+  projectRefList: "project-ref-list",
+  projectStatus: "project-status",
+  projectCancel: "project-cancel",
+  projectSave: "project-save",
+  projectDelete: "project-delete",
+  projectDeleteBox: "project-delete-box",
+  projectDeleteName: "project-delete-name",
+  projectDeleteCancel: "project-delete-cancel",
+  projectDeleteConfirm: "project-delete-confirm",
   onboarding: "onboarding",
   onboardingName: "onboarding-name",
   onboardingTone: "onboarding-tone",
@@ -996,6 +1032,11 @@ function offlineError() {
   );
 }
 
+function desktopFetch(url, options) {
+  // Tauri uses the scoped Rust HTTP plugin; browser previews use native fetch.
+  return isTauriRuntime() ? httpFetch(url, options) : fetch(url, options);
+}
+
 async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
   const startedAt = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
   const elapsed = () => {
@@ -1005,7 +1046,7 @@ async function probeBackendForTest(url, timeoutMs = BACKEND_PROBE_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const request = (path) =>
-    httpFetch(`${url}${path}`, {
+    desktopFetch(`${url}${path}`, {
       method: "GET",
       cache: "no-store",
       headers: { "X-Proxima-Mode": "desktop" },
@@ -1208,7 +1249,7 @@ async function rawFetch(url, path, options, timeoutMs) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers = { "X-Proxima-Mode": "desktop", ...(options.headers || {}) };
   try {
-    const response = await httpFetch(`${url}${path}`, { ...options, headers, signal: controller.signal });
+    const response = await desktopFetch(`${url}${path}`, { ...options, headers, signal: controller.signal });
     return { response, error: null, timedOut: false };
   } catch (error) {
     return { response: null, error, timedOut: controller.signal.aborted };
@@ -1806,7 +1847,7 @@ async function fetchSkillFromLink(url) {
   try {
     let response;
     try {
-      response = await httpFetch(url, {
+      response = await desktopFetch(url, {
         method: "GET",
         cache: "no-store",
         headers: { Accept: "text/markdown, text/plain;q=0.9, */*;q=0.1" },
@@ -2013,13 +2054,13 @@ async function testMcpConnection(parsed) {
       });
       let response;
       try {
-        response = await httpFetch(parsed.url, { method: "POST", headers, body, signal: controller.signal });
+        response = await desktopFetch(parsed.url, { method: "POST", headers, body, signal: controller.signal });
       } catch {
         throw new Error(controller.signal.aborted ? "No answer within 8 seconds." : "Cannot reach that MCP URL.");
       }
       if (response.status === 405 || response.status === 404) {
         try {
-          const fallback = await httpFetch(parsed.url, {
+          const fallback = await desktopFetch(parsed.url, {
             method: "GET",
             cache: "no-store",
             headers: { Accept: "text/event-stream", ...parsed.headers },
@@ -2039,7 +2080,7 @@ async function testMcpConnection(parsed) {
     if (parsed.kind === "npm" && parsed.packageName) {
       let response;
       try {
-        response = await httpFetch(`https://registry.npmjs.org/${encodeURIComponent(parsed.packageName)}/latest`, {
+        response = await desktopFetch(`https://registry.npmjs.org/${encodeURIComponent(parsed.packageName)}/latest`, {
           method: "GET",
           cache: "no-store",
           signal: controller.signal,
@@ -2054,7 +2095,7 @@ async function testMcpConnection(parsed) {
     if (parsed.kind === "github" && parsed.repo) {
       let response;
       try {
-        response = await httpFetch(`https://api.github.com/repos/${parsed.repo}`, {
+        response = await desktopFetch(`https://api.github.com/repos/${parsed.repo}`, {
           method: "GET",
           cache: "no-store",
           headers: { Accept: "application/vnd.github+json" },
@@ -3607,18 +3648,7 @@ async function notifyBackgroundJobFinished(message, job) {
 }
 
 function startNewChat() {
-  state.chat.messages = [];
-  chatPptxDrafts.clear();
-  state.chat.attachments.forEach(releaseChatAttachment);
-  state.chat.attachments = [];
-  renderChatAttachments();
-  if (dom.chatInput) dom.chatInput.value = "";
-  setStatus(dom.chatPasteStatus, "", "info");
-  persistChatCache();
-  renderChat();
-  const chatTab = dom.tabs.find((item) => item.dataset.tab === "chat");
-  if (chatTab) activateTab(chatTab);
-  if (dom.chatInput) dom.chatInput.focus();
+  startNewWorkspaceChat(true);
 }
 
 function activateTab(tab, focus = false) {
@@ -5645,22 +5675,8 @@ async function saveOnboarding(patch) {
 }
 
 function applyOnboarding() {
-  const name = String(state.onboarding.name || "").trim();
-  const tone = String(state.onboarding.tone || "").trim();
-  const role = String(state.onboarding.role || "").trim();
-  if (dom.chatGreeting) dom.chatGreeting.textContent = name ? `Hi, ${name}.` : "Welcome to Proxima";
-  if (dom.chatEmptyTitle) dom.chatEmptyTitle.textContent = name ? `Hi, ${name}.` : "Hello.";
-  if (dom.chatLede) {
-    const base = "Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.";
-    dom.chatLede.textContent = tone ? `${tone} tone. ${base}` : base;
-  }
-  if (dom.chatEmptyDesc) {
-    const parts = [];
-    if (name) parts.push(`Good to see you, ${name}.`);
-    parts.push("One calm chat for questions, slide decks, study kits, 3D parts, research, and code.");
-    if (role) parts.push(`Set up for your work as ${role}.`);
-    dom.chatEmptyDesc.textContent = parts.join(" ");
-  }
+  applyGeneralChatHeader();
+  if (typeof projectState !== "undefined" && projectState.loaded) renderProjectContextUI();
 }
 
 /* ---- Unified chat -------------------------------------------------------- */
@@ -6008,6 +6024,11 @@ function loadChatCache() {
 }
 
 function persistChatCache() {
+  if (typeof projectState !== "undefined" && projectState.loaded) {
+    // AppData/proxima/projects.json is the single chat owner after migration.
+    persistActiveChatRecord();
+    return;
+  }
   try {
     localStorage.setItem(CHAT_CACHE_STORAGE_KEY, JSON.stringify(state.chat.messages.slice(-CHAT_CACHE_LIMIT)));
   } catch {
@@ -6499,6 +6520,7 @@ async function handleChatSubmit(event) {
     height: item.height,
   }));
   state.chat.messages.push({ role: "user", text: prompt, attachments: attachmentsMeta });
+  ensureActiveChatRecord();
   if (dom.chatInput) dom.chatInput.value = "";
   const sentAttachments = state.chat.attachments;
   state.chat.attachments = [];
@@ -6511,6 +6533,13 @@ async function handleChatSubmit(event) {
   renderChat();
   try {
     const payload = { message: prompt, local_skills: localSkillsForChat() };
+    const project = activeProject();
+    if (project) {
+      const projectContext = SpacesLib.buildProjectContext(project);
+      if (projectContext) payload.project = projectContext;
+      if (project.defaultModel && project.defaultModel !== "auto") payload.preferred_target = project.defaultModel;
+      if (project.defaultSkill && project.defaultSkill !== "auto") payload.project_skill = project.defaultSkill;
+    }
     if (attachmentsMeta.length) {
       payload.attachments = attachmentsMeta.map((item) => ({
         id: item.id,
@@ -6620,7 +6649,6 @@ function initSiteGallery() {
 
 function initChat() {
   if (!dom.chatForm) return;
-  state.chat.messages = loadChatCache();
   dom.chatForm.addEventListener("submit", handleChatSubmit);
   dom.chatInput.addEventListener("keydown", (event) => {
     if (event.isComposing || event.keyCode === 229) return;
@@ -6654,6 +6682,911 @@ function initChat() {
   initSiteGallery();
   renderChatAttachments();
   renderChat();
+}
+
+/* ---- Projects / Spaces (private local AppData workspace) ----------------- */
+
+const LOCAL_PROJECTS_FILE = "proxima/projects.json";
+const ACTIVE_WORKSPACE_STORAGE_KEY = "proxima.desktop.activeWorkspace.v1";
+const projectState = {
+  loaded: false,
+  loadingPromise: null,
+  saveChain: Promise.resolve(),
+  editingId: null,
+  draftIcon: SpacesLib.ICONS[0].glyph,
+  draftReferences: [],
+  modalOpen: false,
+  modalFocus: null,
+  loadWarning: "",
+};
+
+function activeProject() {
+  if (!state.activeProjectId) return null;
+  return state.projects.find((item) => item.id === state.activeProjectId) || null;
+}
+
+function projectById(id) {
+  if (!id) return null;
+  return state.projects.find((item) => item.id === id) || null;
+}
+
+function activeChatRecord() {
+  if (!state.activeChatId) return null;
+  return state.chats.find((item) => item.id === state.activeChatId) || null;
+}
+
+function activeProjectSkillsCount() {
+  return Math.min(
+    state.localSkills.filter((skill) => skill.enabled && skill.content).length,
+    12,
+  );
+}
+
+function readActiveWorkspacePref() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveActiveWorkspacePref() {
+  try {
+    localStorage.setItem(
+      ACTIVE_WORKSPACE_STORAGE_KEY,
+      JSON.stringify({ projectId: state.activeProjectId || null, chatId: state.activeChatId || null }),
+    );
+  } catch {
+    /* The active selection is only a convenience preference. */
+  }
+}
+
+function projectModalStatus(message, kind = "info") {
+  const node = dom.projectStatus;
+  if (!node) return;
+  node.textContent = message || "";
+  if (kind) node.dataset.state = kind;
+  else delete node.dataset.state;
+  node.hidden = !message;
+}
+
+function projectRailWarning(message) {
+  if (!dom.projectRailNote) return;
+  if (message) {
+    dom.projectRailNote.textContent = message;
+    dom.projectRailNote.dataset.state = "error";
+    return;
+  }
+  dom.projectRailNote.replaceChildren(
+    document.createTextNode("Saved only on this device in "),
+    htmlEl("code", "", "AppData/proxima/projects.json"),
+    document.createTextNode("."),
+  );
+  delete dom.projectRailNote.dataset.state;
+}
+
+function persistProjectStore() {
+  const text = `${JSON.stringify(SpacesLib.buildProjectStore(state.projects, state.chats), null, 2)}\n`;
+  const next = projectState.saveChain
+    .catch(() => {})
+    .then(() => appDataWriteText(LOCAL_PROJECTS_FILE, text));
+  projectState.saveChain = next;
+  return next;
+}
+
+function ensureActiveChatRecord() {
+  if (!projectState.loaded) return null;
+  let chat = activeChatRecord();
+  if (!chat) {
+    chat = SpacesLib.createChatRecord(state.activeProjectId || null);
+    state.chats.push(chat);
+    state.activeChatId = chat.id;
+  }
+  return chat;
+}
+
+function persistActiveChatRecord() {
+  if (!projectState.loaded) return;
+  if (!state.chat.messages.length) return;
+  const chat = ensureActiveChatRecord();
+  if (!chat) return;
+  chat.projectId = state.activeProjectId || null;
+  chat.messages = state.chat.messages
+    .map((item) => SpacesLib.normalizeChatMessage(item))
+    .filter(Boolean)
+    .slice(-SpacesLib.CHAT_MESSAGES_LIMIT);
+  if (!chat.title || chat.title === "New chat") {
+    chat.title = SpacesLib.newChatTitle(chat.messages, "New chat");
+  }
+  chat.updatedAt = new Date().toISOString();
+  saveActiveWorkspacePref();
+  persistProjectStore().catch((error) => {
+    const message = `Could not save chat history to AppData: ${errorText(error)}`;
+    projectState.loadWarning = message;
+    projectRailWarning(message);
+  });
+  renderProjectRail();
+}
+
+function deleteStoredChat(chatId) {
+  const chat = state.chats.find((item) => item.id === chatId);
+  if (!chat) return;
+  if (state.chat.busy && state.activeChatId === chatId) {
+    chatComposerStatus("Wait for the current reply to finish before removing this chat.", "info", 4000);
+    return;
+  }
+  state.chats = state.chats.filter((item) => item.id !== chatId);
+  if (state.activeChatId === chatId) {
+    state.activeChatId = null;
+    state.chat.messages = [];
+    saveActiveWorkspacePref();
+  }
+  persistProjectStore().catch((error) => {
+    const message = `Could not update AppData/proxima/projects.json: ${errorText(error)}`;
+    projectState.loadWarning = message;
+    projectRailWarning(message);
+  });
+  renderProjectWorkspace();
+  renderChat();
+  showLocalToast("Chat removed from this device.", { duration: 3500 });
+}
+
+function chooseWorkspace(projectId, chatId) {
+  state.activeProjectId = projectId || null;
+  if (chatId) {
+    const chat = state.chats.find((item) => item.id === chatId);
+    if (chat) {
+      state.activeProjectId = chat.projectId || null;
+      state.activeChatId = chat.id;
+      state.chat.messages = chat.messages
+        .map((item) => SpacesLib.normalizeChatMessage(item))
+        .filter(Boolean);
+    } else {
+      state.activeChatId = null;
+      state.chat.messages = [];
+    }
+  } else {
+    state.activeChatId = null;
+    state.chat.messages = [];
+  }
+  chatPptxDrafts.clear();
+  if (typeof closeDesktopSlashMenu === "function") closeDesktopSlashMenu(false);
+  saveActiveWorkspacePref();
+  renderProjectWorkspace();
+  renderChat();
+}
+
+function selectProject(projectId) {
+  if (state.chat.busy) {
+    chatComposerStatus("Wait for the current reply to finish before switching projects.", "info", 4000);
+    return;
+  }
+  const id = projectId || null;
+  if (id && !projectById(id)) return;
+  const chats = SpacesLib.filterChats(state.chats, id);
+  chooseWorkspace(id, chats.length ? chats[0].id : null);
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function selectProjectChat(chatId) {
+  if (state.chat.busy) {
+    chatComposerStatus("Wait for the current reply to finish before switching chats.", "info", 4000);
+    return;
+  }
+  const chat = state.chats.find((item) => item.id === chatId);
+  if (!chat) return;
+  chooseWorkspace(chat.projectId || null, chat.id);
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function startNewWorkspaceChat(openChatTab = false) {
+  if (state.chat.busy) {
+    chatComposerStatus("Wait for the current reply to finish before starting a new chat.", "info", 4000);
+    return;
+  }
+  state.activeChatId = null;
+  state.chat.messages = [];
+  chatPptxDrafts.clear();
+  state.chat.attachments.forEach(releaseChatAttachment);
+  state.chat.attachments = [];
+  renderChatAttachments();
+  if (dom.chatInput) dom.chatInput.value = "";
+  setStatus(dom.chatPasteStatus, "", "info");
+  if (typeof closeDesktopSlashMenu === "function") closeDesktopSlashMenu(false);
+  saveActiveWorkspacePref();
+  renderProjectWorkspace();
+  renderChat();
+  if (openChatTab) {
+    const chatTab = dom.tabs.find((item) => item.dataset.tab === "chat");
+    if (chatTab) activateTab(chatTab);
+  }
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function buildProjectRailRow(project) {
+  const id = project ? project.id : null;
+  const active = (state.activeProjectId || null) === id;
+  const row = htmlEl("div", `project-row${active ? " is-active" : ""}`);
+  row.setAttribute("role", "listitem");
+  const main = htmlEl("button", "project-row-main");
+  main.type = "button";
+  main.setAttribute("aria-current", active ? "true" : "false");
+  main.title = project ? project.name : "General chats";
+  main.appendChild(htmlEl("span", "project-row-icon", project ? project.icon : "💬"));
+  const copy = htmlEl("span", "project-row-copy");
+  copy.appendChild(htmlEl("strong", "project-row-name", project ? project.name : "General"));
+  const count = SpacesLib.countChats(state.chats, id);
+  copy.appendChild(htmlEl("small", "project-row-meta", `${count} ${count === 1 ? "chat" : "chats"}`));
+  main.appendChild(copy);
+  main.addEventListener("click", () => selectProject(id));
+  row.appendChild(main);
+  if (project) {
+    const edit = htmlEl("button", "project-row-edit", "✎");
+    edit.type = "button";
+    edit.title = `Edit ${project.name}`;
+    edit.setAttribute("aria-label", `Edit project ${project.name}`);
+    edit.addEventListener("click", () => openProjectModal(project.id));
+    row.appendChild(edit);
+  }
+  return row;
+}
+
+function buildProjectChatRow(chat) {
+  const active = state.activeChatId === chat.id;
+  const row = htmlEl("div", `project-chat-row${active ? " is-active" : ""}`);
+  row.setAttribute("role", "listitem");
+  const main = htmlEl("button", "project-chat-main");
+  main.type = "button";
+  main.title = chat.title;
+  main.setAttribute("aria-current", active ? "true" : "false");
+  const copy = htmlEl("span", "project-chat-copy");
+  copy.appendChild(htmlEl("strong", "project-chat-title", chat.title));
+  copy.appendChild(htmlEl("small", "project-chat-time", SpacesLib.relativeTime(chat.updatedAt)));
+  main.appendChild(copy);
+  main.addEventListener("click", () => selectProjectChat(chat.id));
+  row.appendChild(main);
+  const remove = htmlEl("button", "project-chat-delete", "×");
+  remove.type = "button";
+  remove.title = `Delete chat ${chat.title}`;
+  remove.setAttribute("aria-label", `Delete chat ${chat.title}`);
+  remove.addEventListener("click", (event) => {
+    event.stopPropagation();
+    deleteStoredChat(chat.id);
+  });
+  row.appendChild(remove);
+  return row;
+}
+
+function renderProjectRail() {
+  if (dom.projectRailNote) {
+    if (projectState.loadWarning) projectRailWarning(projectState.loadWarning);
+    else projectRailWarning("");
+  }
+  if (!dom.projectList || !dom.projectChatList) return;
+  dom.projectList.replaceChildren();
+  dom.projectChatList.replaceChildren();
+  if (!projectState.loaded) {
+    dom.projectList.appendChild(htmlEl("p", "project-rail-empty", "Loading private projects…"));
+    return;
+  }
+  dom.projectList.appendChild(buildProjectRailRow(null));
+  state.projects.forEach((project) => {
+    dom.projectList.appendChild(buildProjectRailRow(project));
+  });
+  if (!state.projects.length) {
+    dom.projectList.appendChild(
+      htmlEl("p", "project-rail-empty", "No projects yet. Create one to keep instructions, files, and history together."),
+    );
+  }
+  const chats = SpacesLib.filterChats(state.chats, state.activeProjectId || null);
+  if (!chats.length) {
+    dom.projectChatList.appendChild(
+      htmlEl("p", "project-rail-empty", "No chats here yet. Send a message to start this history."),
+    );
+    return;
+  }
+  chats.forEach((chat) => dom.projectChatList.appendChild(buildProjectChatRow(chat)));
+}
+
+function applyGeneralChatHeader() {
+  const name = String(state.onboarding.name || "").trim();
+  const tone = String(state.onboarding.tone || "").trim();
+  const role = String(state.onboarding.role || "").trim();
+  if (dom.chatSpaceEyebrow) dom.chatSpaceEyebrow.textContent = "Unified single chat · desktop mode";
+  if (dom.chatGreeting) dom.chatGreeting.textContent = name ? `Hi, ${name}.` : "Welcome to Proxima";
+  if (dom.chatEmptyTitle) dom.chatEmptyTitle.textContent = name ? `Hi, ${name}.` : "Hello.";
+  if (dom.chatLede) {
+    const base = "Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.";
+    dom.chatLede.textContent = tone ? `${tone} tone. ${base}` : base;
+  }
+  if (dom.chatEmptyDesc) {
+    const parts = [];
+    if (name) parts.push(`Good to see you, ${name}.`);
+    parts.push("One calm chat for questions, slide decks, study kits, 3D parts, research, and code.");
+    if (role) parts.push(`Set up for your work as ${role}.`);
+    dom.chatEmptyDesc.textContent = parts.join(" ");
+  }
+  if (dom.projectEdit) dom.projectEdit.hidden = true;
+  if (dom.projectContextBar) {
+    dom.projectContextBar.replaceChildren();
+    dom.projectContextBar.hidden = true;
+  }
+  if (dom.projectComposerContext) {
+    dom.projectComposerContext.replaceChildren();
+    dom.projectComposerContext.hidden = true;
+  }
+}
+
+function renderProjectContextUI() {
+  const project = activeProject();
+  if (!project) {
+    applyGeneralChatHeader();
+    return;
+  }
+  const skillCount = activeProjectSkillsCount();
+  const hasInstructions = Boolean(project.instructions && project.instructions.trim());
+  const refCount = project.references.length;
+  if (dom.chatSpaceEyebrow) dom.chatSpaceEyebrow.textContent = "Project workspace · private AppData";
+  if (dom.chatGreeting) dom.chatGreeting.textContent = `${project.icon} ${project.name}`;
+  if (dom.chatLede) {
+    dom.chatLede.textContent =
+      "Project instructions, pinned references, and enabled local skills are added to every message in this workspace.";
+  }
+  if (dom.chatEmptyTitle) dom.chatEmptyTitle.textContent = `Start a chat in ${project.name}`;
+  if (dom.chatEmptyDesc) {
+    dom.chatEmptyDesc.textContent =
+      "This history stays inside this project. Project instructions, pinned references, and enabled local skills go with each message.";
+  }
+  if (dom.projectEdit) dom.projectEdit.hidden = false;
+  if (dom.projectContextBar) {
+    dom.projectContextBar.replaceChildren();
+    const chips = [
+      hasInstructions ? "Instructions active" : "No instructions yet",
+      `${skillCount} local ${skillCount === 1 ? "skill" : "skills"} active`,
+      `${refCount} reference ${refCount === 1 ? "file" : "files"}`,
+      `Model: ${SpacesLib.modelOption(project.defaultModel).label}`,
+      `Skill: ${SpacesLib.skillOption(project.defaultSkill).label}`,
+    ];
+    chips.forEach((label, index) => {
+      dom.projectContextBar.appendChild(
+        htmlEl("span", `project-context-chip${index === 0 && hasInstructions ? " is-on" : ""}`, label),
+      );
+    });
+    dom.projectContextBar.hidden = false;
+  }
+  if (dom.projectComposerContext) {
+    dom.projectComposerContext.replaceChildren();
+    const copy = htmlEl("span", "project-composer-copy");
+    copy.appendChild(htmlEl("strong", "", `${project.icon} ${project.name}`));
+    const parts = [];
+    if (hasInstructions) parts.push("project instructions");
+    parts.push(`${skillCount} enabled local ${skillCount === 1 ? "skill" : "skills"}`);
+    if (refCount) parts.push(`${refCount} pinned reference ${refCount === 1 ? "file" : "files"}`);
+    copy.appendChild(document.createTextNode(` · ${parts.join(", ")} sent with each message.`));
+    dom.projectComposerContext.appendChild(copy);
+    dom.projectComposerContext.hidden = false;
+  }
+}
+
+function renderProjectWorkspace() {
+  renderProjectRail();
+  renderProjectContextUI();
+}
+
+async function loadProjectsFromAppData() {
+  let raw = null;
+  let readFailed = false;
+  try {
+    raw = await appDataReadText(LOCAL_PROJECTS_FILE);
+  } catch (error) {
+    readFailed = true;
+    projectState.loadWarning = `Could not read AppData/proxima/projects.json: ${errorText(error)}`;
+  }
+  let projects = [];
+  let chats = [];
+  let shouldWrite = false;
+  if (raw) {
+    const parsed = SpacesLib.parseProjectStore(raw);
+    if (parsed.ok) {
+      projects = parsed.projects;
+      chats = parsed.chats;
+    } else {
+      projectState.loadWarning = `${parsed.error} The file was left untouched.`;
+    }
+  } else if (!readFailed) {
+    shouldWrite = true;
+    const legacy = loadChatCache()
+      .map((item) => SpacesLib.normalizeChatMessage(item))
+      .filter(Boolean);
+    if (legacy.length) {
+      const chat = SpacesLib.createChatRecord(null);
+      chat.title = SpacesLib.newChatTitle(legacy, "Earlier chat");
+      chat.messages = legacy;
+      chats = [chat];
+    }
+  }
+  state.projects = projects;
+  state.chats = chats;
+  projectState.loaded = true;
+  state.activeProjectId = null;
+  state.activeChatId = null;
+  const saved = readActiveWorkspacePref();
+  if (saved) {
+    const savedChat = saved.chatId ? state.chats.find((item) => item.id === saved.chatId) : null;
+    if (savedChat) {
+      state.activeProjectId = savedChat.projectId || null;
+      state.activeChatId = savedChat.id;
+    } else if (saved.projectId && projectById(saved.projectId)) {
+      state.activeProjectId = saved.projectId;
+    } else if (saved.projectId === null) {
+      state.activeProjectId = null;
+    }
+  } else if (chats.length) {
+    const earlier = chats.find((item) => !item.projectId);
+    if (earlier) {
+      state.activeChatId = earlier.id;
+      state.activeProjectId = null;
+    }
+  }
+  const active = activeChatRecord();
+  state.chat.messages = active
+    ? active.messages.map((item) => SpacesLib.normalizeChatMessage(item)).filter(Boolean)
+    : [];
+  saveActiveWorkspacePref();
+  renderProjectWorkspace();
+  renderChat();
+  if (shouldWrite) {
+    try {
+      await persistProjectStore();
+    } catch (error) {
+      projectState.loadWarning = `Could not create AppData/proxima/projects.json: ${errorText(error)}`;
+      renderProjectRail();
+    }
+  }
+}
+
+function ensureProjectsLoaded() {
+  if (projectState.loaded) return Promise.resolve();
+  if (!projectState.loadingPromise) {
+    projectState.loadingPromise = loadProjectsFromAppData().catch((error) => {
+      projectState.loaded = true;
+      projectState.loadWarning = `Could not load projects from AppData: ${errorText(error)}`;
+      state.chat.messages = loadChatCache();
+      renderProjectWorkspace();
+      renderChat();
+    });
+  }
+  return projectState.loadingPromise;
+}
+
+function populateProjectSelects() {
+  if (dom.projectModel && !dom.projectModel.options.length) {
+    SpacesLib.MODELS.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.label;
+      dom.projectModel.appendChild(option);
+    });
+  }
+  if (dom.projectSkill && !dom.projectSkill.options.length) {
+    SpacesLib.SKILLS.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.label;
+      dom.projectSkill.appendChild(option);
+    });
+  }
+}
+
+function updateProjectIconSelection(glyph) {
+  if (!dom.projectIconGrid) return;
+  [...dom.projectIconGrid.querySelectorAll("button[data-icon]")].forEach((button) => {
+    const selected = button.dataset.icon === glyph;
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-checked", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
+  });
+}
+
+function renderProjectIconGrid(selected) {
+  if (!dom.projectIconGrid) return;
+  const activeGlyph = SpacesLib.normalizeIcon(selected);
+  dom.projectIconGrid.replaceChildren();
+  SpacesLib.ICONS.forEach((icon) => {
+    const button = htmlEl("button", "project-icon-choice", icon.glyph);
+    button.type = "button";
+    button.dataset.icon = icon.glyph;
+    button.title = icon.label;
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-label", `${icon.label} icon`);
+    const selectedNow = icon.glyph === activeGlyph;
+    if (selectedNow) button.classList.add("is-selected");
+    button.setAttribute("aria-checked", selectedNow ? "true" : "false");
+    button.addEventListener("click", () => {
+      projectState.draftIcon = icon.glyph;
+      updateProjectIconSelection(icon.glyph);
+    });
+    button.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      const buttons = [...dom.projectIconGrid.querySelectorAll("button[data-icon]")];
+      const index = buttons.indexOf(button);
+      const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+      const next = buttons[(index + step + buttons.length) % buttons.length];
+      if (next) {
+        projectState.draftIcon = next.dataset.icon;
+        updateProjectIconSelection(next.dataset.icon);
+        next.focus();
+      }
+    });
+    dom.projectIconGrid.appendChild(button);
+  });
+}
+
+function renderProjectRefList() {
+  const host = dom.projectRefList;
+  if (!host) return;
+  host.replaceChildren();
+  if (!projectState.draftReferences.length) {
+    host.appendChild(htmlEl("p", "project-ref-empty", "No reference files pinned yet."));
+    return;
+  }
+  projectState.draftReferences.forEach((ref) => {
+    const row = htmlEl("div", "project-ref-item");
+    row.appendChild(htmlEl("span", "project-ref-icon", "📄"));
+    const copy = htmlEl("div", "project-ref-copy");
+    copy.appendChild(htmlEl("strong", "project-ref-name", ref.name));
+    const meta = `${Number(ref.chars || 0).toLocaleString()} chars${ref.truncated ? " · shortened to fit" : ""}`;
+    copy.appendChild(htmlEl("small", "project-ref-meta", meta));
+    row.appendChild(copy);
+    const remove = htmlEl("button", "project-ref-remove", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove reference file ${ref.name}`);
+    remove.title = "Remove reference file";
+    remove.addEventListener("click", () => {
+      projectState.draftReferences = projectState.draftReferences.filter((item) => item.id !== ref.id);
+      renderProjectRefList();
+      projectModalStatus("");
+    });
+    row.appendChild(remove);
+    host.appendChild(row);
+  });
+}
+
+function addProjectReferenceFiles(items) {
+  const list = projectState.draftReferences.slice();
+  let added = 0;
+  let replaced = 0;
+  let rejected = 0;
+  let shortened = 0;
+  (items || []).forEach((item) => {
+    const normalized = SpacesLib.normalizeReferenceFile({ name: item.name, content: item.content });
+    if (!normalized) {
+      rejected += 1;
+      return;
+    }
+    const index = list.findIndex((ref) => ref.name.toLowerCase() === normalized.name.toLowerCase());
+    if (index !== -1) {
+      list[index] = normalized;
+      replaced += 1;
+    } else if (list.length >= SpacesLib.MAX_REFERENCES) {
+      rejected += 1;
+      return;
+    } else {
+      list.push(normalized);
+      added += 1;
+    }
+    if (normalized.truncated) shortened += 1;
+  });
+  const before = list.length;
+  projectState.draftReferences = SpacesLib.normalizeReferences(list);
+  const dropped = Math.max(0, before - projectState.draftReferences.length);
+  renderProjectRefList();
+  if (rejected || dropped) {
+    projectModalStatus(
+      `Skipped ${rejected + dropped} file${rejected + dropped === 1 ? "" : "s"}. Pin UTF-8 text files (max 6 files, 12,000 chars each).`,
+      "error",
+    );
+  } else if (replaced) {
+    projectModalStatus(`Updated ${replaced} pinned reference ${replaced === 1 ? "file" : "files"}.`, "ok");
+  } else if (added) {
+    projectModalStatus(
+      `Pinned ${added} reference ${added === 1 ? "file" : "files"}${shortened ? " (shortened to fit the limit)" : ""}.`,
+      "ok",
+    );
+  } else {
+    projectModalStatus("");
+  }
+}
+
+async function pickProjectReferenceFiles() {
+  if (projectState.draftReferences.length >= SpacesLib.MAX_REFERENCES) {
+    projectModalStatus("Remove a pinned file before adding another (max 6).", "error");
+    return;
+  }
+  if (!isTauriRuntime()) {
+    if (dom.projectRefInput) {
+      dom.projectRefInput.value = "";
+      dom.projectRefInput.click();
+    }
+    return;
+  }
+  try {
+    const selection = await open({
+      title: "Pin reference files",
+      multiple: true,
+      directory: false,
+      filters: [{ name: "Text reference files", extensions: SpacesLib.importDialogExtensions() }],
+    });
+    if (!selection) return;
+    const paths = (Array.isArray(selection) ? selection : [selection]).slice(
+      0,
+      SpacesLib.MAX_REFERENCES - projectState.draftReferences.length,
+    );
+    const items = [];
+    let failed = 0;
+    for (const path of paths) {
+      try {
+        const content = await readTextFile(path);
+        items.push({ name: baseName(path), content });
+      } catch {
+        failed += 1;
+      }
+    }
+    if (items.length) addProjectReferenceFiles(items);
+    if (failed) {
+      projectModalStatus(`Could not read ${failed} file${failed === 1 ? "" : "s"} as UTF-8 text. Pin text files only.`, "error");
+    }
+  } catch (error) {
+    projectModalStatus(`Could not open the file dialog: ${errorText(error)}`, "error");
+  }
+}
+
+async function handleProjectRefInputChange(event) {
+  const files = [...(event.target.files || [])].slice(
+    0,
+    SpacesLib.MAX_REFERENCES - projectState.draftReferences.length,
+  );
+  event.target.value = "";
+  if (!files.length) return;
+  const items = [];
+  let failed = 0;
+  for (const file of files) {
+    try {
+      items.push({ name: file.name, content: await file.text() });
+    } catch {
+      failed += 1;
+    }
+  }
+  if (items.length) addProjectReferenceFiles(items);
+  if (failed) {
+    projectModalStatus(`Could not read ${failed} file${failed === 1 ? "" : "s"} as text.`, "error");
+  }
+}
+
+function openProjectModal(projectId = null) {
+  ensureProjectsLoaded();
+  const existing = projectId ? projectById(projectId) : null;
+  if (projectId && !existing) return;
+  projectState.editingId = existing ? existing.id : null;
+  projectState.draftIcon = existing ? existing.icon : SpacesLib.ICONS[0].glyph;
+  projectState.draftReferences = existing
+    ? existing.references.map((ref) => ({ ...ref }))
+    : [];
+  populateProjectSelects();
+  if (dom.projectModalTitle) dom.projectModalTitle.textContent = existing ? "Edit project" : "New project";
+  if (dom.projectName) dom.projectName.value = existing ? existing.name : "";
+  if (dom.projectInstructions) dom.projectInstructions.value = existing ? existing.instructions : "";
+  if (dom.projectModel) dom.projectModel.value = existing ? existing.defaultModel : "auto";
+  if (dom.projectSkill) dom.projectSkill.value = existing ? existing.defaultSkill : "auto";
+  if (dom.projectSave) dom.projectSave.textContent = existing ? "Save changes" : "Create project";
+  if (dom.projectDelete) dom.projectDelete.hidden = !existing;
+  if (dom.projectDeleteBox) dom.projectDeleteBox.hidden = true;
+  if (dom.projectDeleteName) dom.projectDeleteName.textContent = existing ? existing.name : "";
+  renderProjectIconGrid(projectState.draftIcon);
+  renderProjectRefList();
+  projectModalStatus("");
+  projectState.modalOpen = true;
+  projectState.modalFocus = document.activeElement;
+  if (dom.projectModal) dom.projectModal.hidden = false;
+  if (dom.projectName) {
+    dom.projectName.focus();
+    if (existing) {
+      try { dom.projectName.select(); } catch { /* optional */ }
+    }
+  }
+}
+
+function closeProjectModal() {
+  if (!projectState.modalOpen) return;
+  projectState.modalOpen = false;
+  if (dom.projectModal) dom.projectModal.hidden = true;
+  if (dom.projectDeleteBox) dom.projectDeleteBox.hidden = true;
+  projectModalStatus("");
+  const previous = projectState.modalFocus;
+  projectState.modalFocus = null;
+  if (previous && typeof previous.focus === "function") {
+    try { previous.focus(); } catch { /* optional */ }
+  }
+}
+
+function trapProjectModalFocus(event) {
+  if (event.key !== "Tab" || !projectState.modalOpen || !dom.projectModal) return;
+  const nodes = [...dom.projectModal.querySelectorAll(
+    'button:not([disabled]), input:not([disabled]):not([type="file"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  )].filter((node) => !node.hidden && node.offsetParent !== null);
+  if (!nodes.length) return;
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function handleProjectFormSubmit(event) {
+  event.preventDefault();
+  const rawName = dom.projectName ? dom.projectName.value : "";
+  const cleanName = rawName.replace(/\s+/g, " ").trim();
+  if (!cleanName) {
+    projectModalStatus("Add a project name.", "error");
+    if (dom.projectName) dom.projectName.focus();
+    return;
+  }
+  const existing = projectState.editingId ? projectById(projectState.editingId) : null;
+  const duplicate = state.projects.some(
+    (item) => (!existing || item.id !== existing.id) && item.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+  if (duplicate) {
+    projectModalStatus("A project with this name already exists. Pick a different name.", "error");
+    if (dom.projectName) dom.projectName.focus();
+    return;
+  }
+  if (!existing && state.projects.length >= SpacesLib.MAX_PROJECTS) {
+    projectModalStatus(`Project limit reached (${SpacesLib.MAX_PROJECTS}). Delete a project before adding more.`, "error");
+    return;
+  }
+  const otherIds = state.projects
+    .filter((item) => !existing || item.id !== existing.id)
+    .map((item) => item.id);
+  const normalized = SpacesLib.normalizeProject(
+    {
+      id: existing ? existing.id : undefined,
+      name: cleanName,
+      icon: projectState.draftIcon,
+      instructions: dom.projectInstructions ? dom.projectInstructions.value : "",
+      references: projectState.draftReferences,
+      defaultModel: dom.projectModel ? dom.projectModel.value : "auto",
+      defaultSkill: dom.projectSkill ? dom.projectSkill.value : "auto",
+      createdAt: existing ? existing.createdAt : undefined,
+      updatedAt: new Date().toISOString(),
+    },
+    otherIds,
+  );
+  if (!normalized) {
+    projectModalStatus("Check the name (max 60 chars) and instructions (max 8,000 chars).", "error");
+    return;
+  }
+  if (existing) {
+    normalized.createdAt = existing.createdAt;
+    state.projects = state.projects.map((item) => (item.id === existing.id ? normalized : item));
+  } else {
+    state.projects.push(normalized);
+  }
+  persistProjectStore().catch((error) => {
+    const message = `Could not write AppData/proxima/projects.json: ${errorText(error)}`;
+    projectState.loadWarning = message;
+    projectRailWarning(message);
+  });
+  projectState.editingId = null;
+  if (!existing) {
+    closeProjectModal();
+    if (!state.chat.busy) {
+      chooseWorkspace(normalized.id, null);
+      if (dom.chatInput) dom.chatInput.focus();
+    } else {
+      renderProjectWorkspace();
+      chatComposerStatus(`Project “${normalized.name}” created. Open it after this reply finishes.`, "ok", 5000);
+    }
+    showLocalToast(`Project “${normalized.name}” created on this device.`, { duration: 3500 });
+    return;
+  }
+  closeProjectModal();
+  renderProjectWorkspace();
+  if (state.activeProjectId === normalized.id && !state.chat.messages.length) renderChat();
+  showLocalToast(`Project “${normalized.name}” updated.`, { duration: 3500 });
+}
+
+function requestDeleteActiveProject() {
+  const existing = projectState.editingId ? projectById(projectState.editingId) : null;
+  if (!existing) return;
+  if (dom.projectDeleteName) dom.projectDeleteName.textContent = existing.name;
+  if (dom.projectDeleteBox) dom.projectDeleteBox.hidden = false;
+  if (dom.projectDelete) dom.projectDelete.hidden = true;
+  projectModalStatus("");
+  if (dom.projectDeleteCancel) dom.projectDeleteCancel.focus();
+}
+
+function cancelDeleteProject() {
+  if (dom.projectDeleteBox) dom.projectDeleteBox.hidden = true;
+  if (dom.projectDelete) dom.projectDelete.hidden = !projectState.editingId;
+  if (dom.projectDelete) dom.projectDelete.focus();
+}
+
+function confirmDeleteProject() {
+  const existing = projectState.editingId ? projectById(projectState.editingId) : null;
+  if (!existing) return;
+  if (state.chat.busy && state.activeProjectId === existing.id) {
+    projectModalStatus("Wait for the current reply to finish before deleting this project.", "error");
+    return;
+  }
+  state.projects = state.projects.filter((item) => item.id !== existing.id);
+  state.chats = state.chats.filter((chat) => chat.projectId !== existing.id);
+  if (state.activeProjectId === existing.id) {
+    state.activeProjectId = null;
+    state.activeChatId = null;
+    state.chat.messages = [];
+    chatPptxDrafts.clear();
+    saveActiveWorkspacePref();
+  }
+  projectState.editingId = null;
+  persistProjectStore().catch((error) => {
+    const message = `Could not write AppData/proxima/projects.json: ${errorText(error)}`;
+    projectState.loadWarning = message;
+    projectRailWarning(message);
+  });
+  closeProjectModal();
+  renderProjectWorkspace();
+  renderChat();
+  if (dom.chatInput) dom.chatInput.focus();
+  showLocalToast(`Project “${existing.name}” and its chats deleted from this device.`, { duration: 4000 });
+}
+
+function initProjectSpaces() {
+  populateProjectSelects();
+  renderProjectIconGrid(projectState.draftIcon);
+  renderProjectRefList();
+  renderProjectRail();
+  renderProjectContextUI();
+  if (dom.projectNew) {
+    dom.projectNew.addEventListener("click", () => openProjectModal(null));
+  }
+  if (dom.chatNew) {
+    dom.chatNew.addEventListener("click", () => startNewWorkspaceChat(true));
+  }
+  if (dom.projectEdit) {
+    dom.projectEdit.addEventListener("click", () => {
+      const project = activeProject();
+      if (project) openProjectModal(project.id);
+    });
+  }
+  if (dom.projectModalClose) dom.projectModalClose.addEventListener("click", closeProjectModal);
+  if (dom.projectCancel) dom.projectCancel.addEventListener("click", closeProjectModal);
+  if (dom.projectModal) {
+    dom.projectModal.addEventListener("click", (event) => {
+      if (event.target === dom.projectModal) closeProjectModal();
+    });
+    dom.projectModal.addEventListener("keydown", trapProjectModalFocus);
+  }
+  if (dom.projectForm) dom.projectForm.addEventListener("submit", handleProjectFormSubmit);
+  if (dom.projectAddRefs) dom.projectAddRefs.addEventListener("click", pickProjectReferenceFiles);
+  if (dom.projectRefInput) dom.projectRefInput.addEventListener("change", handleProjectRefInputChange);
+  if (dom.projectDelete) dom.projectDelete.addEventListener("click", requestDeleteActiveProject);
+  if (dom.projectDeleteCancel) dom.projectDeleteCancel.addEventListener("click", cancelDeleteProject);
+  if (dom.projectDeleteConfirm) dom.projectDeleteConfirm.addEventListener("click", confirmDeleteProject);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && projectState.modalOpen) {
+      event.preventDefault();
+      closeProjectModal();
+    }
+  });
+  ensureProjectsLoaded();
 }
 
 /* ---- Prompt Library & Slash Command Manager (local AppData) -------------- */
@@ -7823,6 +8756,7 @@ function renderLocalPlugins() {
   mcpContainers.forEach(renderLocalMcpList);
   applyPluginStatuses("skills");
   applyPluginStatuses("mcp");
+  if (typeof projectState !== "undefined" && projectState.loaded) renderProjectContextUI();
 }
 
 function renderHostSkillsList(container) {
@@ -9680,6 +10614,7 @@ function init() {
   initDesktopSettings();
   initTabs();
   initChat();
+  initProjectSpaces();
   initPromptLibrary();
   initWizard();
   initPlugins();

@@ -409,14 +409,36 @@
     <div class="workspace">
       <!-- Unified single chat -->
       <section class="panel" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat">
-        <header class="panel-head">
-          <div>
-            <p class="eyebrow">Unified single chat · desktop mode</p>
-            <h1 id="chat-greeting">Welcome to Proxima</h1>
-            <p class="panel-lede" id="chat-lede">Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.</p>
-          </div>
-          <span class="head-tag">/api/chat</span>
-        </header>
+        <div class="chat-space-layout">
+          <aside class="project-rail" id="project-rail" aria-label="Projects and chat history">
+            <div class="project-rail-head">
+              <div>
+                <p class="eyebrow">Private workspace</p>
+                <h2>Projects</h2>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small" id="project-new" title="Create a new project">+ New</button>
+            </div>
+            <div class="project-list" id="project-list" role="list" aria-label="Projects"></div>
+            <div class="project-history-head">
+              <span class="project-history-title">Chat history</span>
+              <button type="button" class="project-new-chat" id="chat-new" title="Start a new chat in this workspace">+ New chat</button>
+            </div>
+            <div class="project-chat-list" id="project-chat-list" role="list" aria-label="Chat history in the selected workspace"></div>
+            <p class="project-rail-note" id="project-rail-note">Saved only on this device in <code>AppData/proxima/projects.json</code>.</p>
+          </aside>
+          <div class="chat-space-main">
+            <header class="panel-head chat-space-head">
+              <div>
+                <p class="eyebrow" id="chat-space-eyebrow">Unified single chat · desktop mode</p>
+                <h1 id="chat-greeting">Welcome to Proxima</h1>
+                <p class="panel-lede" id="chat-lede">Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.</p>
+                <div class="project-context-bar" id="project-context-bar" aria-label="Project context sent with each message" hidden></div>
+              </div>
+              <div class="chat-head-actions">
+                <button type="button" class="btn btn-secondary btn-small" id="project-edit" hidden>Edit project</button>
+                <span class="head-tag">/api/chat</span>
+              </div>
+            </header>
 
         <section class="card chat-card" aria-label="Chat">
           <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages">
@@ -427,6 +449,7 @@
             </div>
           </div>
           <form id="chat-form" class="chat-form">
+            <div class="project-composer-context" id="project-composer-context" aria-live="polite" hidden></div>
             <div class="desktop-site-gallery" id="desktop-site-gallery" aria-label="Website Template Gallery: Portfolio, SaaS Landing Page, Interactive Resume, 3D Product Showcase, Event Microsite" hidden></div>
             <div class="chat-attachments" id="chat-attachments" aria-label="Attached images" aria-live="polite" hidden></div>
             <label class="sr-only" for="chat-input">Message Proxima</label>
@@ -456,6 +479,8 @@
             </div>
           </form>
         </section>
+          </div>
+        </div>
       </section>
 
       <!-- Website Rewriter -->
@@ -910,6 +935,68 @@
         <div class="prompt-fill-actions">
           <button type="button" class="btn btn-secondary btn-small" id="prompt-fill-cancel">Cancel</button>
           <button type="submit" class="btn btn-primary btn-small" id="prompt-fill-insert">Insert into composer</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="project-modal" hidden>
+    <section class="modal-card project-modal-card" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Private to this device · AppData/proxima/projects.json</p>
+          <h2 id="project-modal-title">New project</h2>
+        </div>
+        <button type="button" class="modal-close" id="project-modal-close" aria-label="Close project dialog">×</button>
+      </header>
+      <form id="project-form" class="modal-body project-form" novalidate>
+        <label class="field" for="project-name">
+          <span>Project name</span>
+          <input id="project-name" type="text" maxlength="60" required placeholder="e.g. Thesis research" autocomplete="off">
+        </label>
+        <div class="project-field">
+          <span class="project-field-label">Icon</span>
+          <div class="project-icon-grid" id="project-icon-grid" role="radiogroup" aria-label="Project icon"></div>
+        </div>
+        <label class="field" for="project-instructions">
+          <span>Custom system instructions <em class="field-opt">(sent with every message in this project)</em></span>
+          <textarea id="project-instructions" rows="5" maxlength="8000" placeholder="e.g. Always answer as a cautious research assistant. Cite only pinned sources. Use concise bullet points."></textarea>
+        </label>
+        <div class="project-form-grid">
+          <label class="field" for="project-model">
+            <span>Default model</span>
+            <select id="project-model"></select>
+          </label>
+          <label class="field" for="project-skill">
+            <span>Default skill / workflow</span>
+            <select id="project-skill"></select>
+          </label>
+        </div>
+        <p class="field-hint">The default model asks the backend to try that provider first. If it is signed out or fails, normal fallbacks still apply. Local skills enabled in Settings are added to every project message.</p>
+        <div class="project-refs">
+          <div class="project-refs-head">
+            <div>
+              <strong>Pinned reference files</strong>
+              <p class="field-hint">Text files copied into your private AppData. Up to 6 files, 12,000 characters each.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-small" id="project-add-refs">+ Add files…</button>
+            <input type="file" id="project-ref-input" class="sr-only" multiple tabindex="-1" aria-hidden="true">
+          </div>
+          <div class="project-ref-list" id="project-ref-list"></div>
+        </div>
+        <p class="inline-status" id="project-status" role="status" aria-live="polite" hidden></p>
+        <div class="project-delete-box" id="project-delete-box" hidden>
+          <p>Delete <strong id="project-delete-name"></strong> and its chats? This cannot be undone.</p>
+          <div class="project-delete-actions">
+            <button type="button" class="btn btn-secondary btn-small" id="project-delete-cancel">Keep project</button>
+            <button type="button" class="btn btn-danger btn-small" id="project-delete-confirm">Delete project</button>
+          </div>
+        </div>
+        <div class="modal-actions project-modal-actions">
+          <button type="button" class="btn btn-danger btn-small" id="project-delete" hidden>Delete…</button>
+          <span class="project-modal-spacer"></span>
+          <button type="button" class="btn btn-secondary" id="project-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="project-save">Create project</button>
         </div>
       </form>
     </section>

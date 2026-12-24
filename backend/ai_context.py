@@ -24,6 +24,7 @@ AGENTS_LIMIT = 4000
 SKILL_LIMIT = 5000
 MCP_LIMIT = 1500
 LOCAL_SKILLS_LIMIT = 20000
+PROJECT_CONTEXT_LIMIT = 82000
 MIN_SKILL_SCORE = 3
 
 BASE_SYSTEM = (
@@ -347,8 +348,9 @@ def build_context(
     skill: str | None = None,
     memory_block: str = "",
     extra_context: str = "",
+    project_context: str = "",
 ) -> ContextBundle:
-    """Build the system prompt with AGENTS.md, matching skill, MCP, memory, and local skills."""
+    """Build the system prompt with AGENTS.md, project, skill, MCP, memory, and local skills."""
     parts: list[str] = [BASE_SYSTEM]
     agents = agents_core()
     if agents:
@@ -386,6 +388,13 @@ def build_context(
         parts.append(
             "Configured MCP servers from .agents/mcp.json (available tool servers and tools):\n"
             f"<mcp>\n{mcp_text}\n</mcp>"
+        )
+    project_clean = (project_context or "").strip()
+    if project_clean:
+        parts.append(
+            "Private project workspace context from the desktop app "
+            "(apply these project instructions and pinned references to every reply):\n"
+            f"{project_clean[:PROJECT_CONTEXT_LIMIT]}"
         )
     extra_clean = (extra_context or "").strip()
     if extra_clean:

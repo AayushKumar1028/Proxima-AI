@@ -119,7 +119,7 @@ def test_web_command_palette_contract():
         'function closePalette(options)',
         'function paletteIsMac()',
         'function paletteShortcutMatches(event)',
-        'reducedMotionQuery && reducedMotionQuery.matches ? 0 : PALETTE_ANIM_MS',
+        'motionReduced() ? 0 : PALETTE_ANIM_MS',
         'prefers-reduced-motion:reduce',
         '.palette-backdrop,.palette-panel{transition:none!important}',
         'transition:opacity 180ms cubic-bezier(.2,.6,.2,1),transform 180ms cubic-bezier(.2,.6,.2,1)',

@@ -1,4 +1,12 @@
 :root {
+  --font-scale: 1;
+  --topbar-bg: rgba(9, 11, 14, 0.88);
+  --card-bg: linear-gradient(180deg, rgba(19, 24, 32, 0.92), rgba(14, 18, 24, 0.96));
+  --rail-bg: linear-gradient(165deg, rgba(21, 26, 34, 0.95), rgba(12, 16, 22, 0.97));
+  --card-shadow: 0 22px 54px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --rail-shadow: 0 16px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --overlay-panel: #161616;
+  --warm-accent: #d97757;
   --bg: #090b0e;
   --bg-2: #0d1015;
   --panel: #11151b;
@@ -46,7 +54,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -139,7 +147,7 @@ select:focus-visible {
   padding: 11px 16px;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 700;
   text-decoration: none;
   border-radius: 0 0 10px 0;
@@ -157,7 +165,7 @@ select:focus-visible {
 
 .eyebrow {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--accent);
@@ -216,7 +224,7 @@ select:focus-visible {
   gap: 16px;
   min-height: 64px;
   padding: 8px 32px;
-  background: rgba(9, 11, 14, 0.88);
+  background: var(--topbar-bg);
   border-bottom: 1px solid var(--line);
 }
 
@@ -224,7 +232,7 @@ select:focus-visible {
   .topbar {
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
-    background: rgba(9, 11, 14, 0.74);
+    background: var(--topbar-bg);
   }
 }
 
@@ -249,7 +257,7 @@ select:focus-visible {
 }
 
 .brand-name {
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale, 1));
   font-weight: 760;
   letter-spacing: -0.035em;
   white-space: nowrap;
@@ -257,7 +265,7 @@ select:focus-visible {
 
 .brand-sub {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--faint);
@@ -283,7 +291,7 @@ select:focus-visible {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.025);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   color: var(--muted);
 }
 
@@ -337,7 +345,7 @@ select:focus-visible {
   padding: 10px 16px;
   border: 1px solid transparent;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 690;
   line-height: 1.2;
   letter-spacing: -0.005em;
@@ -367,7 +375,7 @@ select:focus-visible {
 
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--accent-line);
-  background: #19202a;
+  background: var(--panel-2);
 }
 
 .btn-ghost {
@@ -376,7 +384,7 @@ select:focus-visible {
   background: transparent;
   border-color: var(--line);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 620;
 }
 
@@ -396,7 +404,7 @@ select:focus-visible {
 .btn-small {
   min-height: 38px;
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 
 .btn:disabled {
@@ -430,7 +438,7 @@ select:focus-visible {
 /* Settings drawer */
 .settings-drawer {
   border-bottom: 1px solid var(--line);
-  background: rgba(13, 16, 21, 0.9);
+  background: var(--bg-2);
 }
 
 .settings-inner {
@@ -455,7 +463,7 @@ select:focus-visible {
 .settings-copy p:last-child {
   margin-top: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.55;
   max-width: 46ch;
 }
@@ -494,7 +502,7 @@ select:focus-visible {
 
 .rail-title {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--faint);
@@ -563,7 +571,7 @@ select:focus-visible {
 }
 
 .nav-text strong {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 680;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -571,7 +579,7 @@ select:focus-visible {
 
 .nav-text small {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   line-height: 1.45;
   color: var(--faint);
 }
@@ -617,13 +625,13 @@ select:focus-visible {
 }
 
 .pipeline span {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 620;
   color: var(--ink);
 }
 
 .pipeline small {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   color: var(--faint);
   line-height: 1.4;
 }
@@ -631,7 +639,7 @@ select:focus-visible {
 .rail-foot {
   padding: 0 4px;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -664,7 +672,7 @@ select:focus-visible {
   margin-top: 11px;
   max-width: 66ch;
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -676,7 +684,7 @@ select:focus-visible {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.025);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   color: var(--faint);
   white-space: nowrap;
 }
@@ -687,8 +695,8 @@ select:focus-visible {
   padding: 20px 20px 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(19, 24, 32, 0.92), rgba(14, 18, 24, 0.96));
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
 }
 
 .result-card {
@@ -704,7 +712,7 @@ select:focus-visible {
 }
 
 .card-title {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 730;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -714,7 +722,7 @@ select:focus-visible {
   margin-top: 5px;
   max-width: 60ch;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -750,7 +758,7 @@ select:focus-visible {
 
 .field > span,
 .field-label {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 640;
   letter-spacing: 0.015em;
   color: var(--muted);
@@ -772,7 +780,7 @@ select:focus-visible {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1.45;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
@@ -807,7 +815,7 @@ select:focus-visible {
 #rewrite-instructions:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.17);
-  background: #0b0f15;
+  background: var(--input);
 }
 
 .field input[type="number"] {
@@ -823,14 +831,14 @@ select:focus-visible {
 
 .form-hint {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 
 .form-note {
   margin-top: 0;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -864,7 +872,7 @@ select:focus-visible {
   min-height: 34px;
   padding: 6px 16px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 650;
   color: var(--muted);
   transition: background-color 0.16s ease, color 0.16s ease;
@@ -904,7 +912,7 @@ select:focus-visible {
 .inline-status {
   margin-top: 11px;
   color: var(--faint);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -918,7 +926,7 @@ select:focus-visible {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.025);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -997,14 +1005,14 @@ select:focus-visible {
 }
 
 .file-pill-name {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 620;
   overflow-wrap: anywhere;
 }
 
 .file-pill-meta {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   color: var(--faint);
   white-space: nowrap;
 }
@@ -1034,7 +1042,7 @@ select:focus-visible {
 
 .meta-chip {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   color: var(--faint);
 }
 
@@ -1049,12 +1057,12 @@ select:focus-visible {
   width: 100%;
   min-height: 300px;
   padding: 12px 13px;
-  background: #080b0f;
+  background: var(--input);
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.6;
   white-space: pre;
   overflow: auto;
@@ -1138,7 +1146,7 @@ select:focus-visible {
 
 .saved-kicker {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ok);
@@ -1148,7 +1156,7 @@ select:focus-visible {
 .saved-path {
   margin-top: 3px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -1167,14 +1175,14 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   color: var(--muted);
 }
 
 .saved-note {
   margin-top: 10px;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 
@@ -1197,7 +1205,7 @@ select:focus-visible {
 
 .study-head h3 {
   margin-top: 5px;
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale, 1));
   line-height: 1.15;
   letter-spacing: -0.03em;
   font-weight: 760;
@@ -1207,7 +1215,7 @@ select:focus-visible {
   margin-top: 6px;
   color: var(--ok);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1222,7 +1230,7 @@ select:focus-visible {
   padding-left: 12px;
   border-left: 2px solid var(--accent);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -1231,7 +1239,7 @@ select:focus-visible {
   align-items: center;
   gap: 7px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -1252,7 +1260,7 @@ select:focus-visible {
   position: relative;
   padding-left: 15px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -1281,7 +1289,7 @@ select:focus-visible {
 }
 
 .flash-q {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 640;
   line-height: 1.45;
   color: var(--ink);
@@ -1290,7 +1298,7 @@ select:focus-visible {
 .flash-a {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -1308,7 +1316,7 @@ select:focus-visible {
 
 .quiz-item summary {
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 620;
   line-height: 1.45;
   color: var(--ink);
@@ -1338,7 +1346,7 @@ select:focus-visible {
   padding-left: 18px;
   list-style: decimal;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 
@@ -1347,7 +1355,7 @@ select:focus-visible {
   padding-left: 10px;
   border-left: 2px solid var(--accent);
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
 }
 
@@ -1367,7 +1375,7 @@ select:focus-visible {
   margin: 0 auto;
   padding: 0 32px 26px;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 /* Responsive */
@@ -1509,7 +1517,7 @@ select:focus-visible {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   color: var(--muted);
 }
 .settings-help .eyebrow {
@@ -1524,7 +1532,7 @@ select:focus-visible {
 }
 .settings-help code {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   color: var(--ink);
   background: var(--input);
   border: 1px solid var(--line);
@@ -1551,7 +1559,7 @@ select:focus-visible {
   border-radius: 6px 6px 0 0;
   background: transparent;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1581,7 +1589,7 @@ select:focus-visible {
 }
 .settings-copy code {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   color: var(--ink);
   background: var(--input);
   border: 1px solid var(--line);
@@ -1601,7 +1609,7 @@ select:focus-visible {
 .routing-title {
   margin: 0 0 2px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -1609,7 +1617,7 @@ select:focus-visible {
 .routing-row {
   display: grid;
   gap: 1px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .routing-key {
@@ -1619,14 +1627,14 @@ select:focus-visible {
 .routing-val {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 .routing-note {
   margin: 4px 0 0;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 /* Strict category routing table (Settings -> Routing) */
@@ -1648,7 +1656,7 @@ select:focus-visible {
   background: var(--accent-soft);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1.3;
@@ -1669,7 +1677,7 @@ select:focus-visible {
 .routing-pane-title {
   margin: 0;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -1707,14 +1715,14 @@ select:focus-visible {
 .route-row-desc {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .route-row-meta {
   margin: 0;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1729,7 +1737,7 @@ select:focus-visible {
 }
 .route-field-label {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--faint);
@@ -1742,7 +1750,7 @@ select:focus-visible {
   border-radius: 7px;
   background: var(--input);
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .route-select:focus {
   outline: none;
@@ -1770,7 +1778,7 @@ select:focus-visible {
 }
 .route-chain-empty {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .route-chip {
   display: inline-flex;
@@ -1790,7 +1798,7 @@ select:focus-visible {
   border-radius: 0;
   background: transparent;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   box-shadow: none;
 }
 .route-chip-remove {
@@ -1799,7 +1807,7 @@ select:focus-visible {
   border-left: 1px solid var(--line);
   background: transparent;
   color: var(--faint);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1;
   padding: 0;
 }
@@ -1813,7 +1821,7 @@ select:focus-visible {
   background: transparent;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   padding: 3px 0;
 }
@@ -1848,7 +1856,7 @@ select:focus-visible {
   border: 1px dashed var(--line-strong);
   border-radius: 10px;
   color: var(--faint);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .provider-card {
   display: grid;
@@ -1899,14 +1907,14 @@ select:focus-visible {
   box-shadow: 0 0 0 3px var(--danger-soft);
 }
 .provider-title h3 {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 .provider-desc {
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .provider-toggle {
@@ -1914,7 +1922,7 @@ select:focus-visible {
   align-items: center;
   gap: 7px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1934,7 +1942,7 @@ select:focus-visible {
   gap: 5px;
 }
 .provider-grid .field > span {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.06em;
 }
 .provider-grid input,
@@ -1946,7 +1954,7 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--input);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   outline: none;
 }
 .provider-grid select {
@@ -1968,7 +1976,7 @@ select:focus-visible {
 }
 .provider-grid input::placeholder {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 .provider-actions {
   display: flex;
@@ -1979,11 +1987,11 @@ select:focus-visible {
 .provider-actions .btn {
   min-height: 34px;
   padding: 6px 11px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .provider-docs {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.04em;
   color: var(--faint);
   text-decoration: underline;
@@ -1994,7 +2002,7 @@ select:focus-visible {
 }
 .provider-note {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .provider-msg {
@@ -2087,7 +2095,7 @@ select:focus-visible {
   gap: 8px;
   margin-bottom: 8px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -2099,7 +2107,7 @@ select:focus-visible {
   background: var(--accent-soft);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.07em;
   white-space: nowrap;
@@ -2112,7 +2120,7 @@ select:focus-visible {
   background: transparent;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: none;
 }
@@ -2125,12 +2133,12 @@ select:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--sans);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
 }
 .chat-error {
   align-self: flex-start;
   color: var(--danger);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .chat-form {
   display: flex;
@@ -2226,7 +2234,7 @@ select:focus-visible {
 }
 .wizard-brand-sub {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--faint);
@@ -2246,7 +2254,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--faint);
@@ -2259,7 +2267,7 @@ select:focus-visible {
   height: 18px;
   border-radius: 50%;
   border: 1px solid var(--line-strong);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 .wizard-step.is-active {
   color: var(--ink);
@@ -2332,7 +2340,7 @@ select:focus-visible {
 }
 .wizard-note {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 .wizard-providers {
@@ -2367,11 +2375,11 @@ select:focus-visible {
   flex: 1;
 }
 .wizard-provider-title strong {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
 }
 .wizard-provider-title small {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .wizard-provider-state {
@@ -2380,7 +2388,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--faint);
@@ -2399,7 +2407,7 @@ select:focus-visible {
 .wizard-provider-actions .btn {
   min-height: 34px;
   padding: 6px 11px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .wizard-provider-form {
   display: flex;
@@ -2411,15 +2419,15 @@ select:focus-visible {
 .wizard-provider-form .field input {
   min-height: 36px;
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .wizard-provider-msg {
   margin: 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .wizard-session-note {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.03em;
   color: var(--faint);
 }
@@ -2449,13 +2457,13 @@ select:focus-visible {
   gap: 10px;
 }
 .wizard-manager-head h3 {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   letter-spacing: -0.01em;
 }
 .wizard-manager-head p {
   margin-top: 2px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.03em;
   color: var(--faint);
 }
@@ -2485,7 +2493,7 @@ select:focus-visible {
 }
 .wizard-item-copy strong {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -2493,7 +2501,7 @@ select:focus-visible {
 }
 .wizard-item-copy small {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -2508,7 +2516,7 @@ select:focus-visible {
   border: 1px dashed var(--line);
   border-radius: 10px;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
   text-align: center;
 }
@@ -2572,31 +2580,31 @@ select:focus-visible {
   background: rgba(255, 106, 61, 0.04);
 }
 .wizard-add-form .field > span {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 .wizard-add-form .field input,
 .wizard-add-form .field textarea {
   min-height: 36px;
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .wizard-add-form textarea {
   min-height: 96px;
   resize: vertical;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .wizard-add-form .btn {
   min-height: 34px;
   padding: 6px 11px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .wizard-check {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--muted);
   cursor: pointer;
 }
@@ -2636,7 +2644,7 @@ select:focus-visible {
     gap: 6px;
   }
   .wizard-step {
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     padding: 4px 8px;
   }
 }
@@ -2665,7 +2673,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   letter-spacing: 0.02em;
 }
 .chat-artifact:hover:not(:disabled) {
@@ -2697,12 +2705,12 @@ select:focus-visible {
   min-width: 0;
 }
 .backend-banner-copy strong {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   color: var(--ink);
 }
 .backend-banner-copy span {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -2722,7 +2730,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   outline: none;
 }
 .backend-banner-row input:focus {
@@ -2741,7 +2749,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--faint);
@@ -2769,7 +2777,7 @@ select:focus-visible {
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2807,11 +2815,11 @@ select:focus-visible {
 }
 .provider-local-copy .eyebrow {
   margin: 0;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
 }
 .provider-local-note {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .provider-local-actions {
@@ -2823,18 +2831,18 @@ select:focus-visible {
 .provider-local-actions .btn {
   min-height: 36px;
   padding: 6px 11px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .provider-local-meta {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.025em;
   line-height: 1.45;
 }
 .provider-local-msg {
   margin: 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 .provider-advanced {
@@ -2850,7 +2858,7 @@ select:focus-visible {
   padding: 8px 11px;
   border-radius: 10px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.04em;
   color: var(--muted);
   cursor: pointer;
@@ -2867,7 +2875,7 @@ select:focus-visible {
   height: 16px;
   border: 1px solid var(--line-strong);
   border-radius: 5px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1;
   color: var(--ink);
 }
@@ -2908,7 +2916,7 @@ select:focus-visible {
   border-radius: 7px 7px 0 0;
   background: transparent;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -2940,7 +2948,7 @@ select:focus-visible {
 }
 .plugin-tab-opt {
   color: var(--faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.04em;
 }
 .plugin-panel {
@@ -2965,7 +2973,7 @@ select:focus-visible {
 .plugin-item-actions .btn {
   min-height: 34px;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 .plugin-title-row {
   display: flex;
@@ -2975,7 +2983,7 @@ select:focus-visible {
 }
 .plugin-title-row strong {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -2983,7 +2991,7 @@ select:focus-visible {
 }
 .plugin-meta {
   font-family: var(--mono);
-  font-size: 9.5px !important;
+  font-size: calc(9.5px * var(--font-scale, 1)) !important;
   letter-spacing: 0.02em;
   color: var(--faint) !important;
   -webkit-line-clamp: 2 !important;
@@ -2998,7 +3006,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -3011,7 +3019,7 @@ select:focus-visible {
 }
 .host-section h4 {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -3060,7 +3068,7 @@ select:focus-visible {
   margin: 0 0 4px;
 }
 .modal-head h2 {
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale, 1));
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
@@ -3074,7 +3082,7 @@ select:focus-visible {
   border-radius: 9px;
   background: var(--input);
   color: var(--muted);
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale, 1));
   line-height: 1;
 }
 .modal-close:hover {
@@ -3100,7 +3108,7 @@ select:focus-visible {
   border-radius: 7px 7px 0 0;
   background: transparent;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
@@ -3138,7 +3146,7 @@ select:focus-visible {
   gap: 5px;
 }
 .modal-body .field > span {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.05em;
 }
 .modal-body .field input,
@@ -3150,14 +3158,14 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--input);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   outline: none;
 }
 .modal-body .field textarea {
   min-height: 110px;
   resize: vertical;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .modal-body .field input:focus,
@@ -3172,7 +3180,7 @@ select:focus-visible {
 }
 .field-hint {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .field-hint code {
@@ -3190,7 +3198,7 @@ select:focus-visible {
 .modal-actions .btn {
   min-height: 40px;
   padding: 8px 14px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .modal-body .inline-status {
   margin: 0;
@@ -3253,7 +3261,7 @@ select:focus-visible {
   padding: 16px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
-  background: #161616;
+  background: var(--overlay-panel);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 16px 40px rgba(0, 0, 0, 0.28);
 }
 .about-row {
@@ -3266,21 +3274,21 @@ select:focus-visible {
 }
 .about-label {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: #a39d97;
+  color: var(--muted);
 }
 .about-version {
   font-family: var(--mono);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 650;
   letter-spacing: 0.01em;
-  color: #d97757;
+  color: var(--accent);
 }
 .about-hint {
-  color: #a39d97;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .about-card .settings-actions {
@@ -3321,7 +3329,7 @@ select:focus-visible {
   padding: 14px 16px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
-  background: #161616;
+  background: var(--overlay-panel);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 16px 40px rgba(0, 0, 0, 0.28);
 }
 .diag-panel-head {
@@ -3347,8 +3355,8 @@ select:focus-visible {
 }
 .diag-subtitle {
   margin-top: 2px;
-  color: #a39d97;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .diag-list {
@@ -3370,7 +3378,7 @@ select:focus-visible {
   height: 8px;
   margin-top: 4px;
   border-radius: 50%;
-  background: #7d8791;
+  background: var(--faint);
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.035);
   flex: none;
 }
@@ -3415,19 +3423,19 @@ select:focus-visible {
 }
 .diag-name {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.13em;
   line-height: 1.6;
   text-transform: uppercase;
-  color: #a39d97;
+  color: var(--muted);
 }
 .diag-state {
   padding: 2px 7px;
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1.5;
@@ -3462,7 +3470,7 @@ select:focus-visible {
 .diag-value {
   margin-top: 3px;
   font-family: var(--mono);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -3472,8 +3480,8 @@ select:focus-visible {
 }
 .diag-detail {
   margin-top: 2px;
-  color: #a39d97;
-  font-size: 11.5px;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -3498,7 +3506,7 @@ select:focus-visible {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #6f7880;
+  background: var(--faint);
   flex: none;
 }
 .diag-provider[data-tone="ok"] .diag-provider-dot {
@@ -3517,7 +3525,7 @@ select:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.03em;
   color: var(--ink);
 }
@@ -3525,9 +3533,9 @@ select:focus-visible {
   flex: none;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.03em;
-  color: #a39d97;
+  color: var(--muted);
 }
 .diag-provider[data-tone="ok"] .diag-provider-state {
   color: #8fe3b0;
@@ -3551,21 +3559,21 @@ select:focus-visible {
   justify-content: center;
   text-align: center;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   line-height: 1.35;
 }
 .diag-actions .diag-copy-btn {
   grid-column: 1 / -1;
   min-height: 36px;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .diag-status {
   margin: 0;
   min-height: 1.2em;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -3607,8 +3615,8 @@ select:focus-visible {
   max-height: min(620px, calc(100vh - 40px));
   overflow-y: auto;
   padding: 18px;
-  color: #f5f3f0;
-  background: #161616;
+  color: var(--ink);
+  background: var(--overlay-panel);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -3631,18 +3639,18 @@ select:focus-visible {
 .update-toast-eyebrow {
   margin: 0;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #d97757;
+  color: var(--accent);
 }
 .update-toast h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 730;
   line-height: 1.15;
   letter-spacing: -0.025em;
-  color: #f5f3f0;
+  color: var(--ink);
 }
 .update-version {
   display: flex;
@@ -3651,16 +3659,16 @@ select:focus-visible {
   gap: 8px;
   margin: 0;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.3;
   color: #a8a29c;
 }
 .update-version-arrow {
-  color: #d97757;
+  color: var(--accent);
 }
 .update-version-new {
-  color: #d97757;
-  font-size: 14px;
+  color: var(--accent);
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 650;
 }
 .update-notes-wrap {
@@ -3670,10 +3678,10 @@ select:focus-visible {
 }
 .update-notes-label {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #9b9590;
+  color: var(--faint);
 }
 .update-notes {
   max-height: 150px;
@@ -3682,14 +3690,14 @@ select:focus-visible {
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.025);
-  color: #d6d1cb;
-  font-size: 12px;
+  color: var(--ink);
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .update-notes:focus-visible {
-  outline: 2px solid #d97757;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .update-progress {
@@ -3707,7 +3715,7 @@ select:focus-visible {
   width: 0%;
   height: 100%;
   border-radius: 999px;
-  background: #d97757;
+  background: var(--accent);
   transition: width 0.18s linear;
 }
 .update-progress-fill[data-indeterminate="true"] {
@@ -3717,7 +3725,7 @@ select:focus-visible {
 .update-progress-label {
   margin: 0;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.45;
   color: #a8a29c;
 }
@@ -3734,7 +3742,7 @@ select:focus-visible {
 .update-toast .btn {
   min-height: 38px;
   padding: 8px 13px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .update-toast .btn-secondary {
   background: transparent;
@@ -3747,18 +3755,18 @@ select:focus-visible {
   background: rgba(217, 119, 87, 0.08);
 }
 .update-install-btn {
-  background: #d97757;
-  border-color: #d97757;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #1a0e09;
   font-weight: 690;
   box-shadow: 0 10px 24px rgba(217, 119, 87, 0.16);
 }
 .update-install-btn:hover:not(:disabled) {
-  background: #e28a6d;
-  border-color: #e28a6d;
+  background: var(--accent-hi);
+  border-color: var(--accent-hi);
 }
 .update-toast .btn:focus-visible {
-  outline: 2px solid #d97757;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .update-toast .btn:disabled {
@@ -3798,7 +3806,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -3852,7 +3860,7 @@ select:focus-visible {
 .offline-banner-text {
   flex: 1 1 190px;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   letter-spacing: 0.03em;
   color: var(--ink);
 }
@@ -3900,13 +3908,13 @@ select:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
 }
 .chat-attachment-state {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.03em;
 }
 .chat-attachment-remove {
@@ -3920,7 +3928,7 @@ select:focus-visible {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1;
 }
 .chat-attachment-remove:hover,
@@ -3971,7 +3979,7 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4001,12 +4009,12 @@ select:focus-visible {
   min-width: 0;
 }
 .desktop-toggle strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 620;
 }
 .desktop-toggle small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
 }
 .quick-launch-card {
@@ -4023,12 +4031,12 @@ select:focus-visible {
   gap: 5px;
 }
 .quick-launch-copy strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 620;
 }
 .quick-launch-copy small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
 }
 .quick-launch-copy kbd,
@@ -4044,7 +4052,7 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.04);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   line-height: 1;
 }
 .quick-shortcut-row {
@@ -4064,7 +4072,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   letter-spacing: 0.02em;
 }
 .quick-shortcut-row input::placeholder {
@@ -4078,7 +4086,7 @@ select:focus-visible {
 }
 .quick-launch-card .about-hint code {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   color: var(--ink);
 }
 @media (max-width: 520px) {
@@ -4153,7 +4161,7 @@ select:focus-visible {
   flex-wrap: wrap;
 }
 .field-label {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--ink);
@@ -4166,7 +4174,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -4178,7 +4186,7 @@ select:focus-visible {
   max-height: 420px;
   resize: vertical;
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.55;
   tab-size: 2;
   white-space: pre;
@@ -4248,7 +4256,7 @@ select:focus-visible {
 }
 .stl-checker-title {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -4256,7 +4264,7 @@ select:focus-visible {
 }
 .stl-checker-status {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   color: var(--muted);
 }
 .stl-checker-status[data-state="ok"] {
@@ -4283,7 +4291,7 @@ select:focus-visible {
 }
 .stl-stat dt {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -4292,7 +4300,7 @@ select:focus-visible {
 .stl-stat dd {
   margin: 4px 0 0;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -4312,7 +4320,7 @@ select:focus-visible {
   border: 1px solid var(--accent-line);
   border-radius: 8px;
   background: var(--accent-soft);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
   color: var(--ink-2);
 }
@@ -4329,7 +4337,7 @@ select:focus-visible {
   background: var(--accent);
   color: #fff;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
 }
 .stl-warning.is-ok {
@@ -4365,7 +4373,7 @@ select:focus-visible {
   padding: 0;
   margin-bottom: 4px;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -4380,7 +4388,7 @@ select:focus-visible {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .stl-scale input {
   width: 84px;
@@ -4420,12 +4428,12 @@ select:focus-visible {
   min-width: 0;
 }
 .local-result-title {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .local-result-note {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
   color: var(--muted);
 }
@@ -4443,7 +4451,7 @@ select:focus-visible {
 }
 .form-note {
   margin-top: 12px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
   color: var(--muted);
 }
@@ -4465,14 +4473,14 @@ select:focus-visible {
 }
 .chat-local-kicker {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--accent);
 }
 .chat-local-title {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--muted);
 }
 .chat-local-controls {
@@ -4489,7 +4497,7 @@ select:focus-visible {
   flex: 1 1 120px;
 }
 .chat-mini-field > span {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-family: var(--mono);
@@ -4500,10 +4508,10 @@ select:focus-visible {
   width: 100%;
   min-height: 34px;
   padding: 6px 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .chat-local-status {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .local-toast {
   position: fixed;
@@ -4518,22 +4526,22 @@ select:focus-visible {
   padding: 10px 12px 10px 16px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: #161616;
-  color: #f5f3f0;
+  background: var(--overlay-panel);
+  color: var(--ink);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
   animation: update-toast-in 0.2s var(--ease-out);
 }
 .local-toast-text {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   overflow-wrap: anywhere;
 }
 .local-toast-close {
   flex: none;
   min-width: 32px;
   padding: 4px 8px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   line-height: 1;
 }
 @media (max-width: 640px) {
@@ -4590,7 +4598,7 @@ select:focus-visible {
 .desktop-slash-group {
   padding: 8px 9px 4px;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--faint);
@@ -4624,7 +4632,7 @@ select:focus-visible {
   flex: none;
   min-width: 64px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   color: var(--accent);
   white-space: nowrap;
 }
@@ -4634,7 +4642,7 @@ select:focus-visible {
 .desktop-slash-desc {
   flex: 1;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4643,7 +4651,7 @@ select:focus-visible {
 .desktop-slash-key {
   flex: none;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--faint);
@@ -4670,7 +4678,7 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--input);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   outline: none;
 }
 .pl-search:focus,
@@ -4687,7 +4695,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
 }
 .pl-toolbar-actions {
   display: flex;
@@ -4723,7 +4731,7 @@ select:focus-visible {
   gap: 8px;
   flex-wrap: wrap;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -4735,7 +4743,7 @@ select:focus-visible {
   gap: 5px;
 }
 .pl-editor .field > span {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.05em;
 }
 .pl-editor .field input,
@@ -4747,14 +4755,14 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--input);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   outline: none;
 }
 .pl-editor .field textarea {
   min-height: 120px;
   resize: vertical;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .pl-editor .field input:focus,
@@ -4781,11 +4789,11 @@ select:focus-visible {
   background: var(--accent-soft);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 .pl-var-none {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   color: var(--faint);
 }
 .prompt-status-line {
@@ -4823,7 +4831,7 @@ select:focus-visible {
 }
 .pl-card-title {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 650;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -4833,7 +4841,7 @@ select:focus-visible {
   border: 1px solid var(--line-strong);
   border-radius: 4px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.09em;
   line-height: 1.55;
   text-transform: uppercase;
@@ -4856,7 +4864,7 @@ select:focus-visible {
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1;
 }
 .pl-pin-btn:hover {
@@ -4874,7 +4882,7 @@ select:focus-visible {
 }
 .pl-card-body {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
   color: var(--muted);
   white-space: pre-wrap;
@@ -4906,7 +4914,7 @@ select:focus-visible {
   margin: 0;
   padding: 16px 4px;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.6;
   color: var(--faint);
 }
@@ -4930,7 +4938,7 @@ select:focus-visible {
 }
 .prompt-fill-field label {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.04em;
   color: var(--accent);
 }
@@ -4942,7 +4950,7 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--input);
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   outline: none;
 }
 .prompt-fill-field input:focus {
@@ -4991,8 +4999,8 @@ select:focus-visible {
   padding: 14px 12px 12px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: linear-gradient(165deg, rgba(21, 26, 34, 0.95), rgba(12, 16, 22, 0.97));
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: var(--rail-bg);
+  box-shadow: var(--rail-shadow);
   overflow: hidden;
 }
 .project-rail-head {
@@ -5004,11 +5012,11 @@ select:focus-visible {
 }
 .project-rail-head .eyebrow {
   margin: 0;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
 }
 .project-rail-head h2 {
   margin-top: 4px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   letter-spacing: -0.025em;
   line-height: 1.1;
 }
@@ -5066,7 +5074,7 @@ select:focus-visible {
   border-radius: 8px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.025);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   line-height: 1;
 }
 .project-row.is-active .project-row-icon {
@@ -5079,7 +5087,7 @@ select:focus-visible {
   min-width: 0;
 }
 .project-row-name {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -5087,7 +5095,7 @@ select:focus-visible {
 }
 .project-row-meta {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   color: var(--faint);
 }
 .project-row-edit {
@@ -5097,7 +5105,7 @@ select:focus-visible {
   border-radius: 8px;
   background: transparent;
   color: var(--faint);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   opacity: 0.65;
 }
 .project-row:hover .project-row-edit,
@@ -5111,7 +5119,7 @@ select:focus-visible {
 .project-rail-empty {
   padding: 7px 6px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .project-history-head {
@@ -5124,7 +5132,7 @@ select:focus-visible {
 }
 .project-history-title {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -5134,7 +5142,7 @@ select:focus-visible {
   background: transparent;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   padding: 3px 5px;
   border-radius: 6px;
 }
@@ -5187,7 +5195,7 @@ select:focus-visible {
   width: 100%;
 }
 .project-chat-title {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 560;
   white-space: nowrap;
   overflow: hidden;
@@ -5195,7 +5203,7 @@ select:focus-visible {
 }
 .project-chat-time {
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   color: var(--faint);
 }
 .project-chat-delete {
@@ -5207,7 +5215,7 @@ select:focus-visible {
   border-radius: 7px;
   background: transparent;
   color: var(--faint);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   opacity: 0;
 }
 .project-chat-row:hover .project-chat-delete,
@@ -5225,7 +5233,7 @@ select:focus-visible {
   padding: 8px 4px 0;
   border-top: 1px solid var(--line);
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -5260,7 +5268,7 @@ select:focus-visible {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.025);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -5277,7 +5285,7 @@ select:focus-visible {
   border-radius: 10px;
   background: linear-gradient(135deg, rgba(255, 106, 61, 0.09), rgba(255, 255, 255, 0.02));
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .project-composer-copy strong {
@@ -5300,7 +5308,7 @@ select:focus-visible {
 }
 .project-field-label {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
@@ -5318,7 +5326,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--input);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   line-height: 1;
   transition: border-color 0.14s ease, background-color 0.14s ease;
 }
@@ -5342,14 +5350,14 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   outline: none;
 }
 .project-form .field textarea {
   min-height: 112px;
   resize: vertical;
   line-height: 1.55;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 .project-form .field input:focus,
 .project-form .field textarea:focus,
@@ -5380,7 +5388,7 @@ select:focus-visible {
 .project-refs-head strong {
   display: block;
   margin-bottom: 2px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .project-refs-head .btn {
   flex: none;
@@ -5394,7 +5402,7 @@ select:focus-visible {
 .project-ref-empty {
   padding: 4px 2px 2px;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .project-ref-item {
   display: flex;
@@ -5407,7 +5415,7 @@ select:focus-visible {
 }
 .project-ref-icon {
   flex: none;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1;
 }
 .project-ref-copy {
@@ -5417,7 +5425,7 @@ select:focus-visible {
   gap: 1px;
 }
 .project-ref-name {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -5425,7 +5433,7 @@ select:focus-visible {
 }
 .project-ref-meta {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   color: var(--faint);
 }
 .project-ref-remove {
@@ -5436,7 +5444,7 @@ select:focus-visible {
   border-radius: 7px;
   background: transparent;
   color: var(--faint);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
 }
 .project-ref-remove:hover {
   color: var(--danger);
@@ -5451,7 +5459,7 @@ select:focus-visible {
   border-radius: 11px;
   background: var(--danger-soft);
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .project-delete-actions {
@@ -5561,16 +5569,16 @@ select:focus-visible {
 }
 .knowledge-shelf-head .eyebrow {
   margin: 0;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
 }
 .knowledge-shelf-head .project-history-title {
   color: var(--ink);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
 }
 .knowledge-shelf-count {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.02em;
 }
 .knowledge-shelf-drop {
@@ -5583,7 +5591,7 @@ select:focus-visible {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.018);
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.45;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
@@ -5600,7 +5608,7 @@ select:focus-visible {
   background: var(--panel-2);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.03em;
 }
 .knowledge-shelf-browse:hover {
@@ -5619,7 +5627,7 @@ select:focus-visible {
   margin: 0;
   padding: 2px;
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .knowledge-empty code {
@@ -5669,7 +5677,7 @@ select:focus-visible {
   background: var(--panel-2);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -5700,7 +5708,7 @@ select:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--ink);
 }
@@ -5711,7 +5719,7 @@ select:focus-visible {
   white-space: nowrap;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
 }
 .knowledge-doc-remove,
 .knowledge-chip-remove {
@@ -5725,7 +5733,7 @@ select:focus-visible {
   border-radius: 7px;
   background: transparent;
   color: var(--faint);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   line-height: 1;
 }
 .knowledge-doc-remove:hover,
@@ -5739,7 +5747,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel-2);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -5793,7 +5801,7 @@ select:focus-visible {
   width: 24px;
   min-height: 24px;
   margin-right: 2px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 .docs-add-btn {
   display: inline-flex;
@@ -5825,7 +5833,7 @@ select:focus-visible {
   border-radius: 999px;
   background: var(--panel);
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 600;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
 }
@@ -5869,7 +5877,7 @@ select:focus-visible {
 .chat-sources-label {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -5880,7 +5888,7 @@ select:focus-visible {
   background: var(--panel-2);
   color: var(--accent-hi);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   overflow-wrap: anywhere;
   text-align: left;
 }
@@ -5917,18 +5925,18 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.025);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 .knowledge-source-summary-meta {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
 }
 .knowledge-source-section-title {
   margin: 4px 1px 0;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -5955,7 +5963,7 @@ select:focus-visible {
 .knowledge-source-label {
   color: var(--accent-hi);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   overflow-wrap: anywhere;
 }
 .knowledge-source-text {
@@ -5968,7 +5976,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -5976,7 +5984,7 @@ select:focus-visible {
 }
 .knowledge-source-note {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .knowledge-doc-main:focus-visible,
@@ -6036,13 +6044,13 @@ select:focus-visible {
 .composer-header-title {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .composer-mode-hint {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .compare-toggle {
@@ -6056,7 +6064,7 @@ select:focus-visible {
   color: var(--muted);
   cursor: pointer;
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
@@ -6127,14 +6135,14 @@ select:focus-visible {
 .compare-panel-kicker {
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .compare-panel-title {
   margin: 0;
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -6146,7 +6154,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   white-space: nowrap;
 }
 .compare-provider-list {
@@ -6193,7 +6201,7 @@ select:focus-visible {
   border-radius: 5px;
   background: var(--input);
   color: var(--accent-ink);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   font-weight: 700;
   line-height: 1;
 }
@@ -6209,7 +6217,7 @@ select:focus-visible {
 .compare-provider-name {
   overflow: hidden;
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6218,7 +6226,7 @@ select:focus-visible {
   overflow: hidden;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6226,7 +6234,7 @@ select:focus-visible {
 .compare-note {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .compare-note[data-state="ok"] {
@@ -6249,7 +6257,7 @@ select:focus-visible {
   border: 1px dashed var(--line-strong);
   border-radius: 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .compare-load-error p {
   margin: 0;
@@ -6298,14 +6306,14 @@ select:focus-visible {
 .arena-kicker {
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .arena-title {
   margin: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   font-weight: 650;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
@@ -6319,7 +6327,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .arena-run-error {
@@ -6329,7 +6337,7 @@ select:focus-visible {
   border-radius: 9px;
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -6377,7 +6385,7 @@ select:focus-visible {
 .arena-provider-name {
   overflow: hidden;
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6386,7 +6394,7 @@ select:focus-visible {
   overflow: hidden;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6398,7 +6406,7 @@ select:focus-visible {
   padding-top: 1px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   white-space: nowrap;
 }
 .arena-col-status .spinner {
@@ -6429,7 +6437,7 @@ select:focus-visible {
   overflow: auto;
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.62;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -6438,7 +6446,7 @@ select:focus-visible {
 .arena-placeholder {
   margin: 0;
   color: var(--faint);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.55;
 }
 .arena-placeholder.is-error {
@@ -6461,7 +6469,7 @@ select:focus-visible {
 .arena-metric-label {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: calc(8px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -6469,7 +6477,7 @@ select:focus-visible {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6513,7 +6521,7 @@ select:focus-visible {
 .arena-synth-label {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -6527,7 +6535,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 .arena-synth-select:disabled {
   opacity: 0.55;
@@ -6570,14 +6578,14 @@ select:focus-visible {
 .arena-synthesis-kicker {
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .arena-synthesis-status {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
 }
 .arena-synthesis.is-error .arena-synthesis-status {
   color: var(--danger);
@@ -6592,7 +6600,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.62;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -6607,7 +6615,7 @@ select:focus-visible {
 .arena-synthesis-meta {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-variant-numeric: tabular-nums;
 }
 .arena-synthesis-meta:empty {
@@ -6680,7 +6688,7 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.035);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.02em;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -6708,7 +6716,7 @@ select:focus-visible {
   background: transparent;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   padding: 3px 5px;
   white-space: nowrap;
@@ -6758,7 +6766,7 @@ select:focus-visible {
   background: transparent;
   color: var(--ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.35;
   text-align: left;
 }
@@ -6781,7 +6789,7 @@ select:focus-visible {
   flex: 0 0 auto;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -6789,7 +6797,7 @@ select:focus-visible {
 .chat-retry-note {
   margin: 2px 4px 5px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
   white-space: normal;
 }
@@ -6800,7 +6808,7 @@ select:focus-visible {
   background: transparent;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.04em;
   padding: 6px 8px;
 }
@@ -6820,7 +6828,7 @@ select:focus-visible {
 .routing-pane-note {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .intent-rules {
@@ -6854,19 +6862,19 @@ select:focus-visible {
 .intent-best {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.04em;
 }
 .intent-desc {
   margin: 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .intent-route-note {
   margin: 0;
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .intent-keywords {
@@ -6880,7 +6888,7 @@ select:focus-visible {
   background: var(--input);
   color: var(--ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
   resize: vertical;
 }
@@ -6907,7 +6915,7 @@ select:focus-visible {
   background: transparent;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.06em;
   padding: 3px 0;
 }
@@ -6928,7 +6936,7 @@ select:focus-visible {
   border: 1px dashed var(--line-strong);
   border-radius: 10px;
   color: var(--faint);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .routing-stats-summary {
@@ -6943,7 +6951,7 @@ select:focus-visible {
   background: var(--panel);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.03em;
 }
 .routing-stats-table {
@@ -6961,7 +6969,7 @@ select:focus-visible {
   padding: 9px 12px;
   border-top: 1px solid var(--line);
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 .routing-stat-row:first-child {
   border-top: 0;
@@ -6970,7 +6978,7 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.02);
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -6983,7 +6991,7 @@ select:focus-visible {
 .routing-stat-avg {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   white-space: nowrap;
 }
 .routing-stat-model {
@@ -7055,7 +7063,7 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
 }
 .research-plan[data-status="running"] .research-plan-spark {
   animation: researchPulse 1.8s ease-in-out infinite;
@@ -7072,12 +7080,12 @@ select:focus-visible {
 }
 .research-plan-kicker {
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.13em;
   color: var(--accent);
 }
 .research-plan-title {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -7087,7 +7095,7 @@ select:focus-visible {
   max-width: 48%;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.02em;
   line-height: 1.35;
   text-align: right;
@@ -7096,7 +7104,7 @@ select:focus-visible {
 .research-plan-chevron {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   transition: transform 160ms ease;
 }
 .research-plan-toggle[aria-expanded="false"] .research-plan-chevron {
@@ -7151,7 +7159,7 @@ select:focus-visible {
   background: var(--panel);
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   line-height: 1;
 }
 .research-stage.is-active .research-stage-mark {
@@ -7180,7 +7188,7 @@ select:focus-visible {
   min-width: 0;
 }
 .research-stage-label {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--muted);
   line-height: 1.35;
@@ -7194,7 +7202,7 @@ select:focus-visible {
 }
 .research-stage-detail {
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -7206,7 +7214,7 @@ select:focus-visible {
   margin-bottom: 5px;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -7227,7 +7235,7 @@ select:focus-visible {
   position: relative;
   padding-left: 14px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -7261,13 +7269,13 @@ select:focus-visible {
   grid-template-columns: 14px minmax(0, 1fr);
   gap: 7px;
   align-items: start;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.4;
 }
 .research-check-mark {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .research-check.is-pass .research-check-mark {
@@ -7305,19 +7313,19 @@ select:focus-visible {
   border-radius: 999px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.03em;
 }
 .research-plan-error {
   color: #ff9c8c;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   overflow-wrap: anywhere;
 }
 .research-pending-note,
 .research-empty-note {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.55;
 }
 .research-report {
@@ -7335,7 +7343,7 @@ select:focus-visible {
 .research-report-kicker {
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.13em;
 }
 .research-report-title {
@@ -7350,7 +7358,7 @@ select:focus-visible {
 .research-report-question {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -7365,7 +7373,7 @@ select:focus-visible {
   margin-right: 2px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -7377,7 +7385,7 @@ select:focus-visible {
   background: var(--panel);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   letter-spacing: 0.04em;
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
@@ -7399,7 +7407,7 @@ select:focus-visible {
   flex: 1 1 100%;
   min-height: 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -7421,7 +7429,7 @@ select:focus-visible {
   margin: 0;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -7429,7 +7437,7 @@ select:focus-visible {
 .research-summary p {
   margin: 0;
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -7454,7 +7462,7 @@ select:focus-visible {
   padding-top: 2px;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.04em;
 }
 .research-finding-body {
@@ -7466,7 +7474,7 @@ select:focus-visible {
 }
 .research-finding-text {
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -7479,7 +7487,7 @@ select:focus-visible {
   background: var(--accent-soft);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale, 1));
   line-height: 1.35;
   text-decoration: none;
 }
@@ -7500,7 +7508,7 @@ a.research-citation:focus-visible {
   border-radius: 999px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: calc(8px * var(--font-scale, 1));
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -7515,7 +7523,7 @@ a.research-citation:focus-visible {
 .research-table-title {
   margin: 0;
   color: var(--ink);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
 }
 .research-table-wrap {
@@ -7529,7 +7537,7 @@ a.research-citation:focus-visible {
   width: 100%;
   min-width: 400px;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .research-table th {
@@ -7538,7 +7546,7 @@ a.research-citation:focus-visible {
   background: rgba(255, 255, 255, 0.035);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.06em;
   text-align: left;
@@ -7576,7 +7584,7 @@ a.research-citation:focus-visible {
   padding-top: 1px;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
 }
 .research-source-body {
   display: flex;
@@ -7587,7 +7595,7 @@ a.research-citation:focus-visible {
 }
 .research-source-title {
   color: var(--ink);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 600;
   line-height: 1.45;
   text-decoration: underline;
@@ -7604,13 +7612,13 @@ a.research-source-title:focus-visible {
 .research-source-domain {
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale, 1));
   letter-spacing: 0.02em;
 }
 .research-source-snippet {
   flex: 1 1 100%;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -7633,7 +7641,7 @@ a.research-source-title:focus-visible {
   .research-export-btn {
     min-height: 36px;
     padding: 7px 12px;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
   }
   .research-table {
     min-width: 360px;
@@ -7668,7 +7676,7 @@ a.research-source-title:focus-visible {
 .backup-scope-title {
   margin: 0;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent);
@@ -7679,7 +7687,7 @@ a.research-source-title:focus-visible {
   margin: 0;
   padding-left: 16px;
   color: var(--ink);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .backup-scope-list-muted {
@@ -7688,7 +7696,7 @@ a.research-source-title:focus-visible {
 .backup-scope-note {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .backup-pane {
@@ -7717,13 +7725,13 @@ a.research-source-title:focus-visible {
 }
 .backup-card-head h3 {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   letter-spacing: -0.02em;
 }
 .backup-card-copy {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.5;
 }
 .backup-fields {
@@ -7749,14 +7757,14 @@ a.research-source-title:focus-visible {
 }
 .backup-check strong {
   display: block;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: #f6d5a8;
 }
 .backup-check small {
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .backup-actions {
@@ -7764,7 +7772,7 @@ a.research-source-title:focus-visible {
 }
 .backup-actions-note {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.4;
 }
 .backup-file-row {
@@ -7776,7 +7784,7 @@ a.research-source-title:focus-visible {
 .backup-file-name {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   overflow-wrap: anywhere;
 }
 .backup-modes {
@@ -7791,7 +7799,7 @@ a.research-source-title:focus-visible {
   margin-bottom: 6px;
   padding: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 640;
   letter-spacing: 0.015em;
 }
@@ -7825,14 +7833,14 @@ a.research-source-title:focus-visible {
 }
 .backup-mode strong {
   display: block;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--ink);
 }
 .backup-mode small {
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.45;
 }
 .backup-pane .field input[type="password"] {
@@ -7843,7 +7851,7 @@ a.research-source-title:focus-visible {
   border-radius: 10px;
   background: var(--input);
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 .backup-pane .field input[type="password"]:focus {
   border-color: var(--accent);
@@ -7866,5 +7874,357 @@ a.research-source-title:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .backup-mode {
     transition: none;
+  }
+}
+
+/* ---- Themes, typography scale, motion override, and accessibility ---- */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --topbar-bg: rgba(244, 242, 238, 0.94);
+  --card-bg: #ffffff;
+  --rail-bg: #ffffff;
+  --card-shadow: 0 12px 30px rgba(21, 23, 28, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --rail-shadow: 0 14px 32px rgba(21, 23, 28, 0.12);
+  --overlay-panel: #ffffff;
+  --warm-accent: #a63712;
+  --bg: #f4f2ee;
+  --bg-2: #eae7e0;
+  --panel: #ffffff;
+  --panel-2: #f7f5f1;
+  --input: #ffffff;
+  --line: rgba(21, 23, 28, 0.15);
+  --line-strong: rgba(21, 23, 28, 0.38);
+  --ink: #15171c;
+  --muted: #464c56;
+  --faint: #5c6470;
+  --accent: #a63712;
+  --accent-hi: #8f2f0f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(184, 65, 24, 0.1);
+  --accent-line: rgba(184, 65, 24, 0.5);
+  --ok: #1d6a42;
+  --ok-soft: rgba(29, 106, 66, 0.1);
+  --danger: #9e2d1e;
+  --danger-soft: rgba(158, 45, 30, 0.09);
+  --warn: #744700;
+}
+
+:root[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --topbar-bg: #000000;
+  --card-bg: #0b0b0b;
+  --rail-bg: #0b0b0b;
+  --card-shadow: none;
+  --rail-shadow: none;
+  --overlay-panel: #0b0b0b;
+  --bg: #000000;
+  --bg-2: #000000;
+  --panel: #0b0b0b;
+  --panel-2: #141414;
+  --input: #000000;
+  --line: rgba(255, 255, 255, 0.55);
+  --line-strong: rgba(255, 255, 255, 0.9);
+  --ink: #ffffff;
+  --muted: #f2f2f2;
+  --faint: #d6d6d6;
+  --accent: #ffd400;
+  --accent-hi: #ffe55c;
+  --accent-ink: #000000;
+  --accent-soft: rgba(255, 212, 0, 0.18);
+  --accent-line: #ffd400;
+  --ok: #7dffb2;
+  --ok-soft: rgba(125, 255, 178, 0.16);
+  --danger: #ff9c8c;
+  --danger-soft: rgba(255, 156, 140, 0.18);
+  --warn: #ffe08a;
+}
+
+:root[data-font-size="small"] { --font-scale: 0.875; }
+:root[data-font-size="default"] { --font-scale: 1; }
+:root[data-font-size="large"] { --font-scale: 1.125; }
+:root[data-font-size="xl"] { --font-scale: 1.25; }
+
+:root[data-theme="light"] .bg {
+  background: var(--bg);
+}
+:root[data-theme="light"] .bg-grid,
+:root[data-theme="light"] .bg-glow,
+:root[data-theme="high-contrast"] .bg,
+:root[data-theme="high-contrast"] .bg-glow {
+  display: none;
+}
+:root[data-theme="light"] .nav-item:hover {
+  background: rgba(21, 23, 28, 0.055);
+}
+:root[data-theme="light"] .nav-item[aria-selected="true"] {
+  background: linear-gradient(150deg, rgba(184, 65, 24, 0.12), rgba(21, 23, 28, 0.03));
+  border-color: var(--accent-line);
+}
+:root[data-theme="light"] .nav-icon {
+  background: rgba(21, 23, 28, 0.04);
+}
+:root[data-theme="light"] .update-toast,
+:root[data-theme="light"] .local-toast,
+:root[data-theme="light"] .update-notes {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:root[data-theme="light"] .update-notes {
+  color: var(--muted);
+}
+:root[data-theme="high-contrast"] .nav-item {
+  border-color: transparent;
+}
+:root[data-theme="high-contrast"] .nav-item:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+:root[data-theme="high-contrast"] .nav-item[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+:root[data-theme="high-contrast"] .btn-primary,
+:root[data-theme="high-contrast"] .btn-danger,
+:root[data-theme="high-contrast"] .project-row.is-active,
+:root[data-theme="high-contrast"] .project-chat-row.is-active,
+:root[data-theme="high-contrast"] .chat-msg {
+  border-width: 1px;
+  border-color: var(--line-strong);
+}
+:root[data-theme="high-contrast"] .modal-backdrop,
+:root[data-theme="high-contrast"] .wizard-backdrop {
+  background: rgba(0, 0, 0, 0.9);
+}
+
+/* Appearance settings */
+.appearance-inner {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+.appearance-form {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.appearance-group {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.appearance-group legend,
+.appearance-field-head label,
+.appearance-field > label {
+  padding: 0;
+  font-family: var(--mono);
+  font-size: calc(10.5px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.appearance-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.appearance-choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--input);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.appearance-choice input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.appearance-choice strong {
+  display: block;
+  font-size: calc(12.5px * var(--font-scale, 1));
+  font-weight: 650;
+  color: var(--ink);
+}
+.appearance-choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.4;
+  color: var(--muted);
+}
+.appearance-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.appearance-choice:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.appearance-field {
+  display: grid;
+  gap: 8px;
+}
+.appearance-switch-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.appearance-switch-row > div > label {
+  display: block;
+  font-size: calc(13px * var(--font-scale, 1));
+  font-weight: 650;
+  color: var(--ink);
+}
+.appearance-switch {
+  margin-top: 0;
+}
+.appearance-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#appearance-font-size-value {
+  font-family: var(--mono);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+#appearance-font-size {
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#appearance-font-size:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.appearance-scale-labels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-family: var(--mono);
+  font-size: calc(9.5px * var(--font-scale, 1));
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+.appearance-scale-labels span:nth-child(2) { text-align: center; }
+.appearance-scale-labels span:nth-child(3) { text-align: center; }
+.appearance-scale-labels span:nth-child(4) { text-align: right; }
+.appearance-help {
+  max-width: 54ch;
+  font-size: calc(11.5px * var(--font-scale, 1));
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Strong focus rings for every interactive surface */
+.nav-item:focus-visible,
+.settings-tab:focus-visible,
+.project-row-main:focus-visible,
+.project-row-edit:focus-visible,
+.project-new-chat:focus-visible,
+.project-chat-main:focus-visible,
+.project-chat-delete:focus-visible,
+.project-ref-remove:focus-visible,
+.project-icon-choice:focus-visible,
+.knowledge-doc-main:focus-visible,
+.knowledge-doc-remove:focus-visible,
+.knowledge-shelf-browse:focus-visible,
+.chat-copy:focus-visible,
+.chat-artifact:focus-visible,
+.chat-retry-toggle:focus-visible,
+.chat-retry-item:focus-visible,
+.chat-retry-settings:focus-visible,
+.modal-close:focus-visible,
+.modal-tab:focus-visible,
+.pl-search:focus-visible,
+.pl-select:focus-visible,
+.pl-pin-btn:focus-visible,
+.pl-card-actions .btn:focus-visible,
+.prompt-fill-field input:focus-visible,
+.project-form .field input:focus-visible,
+.project-form .field textarea:focus-visible,
+.project-form .field select:focus-visible,
+.intent-keywords:focus-visible,
+.provider-advanced-summary:focus-visible,
+.desktop-slash-item:focus-visible,
+#chat-input:focus-visible,
+.chat-form textarea:focus-visible,
+.backup-pane .field input[type="password"]:focus-visible,
+.backup-pane .btn:focus-visible,
+.site-gallery-btn:focus-visible,
+.file-pill:focus-visible,
+.diag-actions .btn:focus-visible,
+.btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.chat-form textarea:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.chat-form:focus-within {
+  border-top-color: var(--accent-line);
+}
+.chat-thread[aria-busy="true"] .chat-msg-ai:last-child {
+  border-color: var(--accent-line);
+}
+
+/* Reduced motion override and system preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+:root[data-reduced-motion="true"] .bg-glow {
+  filter: none;
+}
+
+@media (max-width: 1060px) {
+  .appearance-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .appearance-theme-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .appearance-form {
+    padding: 14px;
   }
 }

@@ -260,6 +260,94 @@ const state = {
   },
 };
 
+const APPEARANCE_THEME_KEY = "proxima.desktop.theme";
+const APPEARANCE_FONT_KEY = "proxima.desktop.fontSize";
+const APPEARANCE_MOTION_KEY = "proxima.desktop.reducedMotion";
+const DESKTOP_THEMES = ["dark", "light", "high-contrast"];
+const DESKTOP_FONT_SIZES = ["small", "default", "large", "xl"];
+const DESKTOP_FONT_LABELS = { small: "Small", default: "Default", large: "Large", xl: "XL" };
+
+function storedAppearanceValue(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storeAppearanceValue(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Storage is optional in preview and private windows. */
+  }
+}
+
+function applyThemeChoice(theme, persist = false) {
+  const next = DESKTOP_THEMES.includes(theme) ? theme : "dark";
+  document.documentElement.dataset.theme = next;
+  document.documentElement.style.colorScheme = next === "light" ? "light" : "dark";
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.setAttribute("content", next === "light" ? "light dark" : "dark light");
+  document.querySelectorAll('input[name="desktop-theme"]').forEach((input) => {
+    input.checked = input.value === next;
+  });
+  if (persist) storeAppearanceValue(APPEARANCE_THEME_KEY, next);
+}
+
+function applyFontSizeChoice(value, persist = false) {
+  let name = typeof value === "number" ? DESKTOP_FONT_SIZES[value] : String(value || "");
+  if (!DESKTOP_FONT_SIZES.includes(name)) name = "default";
+  const index = DESKTOP_FONT_SIZES.indexOf(name);
+  document.documentElement.dataset.fontSize = name;
+  const range = document.getElementById("appearance-font-size");
+  if (range) {
+    range.value = String(index);
+    range.setAttribute("aria-valuetext", DESKTOP_FONT_LABELS[name]);
+  }
+  const output = document.getElementById("appearance-font-size-value");
+  if (output) output.textContent = DESKTOP_FONT_LABELS[name];
+  if (persist) storeAppearanceValue(APPEARANCE_FONT_KEY, name);
+}
+
+function applyReducedMotionChoice(enabled, persist = false) {
+  const on = enabled === true || enabled === "true" || enabled === "on" || enabled === "1";
+  if (on) document.documentElement.dataset.reducedMotion = "true";
+  else document.documentElement.removeAttribute("data-reduced-motion");
+  const box = document.getElementById("appearance-reduced-motion");
+  if (box) box.checked = on;
+  if (persist) storeAppearanceValue(APPEARANCE_MOTION_KEY, on ? "true" : "false");
+}
+
+function initAppearance() {
+  const storedTheme = storedAppearanceValue(APPEARANCE_THEME_KEY);
+  applyThemeChoice(DESKTOP_THEMES.includes(storedTheme) ? storedTheme : "dark", false);
+  const storedFont = storedAppearanceValue(APPEARANCE_FONT_KEY);
+  const currentFont = DESKTOP_FONT_SIZES.includes(storedFont)
+    ? storedFont
+    : (document.documentElement.dataset.fontSize || "default");
+  applyFontSizeChoice(currentFont, false);
+  const storedMotion = storedAppearanceValue(APPEARANCE_MOTION_KEY);
+  const reducedAttr = document.documentElement.dataset.reducedMotion;
+  const reducedOn = storedMotion === "true" || storedMotion === "on" || storedMotion === "1" || reducedAttr === "true";
+  applyReducedMotionChoice(reducedOn, false);
+  document.querySelectorAll('input[name="desktop-theme"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      if (input.checked) applyThemeChoice(input.value, true);
+    });
+  });
+  const range = document.getElementById("appearance-font-size");
+  if (range) {
+    const onRange = () => applyFontSizeChoice(Number(range.value), true);
+    range.addEventListener("input", onRange);
+    range.addEventListener("change", onRange);
+  }
+  const box = document.getElementById("appearance-reduced-motion");
+  if (box) {
+    box.addEventListener("change", () => applyReducedMotionChoice(box.checked, true));
+  }
+}
+
 const dom = {};
 
 const DOM_IDS = {
@@ -286,6 +374,7 @@ const DOM_IDS = {
   settingsTest: "settings-test",
   settingsStatus: "settings-status",
   settingsPaneConnection: "settings-pane-connection",
+  settingsPaneAppearance: "settings-pane-appearance",
   settingsPaneProviders: "settings-pane-providers",
   settingsPaneRouting: "settings-pane-routing",
   settingsPaneOnboarding: "settings-pane-onboarding",
@@ -395,6 +484,7 @@ const DOM_IDS = {
   chatGreeting: "chat-greeting",
   chatLede: "chat-lede",
   chatThread: "chat-thread",
+  chatLiveStatus: "chat-live-status",
   chatEmpty: "chat-empty",
   chatEmptyTitle: "chat-empty-title",
   chatEmptyDesc: "chat-empty-desc",
@@ -3416,6 +3506,7 @@ async function loadProviders(force = false) {
 
 function activateSettingsTab(name) {
   const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "privacy", "about"]);
+  targets.add("appearance");
   const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
@@ -3423,6 +3514,7 @@ function activateSettingsTab(name) {
     button.tabIndex = selected ? 0 : -1;
   });
   if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
+  if (dom.settingsPaneAppearance) dom.settingsPaneAppearance.hidden = target !== "appearance";
   if (dom.settingsPaneDesktop) dom.settingsPaneDesktop.hidden = target !== "desktop";
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
@@ -4003,6 +4095,41 @@ function initTabs() {
       activateTab(next, true);
     });
   });
+}
+
+function initRovingListNav(container, primarySelector) {
+  if (!container) return;
+  container.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    const buttons = [...container.querySelectorAll(primarySelector)].filter(
+      (node) => !node.disabled && node.getClientRects().length > 0 && !node.closest("[hidden]"),
+    );
+    if (!buttons.length) return;
+    const active = document.activeElement;
+    let index = buttons.indexOf(active);
+    if (index === -1 && active && typeof active.closest === "function") {
+      const row = active.closest(".project-row, .project-chat-row, .knowledge-doc-row, [role='listitem']");
+      const primary = row ? row.querySelector(primarySelector) : null;
+      index = primary ? buttons.indexOf(primary) : -1;
+    }
+    let nextIndex = index;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") nextIndex = index < 0 ? 0 : (index + 1) % buttons.length;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") nextIndex = index < 0 ? buttons.length - 1 : (index - 1 + buttons.length) % buttons.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = buttons.length - 1;
+    const target = buttons[nextIndex];
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+    if (typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+}
+
+function initSidebarKeyboardNav() {
+  initRovingListNav(dom.projectList, ".project-row-main");
+  initRovingListNav(dom.projectChatList, ".project-chat-main");
+  initRovingListNav(document.getElementById("knowledge-shelf-list"), ".knowledge-doc-main");
 }
 
 /* ---- Website rewriter: local files --------------------------------------- */
@@ -7052,6 +7179,23 @@ function buildResearchReportCard(message, report) {
   return card;
 }
 
+function setChatLiveStatus(message) {
+  if (!dom.chatLiveStatus) return;
+  const text = message || "";
+  if (!text) {
+    dom.chatLiveStatus.textContent = "";
+    return;
+  }
+  window.setTimeout(() => {
+    if (dom.chatLiveStatus) dom.chatLiveStatus.textContent = text;
+  }, 30);
+}
+
+function setChatThreadBusy(busy) {
+  if (!dom.chatThread) return;
+  dom.chatThread.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
 function renderChat(options = {}) {
   if (!dom.chatThread) return;
   closeRetryMenus();
@@ -7620,6 +7764,8 @@ async function handleArenaSubmit() {
   }
   state.chat.busy = true;
   setBusy(dom.chatSend, true, "Comparing…");
+  setChatThreadBusy(true);
+  setChatLiveStatus("Comparing models side by side.");
   if (dom.chatInput) dom.chatInput.value = "";
   chatComposerStatus("", "info", 0);
   let knowledgeResults = [];
@@ -7643,6 +7789,8 @@ async function handleArenaSubmit() {
   } finally {
     state.chat.busy = false;
     setBusy(dom.chatSend, false);
+    setChatThreadBusy(false);
+    setChatLiveStatus("Comparison complete.");
     if (arenaMode) arenaMode.refresh();
     if (dom.chatInput) dom.chatInput.focus();
   }
@@ -7699,11 +7847,14 @@ async function handleChatSubmit(event) {
   chatComposerStatus("", "info", 0);
   state.chat.busy = true;
   setBusy(dom.chatSend, true, /^\/research\b/i.test(prompt) ? "Researching…" : "Working…");
+  setChatThreadBusy(true);
+  setChatLiveStatus("Sending message. Waiting for Proxima.");
   persistChatCache();
   renderChat();
   let knowledgeResults = [];
   let pendingResearch = null;
   let scrollToReport = false;
+  let liveOutcome = "Response complete.";
   try {
     if (knowledgeShelf) {
       await knowledgeShelf.ensureLoaded().catch(() => {});
@@ -7750,6 +7901,7 @@ async function handleChatSubmit(event) {
       };
       state.chat.messages.push(pendingResearch);
       renderChat();
+      setChatLiveStatus("Deep research is running. The plan card updates live.");
       chatComposerStatus("Deep research is running. Watch the plan card for live progress.", "info", 0);
     }
     const done = await pollChatJob(
@@ -7808,10 +7960,13 @@ async function handleChatSubmit(event) {
     } else {
       state.chat.messages.push({ role: "assistant", text: errorText(error), error: true });
     }
+    liveOutcome = "Response failed.";
     persistChatCache();
   } finally {
     state.chat.busy = false;
     setBusy(dom.chatSend, false);
+    setChatThreadBusy(false);
+    setChatLiveStatus(liveOutcome);
     renderChat();
     if (scrollToReport && dom.chatThread) {
       const reports = dom.chatThread.querySelectorAll(".research-report");
@@ -12317,6 +12472,139 @@ function showBackupRestoreNotice() {
 
 /* ---- Boot ---------------------------------------------------------------- */
 
+function initModalA11y() {
+  const overlays = [
+    dom.promptFillModal,
+    document.getElementById("source-modal"),
+    dom.skillModal,
+    dom.mcpModal,
+    dom.promptLibraryModal,
+    dom.projectModal,
+    dom.onboarding,
+    dom.settingsPanel,
+  ].filter(Boolean);
+  const returnFocus = new WeakMap();
+  const openState = new WeakMap();
+  const isOpen = (element) => Boolean(element && !element.hidden && element.getClientRects().length > 0);
+  const rootFor = (overlay) => overlay.querySelector(".modal-card, .wizard") || overlay;
+  const getFocusable = (root) =>
+    [...root.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter(
+      (node) =>
+        !node.hidden &&
+        node.tabIndex >= 0 &&
+        node.getClientRects().length > 0 &&
+        window.getComputedStyle(node).visibility !== "hidden" &&
+        !node.closest("[hidden]"),
+    );
+  const focusFirst = (root) => {
+    const items = getFocusable(root);
+    const preferred = items.find((node) => /^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName)) || items[0] || root;
+    if (preferred === root && !root.hasAttribute("tabindex")) root.setAttribute("tabindex", "-1");
+    try {
+      preferred.focus({ preventScroll: true });
+    } catch {
+      try { preferred.focus(); } catch { /* optional */ }
+    }
+  };
+  const topOverlay = () => {
+    for (const overlay of overlays) {
+      if (isOpen(overlay)) return overlay;
+    }
+    return null;
+  };
+  const observer = new MutationObserver((entries) => {
+    entries.forEach((entry) => {
+      const overlay = entry.target;
+      const nowOpen = isOpen(overlay);
+      const wasOpen = openState.get(overlay) === true;
+      if (nowOpen && !wasOpen) {
+        openState.set(overlay, true);
+        const active = document.activeElement;
+        returnFocus.set(overlay, active && active !== document.body && active !== document.documentElement ? active : null);
+        queueMicrotask(() => {
+          if (!isOpen(overlay)) return;
+          const root = rootFor(overlay);
+          if (root.contains(document.activeElement)) return;
+          focusFirst(root);
+        });
+      } else if (!nowOpen && wasOpen) {
+        openState.set(overlay, false);
+        const previous = returnFocus.get(overlay);
+        returnFocus.delete(overlay);
+        queueMicrotask(() => {
+          const active = document.activeElement;
+          const focusLost = !active || active === document.body || active === document.documentElement || overlay.contains(active);
+          if (!focusLost) return;
+          if (previous && previous.isConnected && !previous.disabled && !previous.closest("[hidden]") && typeof previous.focus === "function") {
+            try { previous.focus({ preventScroll: true }); return; } catch { /* fall through */ }
+          }
+          const fallback = overlay.id === "settings-panel" ? dom.settingsToggle : dom.chatInput;
+          if (fallback && typeof fallback.focus === "function") {
+            try { fallback.focus({ preventScroll: true }); } catch { /* optional */ }
+          }
+        });
+      }
+    });
+  });
+  overlays.forEach((overlay) => observer.observe(overlay, { attributes: true, attributeFilter: ["hidden"] }));
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const overlay = topOverlay();
+    if (!overlay) return;
+    const root = rootFor(overlay);
+    const items = getFocusable(root);
+    if (!items.length) {
+      event.preventDefault();
+      if (!root.hasAttribute("tabindex")) root.setAttribute("tabindex", "-1");
+      try { root.focus({ preventScroll: true }); } catch { /* optional */ }
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (!root.contains(active)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }, true);
+
+  // Fallback Escape handling for any modal whose own close handler did not run.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const overlay = topOverlay();
+    if (!overlay) return;
+    event.preventDefault();
+    if (overlay.id === "settings-panel") {
+      dom.settingsPanel.hidden = true;
+      if (dom.settingsToggle) {
+        dom.settingsToggle.setAttribute("aria-expanded", "false");
+        try { dom.settingsToggle.focus(); } catch { /* optional */ }
+      }
+      if (typeof stopSystemDiagnostics === "function") stopSystemDiagnostics();
+      return;
+    }
+    if (overlay.id === "onboarding") {
+      if (typeof hideWizard === "function") hideWizard();
+      if (dom.chatInput) dom.chatInput.focus();
+      return;
+    }
+    const closeButton = overlay.querySelector(".modal-close");
+    if (closeButton) closeButton.click();
+    else overlay.hidden = true;
+  });
+}
+
 function cacheDom() {
   Object.entries(DOM_IDS).forEach(([key, id]) => {
     dom[key] = document.getElementById(id);
@@ -12328,6 +12616,7 @@ function cacheDom() {
 
 function init() {
   cacheDom();
+  initAppearance();
   const savedUrls = loadBackendUrls();
   applyBackendUrls(savedUrls.primary, savedUrls.fallback);
   setStatus(
@@ -12371,6 +12660,8 @@ function init() {
   });
   initUpdater();
   initSystemDiagnostics();
+  initSidebarKeyboardNav();
+  initModalA11y();
   showBackupRestoreNotice();
 }
 

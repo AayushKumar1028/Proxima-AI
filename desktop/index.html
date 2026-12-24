@@ -1,10 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-font-size="default">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="color-scheme" content="dark light" />
   <title>Proxima v1.3 — Desktop Studio</title>
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("proxima.desktop.theme");
+        document.documentElement.dataset.theme = theme === "light" || theme === "high-contrast" ? theme : "dark";
+        var size = localStorage.getItem("proxima.desktop.fontSize");
+        document.documentElement.dataset.fontSize = ["small", "large", "xl"].indexOf(size) >= 0 ? size : "default";
+        var reduced = localStorage.getItem("proxima.desktop.reducedMotion");
+        if (reduced === "true" || reduced === "on" || reduced === "1") document.documentElement.dataset.reducedMotion = "true";
+      } catch (error) { /* storage optional */ }
+    })();
+  </script>
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body>
@@ -53,9 +65,10 @@
     </div>
   </div>
 
-  <section class="settings-drawer" id="settings-panel" hidden aria-label="Settings">
+  <section class="settings-drawer" id="settings-panel" hidden role="dialog" aria-modal="true" aria-label="Settings">
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-appearance" aria-selected="false" aria-controls="settings-pane-appearance" data-settings-tab="appearance" tabindex="-1">Appearance</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-desktop" aria-selected="false" aria-controls="settings-pane-desktop" data-settings-tab="desktop" tabindex="-1">Desktop</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Smart Routing</button>
@@ -104,6 +117,59 @@
             <li>On the host machine, run <code>hostname -I</code> to find its LAN IP address.</li>
             <li>On this device, join the same Wi-Fi and use <code>http://&lt;LAN-IP&gt;:8000</code> (port 8000). On the host itself, <code>http://localhost:8000</code> works too.</li>
           </ol>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" hidden>
+      <div class="settings-inner appearance-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Settings → Appearance</p>
+          <h2>Theme, motion &amp; text size</h2>
+          <p>Choose Dark, Light, or High Contrast, reduce motion, or make text larger. Changes apply at once and stay on this device.</p>
+        </div>
+        <div class="appearance-form">
+          <fieldset class="appearance-group">
+            <legend>Theme</legend>
+            <div class="appearance-theme-grid">
+              <label class="appearance-choice">
+                <input type="radio" name="desktop-theme" value="dark" checked />
+                <span><strong>Dark</strong><small>Low-light studio tones</small></span>
+              </label>
+              <label class="appearance-choice">
+                <input type="radio" name="desktop-theme" value="light" />
+                <span><strong>Light</strong><small>Warm paper and dark ink</small></span>
+              </label>
+              <label class="appearance-choice">
+                <input type="radio" name="desktop-theme" value="high-contrast" />
+                <span><strong>High Contrast</strong><small>Black, white, and bright yellow</small></span>
+              </label>
+            </div>
+          </fieldset>
+          <div class="appearance-field appearance-switch-row">
+            <div>
+              <label for="appearance-reduced-motion">Reduced Motion</label>
+              <p class="appearance-help" id="appearance-reduced-motion-help">Pause animations and decorative motion. When off, Proxima follows your system setting.</p>
+            </div>
+            <label class="switch appearance-switch" for="appearance-reduced-motion">
+              <input type="checkbox" id="appearance-reduced-motion" aria-describedby="appearance-reduced-motion-help" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="appearance-field">
+            <div class="appearance-field-head">
+              <label for="appearance-font-size">Font Size</label>
+              <output id="appearance-font-size-value" for="appearance-font-size">Default</output>
+            </div>
+            <input type="range" id="appearance-font-size" min="0" max="3" step="1" value="1" list="appearance-font-size-ticks" aria-valuetext="Default" />
+            <datalist id="appearance-font-size-ticks">
+              <option value="0" label="Small"></option>
+              <option value="1" label="Default"></option>
+              <option value="2" label="Large"></option>
+              <option value="3" label="XL"></option>
+            </datalist>
+            <div class="appearance-scale-labels" aria-hidden="true"><span>Small</span><span>Default</span><span>Large</span><span>XL</span></div>
+            <p class="appearance-help">Use the arrow keys to move between Small, Default, Large, and XL.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -584,13 +650,14 @@
             </header>
 
         <section class="card chat-card" aria-label="Chat">
-          <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages">
+          <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-label="Chat messages" aria-busy="false" aria-relevant="additions text">
             <div class="chat-empty" id="chat-empty">
               <p class="eyebrow">Proxima Desktop · v1.3</p>
               <h2 id="chat-empty-title">Hello.</h2>
               <p id="chat-empty-desc">One calm chat for questions, slide decks, study kits, 3D parts, research, and code.</p>
             </div>
           </div>
+          <div class="sr-only" id="chat-live-status" role="status" aria-live="polite" aria-atomic="true"></div>
           <form id="chat-form" class="chat-form">
             <div class="composer-header" id="composer-header">
               <div class="composer-header-copy">
@@ -646,7 +713,7 @@
                   <span class="btn-label">Send</span>
                 </button>
               </div>
-              <span class="form-hint" id="chat-status">Enter to send · type / for commands and prompts · Ctrl+Shift+V pastes text or images.</span>
+              <span class="form-hint" id="chat-status">Enter to send · Shift+Enter for a new line · Ctrl+Enter also sends · type / for commands · Ctrl+Shift+V pastes text or images.</span>
             </div>
           </form>
           <div class="knowledge-drop-overlay" id="chat-drop-overlay" hidden>

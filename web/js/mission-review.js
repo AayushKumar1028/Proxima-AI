@@ -240,7 +240,13 @@
       };
       if (kindsNeedCode(item.kind) && output && output.text) {
         var fences = codeFenceFiles(output);
-        if (fences.length) item.code = fences[0].code;
+        var wanted = baseName(name).toLowerCase();
+        var matched = null;
+        for (var f = 0; f < fences.length; f += 1) {
+          if (baseName(fences[f].name).toLowerCase() === wanted) { matched = fences[f]; break; }
+        }
+        if (!matched && fences.length === 1) matched = fences[0];
+        if (matched) item.code = matched.code;
         if (!item.code && (item.kind === 'web' || item.kind === 'document') && output.text) item.code = String(output.text).trim();
       }
       if (item.kind === 'pptx') {
@@ -346,14 +352,19 @@
     });
 
     var outputs = Array.isArray(mission && mission.outputs) ? mission.outputs : [];
+    var latestByTool = {};
     outputs.forEach(function (output) {
-      if (!output) return;
+      if (!output || output.error) return;
+      latestByTool[output.tool || 'mission'] = output;
+    });
+    Object.keys(latestByTool).forEach(function (key) {
+      var output = latestByTool[key];
       var source = toolName(output.tool || '') + (output.stage === 'fix' ? ' · repair' : '');
       var text = String(output.text || '');
       text.split(/\r?\n/).forEach(function (line) {
         var clean = cleanText(line.replace(/^[\s>*#-]+/, ''));
         if (!clean || clean.length < 8 || !WARNING_LINE_RE.test(clean)) return;
-        if (/^(?:no|zero|0)\b[^.\n]*\bwarnings?\b/i.test(clean) || /\bwarnings?\s*[:=-]\s*(?:none|0|zero)\b/i.test(clean)) return;
+        if (/(?:^|[.:;]\s*)(?:no|zero|0)\s+(?:[a-z-]+\s+){0,3}warnings?\b/i.test(clean) || /\bwarnings?\b\s*[:=-]?\s*(?:none|0|zero)\b(?!\.\d)/i.test(clean)) return;
         var isCad = output.tool === 'cad' || /printab|manifold|watertight|thin[- ]wall|overhang|open mesh|bridging/i.test(clean);
         add(isCad ? 'printability' : 'warning', isCad ? 'OpenSCAD printability warning' : 'Open warning', clean, source);
       });

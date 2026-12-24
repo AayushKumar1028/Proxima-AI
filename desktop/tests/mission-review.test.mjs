@@ -46,22 +46,38 @@ test("destructive command detection covers shell, git, database, and PowerShell 
   for (const command of [
     "rm -rf build",
     "rm -r ./dist",
+    "rm -f old.txt",
     "del /s /q old-files",
+    "del old.txt",
+    "erase old.txt",
     "rmdir /s /q temp",
+    "Remove-Item old.txt",
     "Remove-Item -Recurse -Force .\\cache",
+    "find . -name '*.tmp' -delete",
     "git reset --hard HEAD~2",
     "git clean -fd",
+    "git checkout -- .",
+    "git restore .",
+    "git push origin main --force",
+    "terraform destroy -auto-approve",
+    "chmod -R 755 ./dist",
+    "kill -9 1234",
     "DROP TABLE users;",
     "format C:",
     "mkfs.ext4 /dev/sda1",
     "dd if=/dev/zero of=/dev/sda",
+    "dd of=/dev/sda",
     "shutdown -h now",
   ]) {
     assert.equal(Mission.isDestructiveCommand(command), true, command);
   }
-  for (const benign of ["format the report nicely", "remove duplicate rows", "update the wall bracket"]) {
+  for (const benign of ["format the report nicely", "remove duplicate rows", "update the wall bracket", "git push origin main"]) {
     assert.equal(Mission.isDestructiveCommand(benign), false, benign);
   }
+});
+
+test("destructive confirmation is not cached for a later mission step", () => {
+  assert.ok(!missionSource.includes("confirmedDestructive"));
 });
 
 test("missions record a structured timeline and revision metadata", () => {
@@ -220,6 +236,51 @@ test("fixed errors show self-test recoveries and build errors that repair", () =
   const model = Review.buildReviewModel(mission);
   assert.ok(model.errorsFixed.some((item) => /Fixed: CAD self-test/.test(item.label)));
   assert.ok(model.errorsFixed.some((item) => item.label === "Build error resolved" && /syntax error/.test(item.detail)));
+});
+
+test("synthetic outputs add file events for code fences, websites, and decks", () => {
+  const mission = Mission.createMission({ goal: "Build a helper and site", allowedTools: ["code", "web", "pptx"] }, { now: NOW });
+  Mission.recordOutput(mission, {
+    tool: "code", stage: "build", text: "### src/app.py\n```python\ndef add(a, b):\n    return a + b\n```", artifacts: [], createdAt: NOW + 1000,
+  });
+  Mission.recordOutput(mission, {
+    tool: "web", stage: "build", text: "<!doctype html><html><body><h1>Hello</h1></body></html>", artifacts: [], createdAt: NOW + 2000,
+  });
+  Mission.recordOutput(mission, {
+    tool: "pptx", stage: "build", text: "Slide 1: Intro\nHello\nSlide 2: Next\nDo it", artifacts: [], createdAt: NOW + 3000,
+  });
+  const labels = Review.buildReviewModel(mission).timeline.map((event) => event.label);
+  assert.ok(labels.includes("Created src/app.py"));
+  assert.ok(labels.includes("Created index.html"));
+  assert.ok(labels.includes("Created mission-deck.pptx"));
+});
+
+test("warnings come from the latest successful output per tool and ignore negations", () => {
+  const mission = sampleMission({
+    outputs: [
+      { tool: "cad", stage: "build", text: "Compiled bracket.stl.\nWarning: thin wall 0.6 mm near the hole.", artifacts: [], createdAt: NOW + 1000 },
+      { tool: "cad", stage: "fix", text: "Compiled bracket.stl. No printability warnings. Wall 1.2 mm.", artifacts: [], createdAt: NOW + 2000 },
+    ],
+  });
+  const model = Review.buildReviewModel(mission);
+  assert.equal(model.openWarnings.length, 0, model.openWarnings);
+});
+
+test("artifact code preview matches the fence by file name, not the first fence", () => {
+  const mission = sampleMission({
+    outputs: [{
+      tool: "code", stage: "build",
+      text: "### README.md\n```markdown\n# Project docs and setup instructions.\n```\n### app.py\n```python\ndef add(a, b):\n    return a + b\n```",
+      artifacts: [{ name: "app.py", url: "/api/chat/job/artifacts/0" }],
+      createdAt: NOW + 1000,
+    }],
+    artifacts: [{ name: "app.py", mime: "text/x-python", url: "/api/chat/job/artifacts/0", tool: "code" }],
+  });
+  const model = Review.buildReviewModel(mission);
+  const app = model.built.find((item) => item.name === "app.py");
+  assert.ok(app);
+  assert.match(app.code, /def add\(a, b\)/);
+  assert.doesNotMatch(app.code, /Project docs/);
 });
 
 test("timeline includes commands, files, tests, safety gates, and review open", () => {

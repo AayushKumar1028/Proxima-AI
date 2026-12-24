@@ -13014,16 +13014,35 @@ async function openMissionOutputFolder(mission) {
     };
   }
   const files = [];
-  const artifacts = mission && Array.isArray(mission.artifacts) ? mission.artifacts : [];
-  for (const artifact of artifacts) {
-    if (!artifact || !artifact.url) continue;
-    try {
-      const response = await apiFetch(artifact.url, { cache: "no-store" }, 60000);
-      if (response && response.ok === false) continue;
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      files.push({ name: artifact.name || "artifact", bytes: Array.from(bytes) });
-    } catch {
-      /* Skip an artifact that cannot be fetched; the folder can still open. */
+  const built = MissionReviewLib && typeof MissionReviewLib.collectBuiltItems === "function"
+    ? MissionReviewLib.collectBuiltItems(mission)
+    : (mission && Array.isArray(mission.artifacts) ? mission.artifacts : []);
+  const usedNames = new Set();
+  for (const item of built) {
+    if (!item || !item.name) continue;
+    const baseName = String(item.name).split("/").pop();
+    if (!baseName || usedNames.has(baseName)) continue;
+    if (item.url) {
+      try {
+        const response = await apiFetch(item.url, { cache: "no-store" }, 60000);
+        if (response && response.ok === false) continue;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        files.push({ name: baseName, bytes: Array.from(bytes) });
+        usedNames.add(baseName);
+        continue;
+      } catch {
+        /* Fall through to inline source when the artifact cannot be fetched. */
+      }
+    }
+    if (item.code) {
+      const bytes = new TextEncoder().encode(String(item.code));
+      files.push({ name: baseName, bytes: Array.from(bytes) });
+      usedNames.add(baseName);
+    } else if (item.kind === "pptx" && item.outputText) {
+      const outlineName = baseName.replace(/\.pptx$/i, "") + "-outline.md";
+      const bytes = new TextEncoder().encode(String(item.outputText));
+      files.push({ name: outlineName, bytes: Array.from(bytes) });
+      usedNames.add(outlineName);
     }
   }
   const missionId = mission && mission.id ? mission.id : "mission";

@@ -30,14 +30,20 @@
   var MAX_GOAL_CHARS = 1200;
   var ESCAPE_KILL_WINDOW_MS = 900;
   var DESTRUCTIVE_COMMAND_PATTERNS = [
-    { label: 'rm -r / rm -rf', re: /\brm\s+(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\b/i },
-    { label: 'del /s /q /f or erase', re: /\b(?:del|erase)\s+(?:[^\n]*\s)?\/(?:[sqf])\b|\bdel\s+\*\.\*/i },
-    { label: 'rmdir /s or Remove-Item -Recurse', re: /\brmdir\s+\/s\b|\bremove-item\b[^\n]*-recurse/i },
+    { label: 'rm / rm -r / rm -rf', re: /\brm\s+(?:-[a-zA-Z]+|--[a-z-]+|[^\s\n]+)/i },
+    { label: 'del / erase', re: /\b(?:del|erase)\s+(?![^\n]*\b(?:help|\/?\?)\b)[^\s\n]+/i },
+    { label: 'rmdir / Remove-Item', re: /\brmdir\s+(?:\/s\b|[^\s\n]+)|\bremove-item\b[^\n]*/i },
+    { label: 'find -delete', re: /\bfind\b[^\n]*-delete\b/i },
     { label: 'format drive', re: /\bformat\s+[a-z]:/i },
     { label: 'mkfs', re: /\bmkfs(?:\.[a-z0-9]+)?\b/i },
-    { label: 'dd write', re: /\bdd\s+if=/i },
+    { label: 'dd write', re: /\bdd\s+(?:if|of)=/i },
     { label: 'git reset --hard', re: /\bgit\s+reset\s+--hard\b/i },
     { label: 'git clean -f', re: /\bgit\s+clean\s+-[a-z]*f/i },
+    { label: 'git checkout -- / restore', re: /\bgit\s+(?:checkout\s+(?:--\s+)?\.(?:\s|$)|restore\s+\.(?:\s|$))/i },
+    { label: 'git push --force', re: /\bgit\s+push\b[^\n]*\s(?:--force|-f)\b/i },
+    { label: 'terraform destroy', re: /\bterraform\s+destroy\b/i },
+    { label: 'chmod -R', re: /\bchmod\s+(?:-[a-zA-Z]*R[a-zA-Z]*|--recursive)\b/i },
+    { label: 'kill -9', re: /\bkill\s+-9\b/i },
     { label: 'drop database/table', re: /\bdrop\s+(?:database|schema|table)\b/i },
     { label: 'truncate', re: /\btruncate\s+-s\b/i },
     { label: 'shutdown / reboot', re: /\b(?:shutdown|reboot|poweroff)\b/i }
@@ -920,7 +926,6 @@
       timeline: [],
       revisionOf: input.revisionOf || null,
       revisionNotes: cleanText(input.revisionNotes || ''),
-      confirmedDestructive: {},
       reverted: false,
       revertedAt: null,
       testResults: [],
@@ -1107,6 +1112,45 @@
     };
   }
 
+  function syntheticOutputFileNames(output) {
+    if (!output || output.error) return [];
+    var text = String(output.text || '');
+    if (!text.trim()) return [];
+    var names = [];
+    function add(name) {
+      var clean = cleanText(name).replace(/\\/g, '/').replace(/^\.?\//, '').replace(/[`*]/g, '').trim();
+      var base = clean.split('/').pop();
+      if (!clean || !base || clean.indexOf('..') !== -1) return;
+      if (names.indexOf(clean) === -1) names.push(clean);
+    }
+    if (output.tool === 'web' && /<!doctype\s+html|<html[\s>]|<body[\s>]|<main[\s>]/i.test(text)) add('index.html');
+    var lines = text.replace(/\r\n?/g, '\n').split('\n');
+    var i = 0;
+    while (i < lines.length) {
+      var fence = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines[i]);
+      if (!fence) { i += 1; continue; }
+      var marker = fence[1].charAt(0);
+      var len = fence[1].length;
+      var lang = cleanText(fence[2]).split(/\s+/)[0].toLowerCase();
+      var heading = '';
+      for (var back = i - 1; back >= Math.max(0, i - 3); back -= 1) {
+        var headingMatch = /^(?:#{1,6}\s+|(?:file|path)\s*[:\-]\s*)(.+)$/i.exec(lines[back].trim());
+        if (headingMatch) { heading = cleanText(headingMatch[1]).replace(/`/g, ''); break; }
+      }
+      i += 1;
+      while (i < lines.length) {
+        var close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(lines[i]);
+        if (close && close[1].charAt(0) === marker && close[1].length >= len) { i += 1; break; }
+        i += 1;
+      }
+      var ext = lang === 'python' || lang === 'py' ? '.py' : lang === 'html' ? '.html' : lang === 'scad' ? '.scad' : lang === 'javascript' || lang === 'js' ? '.js' : lang === 'typescript' || lang === 'ts' ? '.ts' : lang === 'markdown' || lang === 'md' ? '.md' : '.txt';
+      add(heading || ('code-' + (names.length + 1) + ext));
+    }
+    if (output.tool === 'pptx' && !(Array.isArray(output.artifacts) && output.artifacts.length) && ((text.match(/(?:^|\n)\s*(?:#{1,4}\s*)?(?:slide|section)\s*\d+\b/gi) || []).length >= 2 || /\bslide deck\b|\bpresentation\b/i.test(text))) add('mission-deck.pptx');
+    if (output.tool === 'docs' && !(Array.isArray(output.artifacts) && output.artifacts.length) && cleanText(text).length >= 20) add('mission-notes.md');
+    return names;
+  }
+
   function recordOutput(mission, output) {
     if (!mission || !output) return null;
     output = output || {};
@@ -1145,6 +1189,16 @@
         file: artifact.name, tool: toolId, stage: stage
       });
     });
+    if (!normalizedArtifacts.length) {
+      syntheticOutputFileNames(entry).forEach(function (name) {
+        addTimelineEvent(mission, {
+          at: entry.createdAt, kind: 'file', status: stage === 'fix' ? 'edited' : 'created',
+          label: (stage === 'fix' ? 'Edited ' : 'Created ') + name,
+          detail: toolLabel(toolId) + (stage === 'fix' ? ' repair file' : ' build file'),
+          file: name, tool: toolId, stage: stage
+        });
+      });
+    }
     return entry;
   }
 
@@ -2256,10 +2310,7 @@
         issues: stage === 'fix' ? mission._pendingIssues || [] : [],
         priorText: stage === 'fix' && mission._pendingPriorText ? mission._pendingPriorText : ''
       });
-      var destructiveMatches = findDestructiveCommands(prompt + '\n' + (mission.spec || ''));
-      var unconfirmed = destructiveMatches.filter(function (matchText) {
-        return !mission.confirmedDestructive || !mission.confirmedDestructive[matchText];
-      });
+      var unconfirmed = findDestructiveCommands(prompt + '\n' + (mission.spec || ''));
       if (unconfirmed.length) {
         addMissionLog(mission, 'Pilot Mode gate: destructive command needs confirmation — ' + unconfirmed[0], { kind: 'safety' });
         addTimelineEvent(mission, { kind: 'safety', status: 'pending', label: 'Destructive command gate', detail: 'Waiting for confirmation: ' + unconfirmed[0], command: unconfirmed[0], tool: tool.id, stage: stage });
@@ -2277,8 +2328,6 @@
           recordOutput(mission, { stage: stage, tool: tool.id, text: '', artifacts: [], error: 'Blocked by Pilot Mode destructive-command confirmation gate: ' + unconfirmed[0], createdAt: nowFn() });
           return null;
         }
-        mission.confirmedDestructive = mission.confirmedDestructive || {};
-        unconfirmed.forEach(function (matchText) { mission.confirmedDestructive[matchText] = true; });
         addMissionLog(mission, 'Pilot Mode gate confirmed: ' + unconfirmed[0], { kind: 'safety' });
         addTimelineEvent(mission, { kind: 'safety', status: 'passed', label: 'Destructive command confirmed', detail: unconfirmed[0], tool: tool.id, stage: stage });
       }

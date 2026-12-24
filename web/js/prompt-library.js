@@ -29,7 +29,7 @@
     { cmd: 'cad', tool: 'model', label: '3D CAD', desc: 'Design and compile a 3D STL part', aliases: ['model', '3d', 'stl', 'openscad'] },
     { cmd: 'study', tool: 'study', label: 'Study kit', desc: 'Make a study kit with flashcards and a quiz', aliases: ['flashcards', 'flashcard', 'quiz'] },
     { cmd: 'web', tool: 'web', label: 'Website', desc: 'Build a website with the Proxima web stack', aliases: ['website', 'site', 'html'] },
-    { cmd: 'research', tool: 'research', label: 'Research', desc: 'Run a background research brief', aliases: ['brief'], secondary: true },
+    { cmd: 'research', tool: 'research', label: 'Deep Research', desc: 'Run a transparent, multi-step research report', aliases: ['brief', 'deep'], secondary: true },
     { cmd: 'python', tool: 'python', label: 'Python', desc: 'Run a Python snippet in the local sandbox', aliases: ['py', 'code'], secondary: true },
     { cmd: 'chat', tool: 'chat', label: 'Chat', desc: 'Plain chat reply, no tool', aliases: ['ask'], secondary: true }
   ];

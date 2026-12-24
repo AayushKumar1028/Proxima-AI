@@ -1814,6 +1814,109 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 .local-status[data-state="warn"]{color:var(--accent-text)}
 [data-theme="light"] .pptx-local-card,[data-theme="light"] .cad-local-tools{background:var(--surface-2)}
 @media (max-width:520px){.pptx-local-actions .btn,.cad-local-actions .btn{flex:1 1 100%}}
+
+/* ---- Deep Research Mode (/research) ---- */
+.research-plan{margin:0 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,var(--surface));overflow:hidden;min-width:0}
+.research-plan[data-status="done"]{border-color:rgba(124,211,166,.28)}
+.research-plan[data-status="error"]{border-color:rgba(255,124,102,.36)}
+.research-plan-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 12px;border:0;background:transparent;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}
+.research-plan-toggle:hover{background:var(--hover,rgba(255,255,255,.03))}
+.research-plan-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.research-plan-spark{flex:0 0 auto;width:24px;height:24px;display:grid;place-items:center;border:1px solid var(--accent-border);border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:11px}
+.research-plan-heading{display:grid;gap:1px;flex:1 1 auto;min-width:0}
+.research-plan-kicker{font-family:var(--mono);font-size:8.5px;letter-spacing:.13em;color:var(--accent-text,var(--accent))}
+.research-plan-title{font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.research-plan-state{flex:0 1 auto;max-width:48%;color:var(--muted);font-family:var(--mono);font-size:9.5px;line-height:1.35;text-align:right;overflow-wrap:anywhere}
+.research-plan-chevron{flex:0 0 auto;color:var(--muted);font-size:12px;transition:transform .16s ease}
+.research-plan-toggle[aria-expanded="false"] .research-plan-chevron{transform:rotate(-90deg)}
+.research-plan-body{display:grid;gap:11px;padding:11px 12px 12px;border-top:1px solid var(--line);min-width:0}
+.research-plan-body[hidden]{display:none}
+.research-stages{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.research-stage{position:relative;display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:start}
+.research-stage:not(:last-child):after{content:"";position:absolute;left:8px;top:18px;bottom:-8px;width:1px;background:var(--line)}
+.research-stage.is-done:not(:last-child):after{background:rgba(124,211,166,.34)}
+.research-stage-mark{position:relative;z-index:1;width:17px;height:17px;margin-top:1px;display:grid;place-items:center;border:1px solid var(--line-strong,var(--line));border-radius:50%;background:var(--surface);color:var(--muted);font-family:var(--mono);font-size:9px;line-height:1}
+.research-stage.is-active .research-stage-mark{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.research-stage.is-done .research-stage-mark{border-color:rgba(124,211,166,.5);background:rgba(124,211,166,.12);color:#2f9d69}
+.research-stage.is-error .research-stage-mark{border-color:rgba(255,124,102,.5);background:rgba(255,124,102,.12);color:#c74b3a}
+.research-stage-copy{display:grid;gap:2px;min-width:0}
+.research-stage-label{font-size:12px;font-weight:600;color:var(--muted);line-height:1.35}
+.research-stage.is-active .research-stage-label,.research-stage.is-done .research-stage-label{color:var(--ink)}
+.research-stage.is-error .research-stage-label{color:#c74b3a}
+.research-stage-detail{color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.research-subhead{display:block;margin-bottom:5px;color:var(--muted);opacity:.8;font-family:var(--mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase}
+.research-queries,.research-checks-wrap{padding-top:9px;border-top:1px solid var(--line);min-width:0}
+.research-query-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.research-query{position:relative;padding-left:14px;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.research-query:before{content:"";position:absolute;left:2px;top:6px;width:5px;height:5px;border-radius:50%;border:1px solid var(--line-strong,var(--line))}
+.research-query.is-active:before{border-color:var(--accent);background:var(--accent)}
+.research-query.is-done:before{border-color:rgba(124,211,166,.7);background:rgba(124,211,166,.7)}
+.research-checks{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.research-check{display:grid;grid-template-columns:14px minmax(0,1fr);gap:7px;align-items:start;font-size:11px;line-height:1.4}
+.research-check-mark{color:var(--muted);font-family:var(--mono);font-size:9px;line-height:1.5}
+.research-check.is-pass .research-check-mark{color:#2f9d69}
+.research-check.is-warn .research-check-mark{color:#b7791f}
+.research-check.is-corrected .research-check-mark{color:#3d78c9}
+.research-check-copy{display:flex;flex-wrap:wrap;gap:3px 6px;min-width:0}
+.research-check-label{color:var(--ink);font-weight:600}
+.research-check-detail{color:var(--muted);overflow-wrap:anywhere}
+.research-plan-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.research-plan-chip{padding:2px 7px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-family:var(--mono);font-size:8.5px;letter-spacing:.03em}
+.research-plan-error{color:#c74b3a;font-size:11px;overflow-wrap:anywhere}
+.research-pending-note,.research-empty-note{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.web-research-pending{display:grid;gap:10px}
+.research-report{display:grid;gap:14px;min-width:0;margin-top:4px}
+.research-report-head{display:grid;gap:7px;padding-bottom:11px;border-bottom:1px solid var(--line);min-width:0}
+.research-report-kicker{color:var(--accent-text,var(--accent));font-family:var(--mono);font-size:8.5px;letter-spacing:.13em}
+.research-report-title{margin:0;color:var(--ink);font-size:clamp(17px,2.4vw,21px);font-weight:650;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere}
+.research-report-question{margin:0;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.research-export-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px}
+.research-export-label{margin-right:2px;color:var(--muted);font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase}
+.research-export-btn{min-height:28px;padding:5px 10px;border:1px solid var(--line-strong,var(--line));border-radius:7px;background:var(--surface);color:var(--ink);font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;cursor:pointer}
+.research-export-btn:hover:not(:disabled){border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text,var(--accent))}
+.research-export-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.research-export-btn:disabled{opacity:.62;cursor:default}
+.research-export-status{flex:1 1 100%;color:var(--muted);font-size:10.5px;line-height:1.4;overflow-wrap:anywhere}
+.research-export-status:empty{display:none}
+.research-export-status[data-state="ok"]{color:#2f9d69}
+.research-export-status[data-state="error"]{color:#c74b3a}
+.research-section{display:grid;gap:6px;min-width:0}
+.research-section h4{margin:0;color:var(--muted);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.research-summary p{margin:0;color:var(--ink);font-size:13px;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
+.research-findings{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.research-finding{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start}
+.research-finding-num{padding-top:2px;color:var(--accent-text,var(--accent));font-family:var(--mono);font-size:9px}
+.research-finding-body{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 5px;min-width:0}
+.research-finding-text{color:var(--ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.research-citation{display:inline-flex;align-items:center;padding:1px 4px;border:1px solid var(--accent-border);border-radius:4px;background:var(--accent-soft);color:var(--accent-text,var(--accent));font-family:var(--mono);font-size:8.5px;line-height:1.35;text-decoration:none}
+a.research-citation:hover,a.research-citation:focus-visible{border-color:var(--accent);color:var(--ink);outline:none}
+.research-citation.is-missing{border-color:var(--line);background:transparent;color:var(--muted)}
+.research-confidence{padding:1px 6px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-family:var(--mono);font-size:8px;letter-spacing:.04em;text-transform:uppercase}
+.research-confidence.is-high{border-color:rgba(124,211,166,.36);color:#2f9d69}
+.research-confidence.is-low{border-color:rgba(242,198,109,.4);color:#9a6a10}
+.research-table-title{margin:0;color:var(--ink);font-size:12px;font-weight:600}
+.research-table-wrap{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.research-table{width:100%;min-width:400px;border-collapse:collapse;font-size:11.5px;line-height:1.45}
+.research-table th{padding:8px 9px;border-bottom:1px solid var(--line-strong,var(--line));background:var(--surface-2,var(--surface));color:var(--muted);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;text-align:left;text-transform:uppercase;vertical-align:top}
+.research-table td{padding:8px 9px;border-top:1px solid var(--line);color:var(--ink);vertical-align:top;overflow-wrap:anywhere}
+.research-table tbody tr:first-child td{border-top:0}
+.research-table td:first-child{color:var(--muted);font-weight:600}
+.research-sources{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.research-source{display:grid;grid-template-columns:24px minmax(0,1fr);gap:7px;align-items:start}
+.research-source-num{padding-top:1px;color:var(--accent-text,var(--accent));font-family:var(--mono);font-size:9px}
+.research-source-body{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0}
+.research-source-title{color:var(--ink);font-size:12px;font-weight:600;line-height:1.45;text-decoration:underline;text-decoration-color:var(--line-strong,var(--line));text-underline-offset:2px;overflow-wrap:anywhere}
+a.research-source-title:hover,a.research-source-title:focus-visible{color:var(--accent-text,var(--accent));text-decoration-color:var(--accent);outline:none}
+.research-source-domain{color:var(--muted);font-family:var(--mono);font-size:9px}
+.research-source-snippet{flex:1 1 100%;color:var(--muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+@media (max-width:560px){
+  .research-plan-toggle{flex-wrap:wrap}
+  .research-plan-state{order:4;flex:1 1 100%;max-width:none;padding-left:34px;text-align:left}
+  .research-plan-chevron{margin-left:auto}
+  .research-export-btn{min-height:36px;padding:7px 12px}
+  .research-table{min-width:340px}
+}
+@media (prefers-reduced-motion:reduce){.research-plan-chevron{transition:none}}
 </style>
 </head>
 <body>
@@ -1987,7 +2090,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           <button class="mode-option" type="button" role="option" data-mode="pptx" aria-selected="false"><span class="mode-option-name">PowerPoint</span><span class="mode-option-desc">Build a .pptx slide deck</span></button>
           <button class="mode-option" type="button" role="option" data-mode="study" aria-selected="false"><span class="mode-option-name">Study kit</span><span class="mode-option-desc">Notes, flashcards, and a quiz</span></button>
           <button class="mode-option" type="button" role="option" data-mode="model" aria-selected="false"><span class="mode-option-name">3D CAD</span><span class="mode-option-desc">Design and compile a printable STL</span></button>
-          <button class="mode-option" type="button" role="option" data-mode="research" aria-selected="false"><span class="mode-option-name">Research</span><span class="mode-option-desc">Run a background research brief</span></button>
+          <button class="mode-option" type="button" role="option" data-mode="research" aria-selected="false"><span class="mode-option-name">Deep Research</span><span class="mode-option-desc">Run a transparent, multi-step research report</span></button>
           <button class="mode-option" type="button" role="option" data-mode="python" aria-selected="false"><span class="mode-option-name">Python</span><span class="mode-option-desc">Run a snippet in the local sandbox</span></button>
           <p class="mode-menu-note">Tip: type / for commands and prompts: /pptx, /cad, /study, /web, /research, /python, or /chat.</p>
         </div>
@@ -2409,6 +2512,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
 <script src="/vendor/pptxgen/pptxgen.bundle.js"></script>
 <script src="/js/prompt-library.js"></script>
+<script src="/js/project-spaces.js"></script>
 <script>
 (function () {
   'use strict';
@@ -3003,7 +3107,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     pptx: { label: 'PowerPoint', badge: 'PPTX', pending: 'Building your slide deck in the background…', sub: 'The worker writes slides and builds a real .pptx file.', stopped: 'Stopped. Edit the topic and send again.' },
     study: { label: 'Study kit', badge: 'STUDY', pending: 'Building your study kit in the background…', sub: 'Notes, flashcards, and a quiz are on the way.', stopped: 'Stopped. Edit the topic and send again.' },
     model: { label: '3D CAD', badge: '3D CAD', pending: 'Designing your 3D part in the background…', sub: 'OpenSCAD compiles the part, then checks the STL.', stopped: 'Stopped. Adjust the part and send again.' },
-    research: { label: 'Research brief', badge: 'RESEARCH', pending: 'Running your research brief in the background…', sub: 'The job keeps running on the server. Switch chats or keep typing.', stopped: 'Stopped. The background job is cancelled.' },
+    research: { label: 'Deep Research', badge: 'DEEP RESEARCH', pending: 'Running deep research in the background…', sub: 'Planning queries, gathering sources, cross-checking, and writing the report.', stopped: 'Stopped. The deep research job is cancelled.' },
     python: { label: 'Python', badge: 'PYTHON', pending: 'Running your Python snippet…', sub: 'Local sandbox · 10 second limit · stdout, errors, and plots.', stopped: 'Stopped. The Python process was killed.' },
     web: { label: 'Web design', badge: 'WEB', pending: 'Building your website in the background…', sub: 'Uses the Proxima website stack and reusable prompt library.', stopped: 'Stopped. Edit the website request and send again.' }
   };
@@ -3022,7 +3126,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     { cmd: 'cad', desc: 'Design and compile a 3D STL part' },
     { cmd: 'study', desc: 'Make a study kit with flashcards and a quiz' },
     { cmd: 'web', desc: 'Build a responsive website with the web stack' },
-    { cmd: 'research', desc: 'Run a background research brief' },
+    { cmd: 'research', desc: 'Run a transparent, multi-step research report' },
     { cmd: 'python', desc: 'Run a Python snippet in the local sandbox' },
     { cmd: 'chat', desc: 'Plain chat reply, no tool' }
   ];
@@ -7658,9 +7762,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var body = el('div', 'msg-body');
     if (msg.status === 'pending') body.appendChild(buildPendingNode(msg));
     else {
-      if (msg.status === 'error') body.appendChild(buildProblemNode(msg, 'error'));
-      else if (msg.status === 'stopped') body.appendChild(buildProblemNode(msg, 'notice'));
-      else fillDoneMessage(body, msg);
+      if (msg.status === 'error' || msg.status === 'stopped') {
+        if (msg.tool === 'research' && msg.research) {
+          var failedPlan = buildResearchPlanNode(msg);
+          if (failedPlan) body.appendChild(failedPlan);
+        }
+        body.appendChild(buildProblemNode(msg, msg.status === 'error' ? 'error' : 'notice'));
+      } else {
+        fillDoneMessage(body, msg);
+      }
       body.appendChild(buildAssistantMessageActions(msg));
     }
     article.appendChild(body);
@@ -7692,6 +7802,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     stop.innerHTML = '<span class="stop-glyph" aria-hidden="true"></span><span>Stop</span>';
     stop.addEventListener('click', function () { stopMessage(msg.id); });
     status.appendChild(stop);
+    if (msg.tool === 'research' && msg.research) {
+      var plan = buildResearchPlanNode(msg);
+      if (plan) {
+        var wrap = el('div', 'web-research-pending');
+        wrap.appendChild(plan);
+        wrap.appendChild(status);
+        return wrap;
+      }
+    }
     return status;
   }
   function buildProblemNode(msg, kind) {
@@ -7713,7 +7832,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
   /* ---- Message actions: copy, edit, regenerate, fork ---- */
   var REGEN_OTHER_ROUTES = [
-    { mode: 'research', command: '/research', label: 'Research brief' },
+    { mode: 'research', command: '/research', label: 'Deep Research' },
     { mode: 'study', command: '/study', label: 'Study kit' },
     { mode: 'model', command: '/cad', label: '3D CAD' },
     { mode: 'pptx', command: '/pptx', label: 'PowerPoint' },
@@ -8541,6 +8660,329 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     }
     openArtifactPanel(match, trigger);
   }
+
+  /* ---- Deep Research Mode (/research) ---------------------------------- */
+  var researchExportModulePromise = null;
+  function loadResearchExportModuleWeb() {
+    if (!researchExportModulePromise) {
+      researchExportModulePromise = import('/js/research-export.js').catch(function (error) {
+        researchExportModulePromise = null;
+        throw new Error('Could not load the local report export tools. Reload the page and try again.');
+      });
+    }
+    return researchExportModulePromise;
+  }
+  function normalizeResearchStateWeb(raw) {
+    var ps = typeof ProximaProjectSpaces !== 'undefined' ? ProximaProjectSpaces : null;
+    return ps && ps.normalizeResearchState ? ps.normalizeResearchState(raw) : null;
+  }
+  function normalizeResearchReportWeb(raw) {
+    var ps = typeof ProximaProjectSpaces !== 'undefined' ? ProximaProjectSpaces : null;
+    return ps && ps.normalizeResearchReport ? ps.normalizeResearchReport(raw) : null;
+  }
+  function safeResearchUrlWeb(value) {
+    try {
+      var parsed = new URL(String(value || ''));
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+    } catch (error) { /* not a valid link */ }
+    return '';
+  }
+  function researchStageSummaryWeb(state) {
+    var stages = Array.isArray(state.stages) ? state.stages : [];
+    var total = stages.length || 4;
+    if (state.status === 'done') return 'Report ready';
+    if (state.status === 'error') return 'Research stopped';
+    if (state.status === 'cancelled') return 'Research cancelled';
+    var activeIndex = -1;
+    for (var i = 0; i < stages.length; i += 1) if (stages[i].status === 'active') { activeIndex = i; break; }
+    var current = activeIndex >= 0 ? stages[activeIndex] : null;
+    if (!current) for (var j = 0; j < stages.length; j += 1) if (stages[j].id === state.current_stage) { current = stages[j]; break; }
+    var doneCount = 0;
+    stages.forEach(function (stage) { if (stage.status === 'done') doneCount += 1; });
+    var label = current ? current.label : 'Working';
+    return label + ' · ' + doneCount + '/' + total + ' stages';
+  }
+  function buildResearchPlanNode(msg) {
+    var state = normalizeResearchStateWeb(msg.research);
+    if (!state) return null;
+    var card = el('section', 'research-plan');
+    card.dataset.status = state.status || 'running';
+    card.dataset.stage = state.current_stage || 'planning';
+    var collapsed = msg.researchCollapsed === true;
+    if (collapsed) card.classList.add('is-collapsed');
+    var toggle = el('button', 'research-plan-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    var bodyId = 'research-plan-body-' + msg.id;
+    toggle.setAttribute('aria-controls', bodyId);
+    toggle.appendChild(el('span', 'research-plan-spark', '✦'));
+    var heading = el('span', 'research-plan-heading');
+    heading.appendChild(el('span', 'research-plan-kicker', 'DEEP RESEARCH'));
+    heading.appendChild(el('span', 'research-plan-title', 'Research Plan & Progress'));
+    toggle.appendChild(heading);
+    toggle.appendChild(el('span', 'research-plan-state', researchStageSummaryWeb(state)));
+    var chevron = el('span', 'research-plan-chevron', '▾');
+    chevron.setAttribute('aria-hidden', 'true');
+    toggle.appendChild(chevron);
+    card.appendChild(toggle);
+    var body = el('div', 'research-plan-body');
+    body.id = bodyId;
+    body.hidden = collapsed;
+    var fallbackStages = [
+      { id: 'planning', label: 'Planning queries' },
+      { id: 'gathering', label: 'Gathering sources' },
+      { id: 'cross_checking', label: 'Cross-checking' },
+      { id: 'writing', label: 'Writing report' }
+    ];
+    var stages = Array.isArray(state.stages) && state.stages.length ? state.stages : fallbackStages.map(function (stage) {
+      return { id: stage.id, label: stage.label, status: stage.id === state.current_stage ? 'active' : 'pending', detail: '' };
+    });
+    var stageList = el('ol', 'research-stages');
+    stages.forEach(function (stage) {
+      var item = el('li', 'research-stage is-' + (stage.status || 'pending'));
+      item.dataset.stage = stage.id || '';
+      var mark = el('span', 'research-stage-mark', stage.status === 'done' ? '✓' : stage.status === 'error' ? '!' : stage.status === 'active' ? '•' : '○');
+      mark.setAttribute('aria-hidden', 'true');
+      item.appendChild(mark);
+      var copy = el('span', 'research-stage-copy');
+      copy.appendChild(el('span', 'research-stage-label', stage.label || stage.id || 'Stage'));
+      var statusLabel = stage.status === 'done' ? 'Done' : stage.status === 'active' ? 'In progress' : stage.status === 'error' ? 'Stopped' : 'Waiting';
+      copy.appendChild(el('span', 'research-stage-detail', stage.detail || statusLabel));
+      item.appendChild(copy);
+      stageList.appendChild(item);
+    });
+    body.appendChild(stageList);
+    var queries = Array.isArray(state.queries) ? state.queries : [];
+    if (queries.length) {
+      var queryWrap = el('div', 'research-queries');
+      queryWrap.appendChild(el('span', 'research-subhead', 'Planned queries · ' + queries.length));
+      var queryList = el('ol', 'research-query-list');
+      queries.forEach(function (query) {
+        queryList.appendChild(el('li', 'research-query is-' + (query.status || 'pending'), query.text || ''));
+      });
+      queryWrap.appendChild(queryList);
+      body.appendChild(queryWrap);
+    }
+    var checks = Array.isArray(state.cross_checks) ? state.cross_checks : [];
+    if (checks.length) {
+      var checkWrap = el('div', 'research-checks-wrap');
+      checkWrap.appendChild(el('span', 'research-subhead', 'Cross-checks · ' + checks.length));
+      var checkList = el('ul', 'research-checks');
+      checks.forEach(function (check) {
+        var item = el('li', 'research-check is-' + (check.status || 'warn'));
+        item.appendChild(el('span', 'research-check-mark', check.status === 'pass' ? '✓' : check.status === 'corrected' ? '↻' : '!'));
+        var copy = el('span', 'research-check-copy');
+        copy.appendChild(el('span', 'research-check-label', check.label || 'Check'));
+        if (check.detail) copy.appendChild(el('span', 'research-check-detail', check.detail));
+        item.appendChild(copy);
+        checkList.appendChild(item);
+      });
+      checkWrap.appendChild(checkList);
+      body.appendChild(checkWrap);
+    }
+    var stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
+    var meta = el('div', 'research-plan-meta');
+    var sourceCount = Number(stats.sources) > 0 ? Number(stats.sources) : (Array.isArray(state.sources) ? state.sources.length : 0);
+    meta.appendChild(el('span', 'research-plan-chip', sourceCount + ' source' + (sourceCount === 1 ? '' : 's')));
+    if (Number(stats.findings) > 0) meta.appendChild(el('span', 'research-plan-chip', Number(stats.findings) + ' finding' + (Number(stats.findings) === 1 ? '' : 's')));
+    if (state.status === 'error' && state.error) meta.appendChild(el('span', 'research-plan-error', state.error));
+    body.appendChild(meta);
+    card.appendChild(body);
+    toggle.addEventListener('click', function () {
+      var nextCollapsed = !body.hidden;
+      body.hidden = nextCollapsed;
+      card.classList.toggle('is-collapsed', nextCollapsed);
+      toggle.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+      msg.researchCollapsed = nextCollapsed;
+      persistChats();
+    });
+    return card;
+  }
+  async function exportResearchReportWeb(report, format, button, status) {
+    var original = button.textContent;
+    button.disabled = true;
+    button.textContent = format === 'pptx' ? 'Building…' : 'Preparing…';
+    if (status) {
+      status.dataset.state = 'busy';
+      status.textContent = format === 'pptx' ? 'Building slides locally with PptxGenJS…' : format === 'pdf' ? 'Building PDF on this device…' : 'Preparing Markdown…';
+    }
+    try {
+      var mod = await loadResearchExportModuleWeb();
+      var bytes;
+      var filename;
+      var mime;
+      if (format === 'markdown') {
+        var markdown = mod.reportMarkdown(report) || '';
+        if (!markdown.trim()) throw new Error('The report has no Markdown text.');
+        bytes = new TextEncoder().encode(markdown);
+        filename = mod.researchFileName(report, 'md');
+        mime = 'text/markdown;charset=utf-8';
+      } else if (format === 'pdf') {
+        bytes = mod.buildResearchPdf(report);
+        filename = mod.researchFileName(report, 'pdf');
+        mime = 'application/pdf';
+      } else if (format === 'pptx') {
+        if (typeof window.PptxGenJS !== 'function') throw new Error('PptxGenJS did not load. Reload the page and try again.');
+        var built = await mod.buildResearchPptx(window.PptxGenJS, report, {});
+        bytes = built.bytes;
+        filename = built.fileName;
+        mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      } else {
+        throw new Error('Unknown export format.');
+      }
+      saveBlob(new Blob([bytes], { type: mime }), filename);
+      button.textContent = 'Saved';
+      if (status) {
+        status.dataset.state = 'ok';
+        status.textContent = 'Exported ' + filename;
+      }
+      window.setTimeout(function () { button.textContent = original; }, 1500);
+    } catch (error) {
+      button.textContent = original;
+      if (status) {
+        status.dataset.state = 'error';
+        status.textContent = 'Export failed: ' + (error && error.message ? error.message : 'Unknown error');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+  function buildResearchReportNode(msg) {
+    var report = normalizeResearchReportWeb(msg.report);
+    if (!report) return null;
+    var card = el('article', 'research-report');
+    card.dataset.researchReport = 'true';
+    var head = el('header', 'research-report-head');
+    head.appendChild(el('span', 'research-report-kicker', 'DEEP RESEARCH REPORT'));
+    head.appendChild(el('h3', 'research-report-title', report.title || 'Deep Research report'));
+    if (report.question) head.appendChild(el('p', 'research-report-question', report.question));
+    var exportRow = el('div', 'research-export-row');
+    exportRow.appendChild(el('span', 'research-export-label', 'Export Report'));
+    var status = el('span', 'research-export-status');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    [
+      { format: 'markdown', label: 'Markdown', title: 'Export this report as Markdown' },
+      { format: 'pdf', label: 'PDF', title: 'Export this report as a PDF on this device' },
+      { format: 'pptx', label: 'PPTX', title: 'Export this report as a slide deck with local PptxGenJS' }
+    ].forEach(function (item) {
+      var button = el('button', 'research-export-btn', item.label);
+      button.type = 'button';
+      button.dataset.format = item.format;
+      button.title = item.title;
+      button.setAttribute('aria-label', 'Export report to ' + item.label);
+      button.addEventListener('click', function () { exportResearchReportWeb(report, item.format, button, status); });
+      exportRow.appendChild(button);
+    });
+    exportRow.appendChild(status);
+    head.appendChild(exportRow);
+    card.appendChild(head);
+    var summarySection = el('section', 'research-section research-summary');
+    summarySection.appendChild(el('h4', '', 'Executive summary'));
+    var paragraphs = String(report.executive_summary || '').split(/\n\s*\n/).map(function (item) { return cleanText(item); }).filter(Boolean);
+    (paragraphs.length ? paragraphs : ['No summary was returned.']).forEach(function (paragraph) { summarySection.appendChild(el('p', '', paragraph)); });
+    card.appendChild(summarySection);
+    var findingsSection = el('section', 'research-section research-findings-section');
+    findingsSection.appendChild(el('h4', '', 'Key findings'));
+    var findings = Array.isArray(report.key_findings) ? report.key_findings : [];
+    var sourceById = {};
+    (Array.isArray(report.sources) ? report.sources : []).forEach(function (source, index) {
+      var id = Number(source.id) > 0 && Math.floor(Number(source.id)) === Number(source.id) ? Number(source.id) : index + 1;
+      sourceById[id] = source;
+    });
+    if (findings.length) {
+      var list = el('ol', 'research-findings');
+      findings.forEach(function (finding, index) {
+        var item = el('li', 'research-finding');
+        item.appendChild(el('span', 'research-finding-num', ('0' + (index + 1)).slice(-2)));
+        var findingBody = el('span', 'research-finding-body');
+        findingBody.appendChild(el('span', 'research-finding-text', finding.text || ''));
+        (Array.isArray(finding.citations) ? finding.citations : []).forEach(function (number) {
+          var id = Number(number);
+          var source = sourceById[id];
+          var url = source ? safeResearchUrlWeb(source.url) : '';
+          if (!source || !url) {
+            findingBody.appendChild(el('span', 'research-citation' + (source ? '' : ' is-missing'), '[' + id + ']'));
+            return;
+          }
+          var link = el('a', 'research-citation', '[' + id + ']');
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.title = 'Open source ' + id + ': ' + (source.title || source.domain || url);
+          findingBody.appendChild(link);
+        });
+        if (finding.confidence) findingBody.appendChild(el('span', 'research-confidence is-' + finding.confidence, finding.confidence + ' confidence'));
+        item.appendChild(findingBody);
+        list.appendChild(item);
+      });
+      findingsSection.appendChild(list);
+    } else {
+      findingsSection.appendChild(el('p', 'research-empty-note', 'No key findings were returned.'));
+    }
+    card.appendChild(findingsSection);
+    var tableSection = el('section', 'research-section research-table-section');
+    tableSection.appendChild(el('h4', '', 'Comparison table'));
+    var table = report.comparison_table && typeof report.comparison_table === 'object' ? report.comparison_table : {};
+    if (table.title && table.title !== 'Comparison table') tableSection.appendChild(el('p', 'research-table-title', table.title));
+    var columns = Array.isArray(table.columns) ? table.columns : [];
+    var rows = Array.isArray(table.rows) ? table.rows : [];
+    if (columns.length >= 2 && rows.length) {
+      var wrap = el('div', 'research-table-wrap');
+      var tableEl = document.createElement('table');
+      tableEl.className = 'research-table';
+      var thead = document.createElement('thead');
+      var headRow = document.createElement('tr');
+      columns.forEach(function (column) { var th = document.createElement('th'); th.scope = 'col'; th.textContent = column || ''; headRow.appendChild(th); });
+      thead.appendChild(headRow);
+      var tbody = document.createElement('tbody');
+      rows.forEach(function (row) {
+        var tr = document.createElement('tr');
+        columns.forEach(function (_, index) { tr.appendChild(el('td', '', Array.isArray(row) ? (row[index] || '') : '')); });
+        tbody.appendChild(tr);
+      });
+      tableEl.appendChild(thead);
+      tableEl.appendChild(tbody);
+      wrap.appendChild(tableEl);
+      tableSection.appendChild(wrap);
+    } else {
+      tableSection.appendChild(el('p', 'research-empty-note', 'No comparison table was returned.'));
+    }
+    card.appendChild(tableSection);
+    var sourcesSection = el('section', 'research-section research-sources-section');
+    sourcesSection.appendChild(el('h4', '', 'Sources'));
+    var sources = Array.isArray(report.sources) ? report.sources : [];
+    if (sources.length) {
+      var sourceList = el('ol', 'research-sources');
+      sources.forEach(function (source, index) {
+        var id = Number(source.id) > 0 && Math.floor(Number(source.id)) === Number(source.id) ? Number(source.id) : index + 1;
+        var item = el('li', 'research-source');
+        item.dataset.sourceId = String(id);
+        item.appendChild(el('span', 'research-source-num', '[' + id + ']'));
+        var sourceBody = el('span', 'research-source-body');
+        var url = safeResearchUrlWeb(source.url);
+        if (url) {
+          var link = el('a', 'research-source-title', source.title || url);
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          sourceBody.appendChild(link);
+        } else {
+          sourceBody.appendChild(el('span', 'research-source-title', source.title || 'Source'));
+        }
+        if (source.domain) sourceBody.appendChild(el('span', 'research-source-domain', source.domain));
+        if (source.snippet) sourceBody.appendChild(el('span', 'research-source-snippet', source.snippet));
+        item.appendChild(sourceBody);
+        sourceList.appendChild(item);
+      });
+      sourcesSection.appendChild(sourceList);
+    } else {
+      sourcesSection.appendChild(el('p', 'research-empty-note', 'No external source links were returned. Treat the findings as unverified leads.'));
+    }
+    card.appendChild(sourcesSection);
+    return card;
+  }
+
   function fillDoneMessage(body, msg) {
     var result = msg.result || {};
     if (msg.tool === 'python') {
@@ -8569,7 +9011,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       return;
     }
     if (msg.tool === 'research') {
-      body.appendChild(buildEyebrow('Research brief', msg.provider, messageRouteBadge(msg)));
+      body.appendChild(buildEyebrow('Deep Research', msg.provider, messageRouteBadge(msg)));
+      var donePlan = buildResearchPlanNode(msg);
+      if (donePlan) body.appendChild(donePlan);
+      var doneReport = buildResearchReportNode(msg);
+      if (doneReport) {
+        body.appendChild(doneReport);
+        return;
+      }
       var researchBody = el('div', 'msg-content md');
       renderMarkdownInto(researchBody, msg.text || (result.markdown || ''));
       if (!msg.text && !result.markdown) researchBody.appendChild(el('p', '', 'The job finished with an empty brief. Try a shorter question.'));
@@ -11002,6 +11451,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     msg.error = null;
     msg.notice = null;
     msg.elapsedMs = job.elapsed_ms;
+    var doneResearch = normalizeResearchStateWeb(job.research || result.research);
+    if (doneResearch) msg.research = doneResearch;
+    var doneReport = normalizeResearchReportWeb(result.report);
+    if (doneReport) msg.report = doneReport;
     if (job.route) {
       var doneTool = job.skill === 'web-design' ? 'web' : job.route;
       msg.tool = doneTool;
@@ -11070,6 +11523,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           msg.route = postedTool;
           refreshMessage(chat, msg, false);
         }
+        if (current && current.research) {
+          var postedResearch = normalizeResearchStateWeb(current.research);
+          if (postedResearch) {
+            msg.research = postedResearch;
+            msg.tool = 'research';
+            msg.route = 'research';
+            refreshMessage(chat, msg, false);
+          }
+        }
         persistChats();
       }
       var failures = 0;
@@ -11082,14 +11544,29 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           if (msg.artifactPatch) applyArtifactPatchFromMessage(chat, msg);
           return;
         }
-        if (current.status === 'error') throw new Error(current.error || 'The job failed.');
-        if (current.status === 'cancelled') throw new Error('The job was cancelled.');
+        var updateResearch = function (jobSnapshot) {
+          if (!jobSnapshot || !jobSnapshot.research) return;
+          var nextResearch = normalizeResearchStateWeb(jobSnapshot.research);
+          if (!nextResearch) return;
+          var before = msg.research ? JSON.stringify(msg.research) : '';
+          msg.research = nextResearch;
+          if (JSON.stringify(nextResearch) !== before) refreshMessage(chat, msg, false);
+        };
+        if (current.status === 'error') {
+          updateResearch(current);
+          throw new Error(current.error || 'The job failed.');
+        }
+        if (current.status === 'cancelled') {
+          updateResearch(current);
+          throw new Error('The job was cancelled.');
+        }
         if (Date.now() > deadline) throw new Error('The job took too long. Check the server and try again.');
         await waitFor(700, run);
         if (run.stopped || run.discard) throw stoppedError();
         try {
           current = await requestJSON('/api/chat/' + encodeURIComponent(msg.jobId), { cache: 'no-store' }, 20000, run);
           failures = 0;
+          if (current && current.research) updateResearch(current);
         } catch (pollError) {
           if (run.stopped || run.discard) throw stoppedError();
           if (/HTTP 404/.test(pollError.message || '')) {

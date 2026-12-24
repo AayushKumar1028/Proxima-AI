@@ -348,6 +348,149 @@
     };
   }
 
+  function normalizeResearchSources(list) {
+    var sources = [];
+    var seenIds = {};
+    (Array.isArray(list) ? list : []).slice(0, 12).forEach(function (item, index) {
+      if (!item || typeof item !== 'object') return;
+      var url = cleanLine(item.url || '', 600);
+      if (!/^https?:\/\//i.test(url)) return;
+      var numeric = Number(item.id);
+      var id = Number.isFinite(numeric) && numeric > 0 ? Math.floor(numeric) : index + 1;
+      if (seenIds[id]) id = sources.length + 1;
+      seenIds[id] = true;
+      sources.push({
+        id: id,
+        title: cleanLine(item.title || '', 180) || cleanLine(item.domain || '', 90) || ('Source ' + id),
+        url: url,
+        domain: cleanLine(item.domain || '', 90),
+        snippet: cleanLine(item.snippet || '', 320),
+        query: cleanLine(item.query || '', 160)
+      });
+    });
+    return sources;
+  }
+
+  function normalizeResearchState(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var stages = [];
+    (Array.isArray(raw.stages) ? raw.stages : []).slice(0, 4).forEach(function (stage) {
+      if (!stage || typeof stage !== 'object') return;
+      var id = cleanLine(stage.id || '', 32);
+      var label = cleanLine(stage.label || '', 80);
+      if (!id || !label) return;
+      stages.push({
+        id: id,
+        label: label,
+        status: ['pending', 'active', 'done', 'error'].indexOf(stage.status) !== -1 ? stage.status : 'pending',
+        detail: cleanLine(stage.detail || '', 300)
+      });
+    });
+    if (!stages.length) return null;
+    var queries = [];
+    (Array.isArray(raw.queries) ? raw.queries : []).slice(0, 6).forEach(function (query, index) {
+      if (!query || typeof query !== 'object') return;
+      var text = cleanLine(query.text || '', 220);
+      if (!text) return;
+      queries.push({
+        id: cleanLine(query.id || ('q' + (index + 1)), 16),
+        text: text,
+        status: ['pending', 'active', 'done'].indexOf(query.status) !== -1 ? query.status : 'pending'
+      });
+    });
+    var checks = [];
+    (Array.isArray(raw.cross_checks) ? raw.cross_checks : []).slice(0, 10).forEach(function (check, index) {
+      if (!check || typeof check !== 'object') return;
+      checks.push({
+        id: cleanLine(check.id || ('check-' + (index + 1)), 32),
+        label: cleanLine(check.label || 'Check', 80),
+        status: ['pass', 'warn', 'corrected'].indexOf(check.status) !== -1 ? check.status : 'warn',
+        detail: cleanLine(check.detail || '', 220)
+      });
+    });
+    var rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+    var stats = {};
+    ['queries_total', 'queries_done', 'sources', 'checks', 'findings', 'citations'].forEach(function (key) {
+      var value = Number(rawStats[key]);
+      stats[key] = Number.isFinite(value) && value > 0 ? Math.min(999, Math.floor(value)) : 0;
+    });
+    return {
+      mode: 'deep',
+      question: cleanLine(raw.question || '', 400),
+      status: ['running', 'done', 'error', 'cancelled'].indexOf(raw.status) !== -1 ? raw.status : 'running',
+      current_stage: cleanLine(raw.current_stage || 'planning', 32),
+      stages: stages,
+      queries: queries,
+      sources: normalizeResearchSources(raw.sources),
+      cross_checks: checks,
+      last_event: cleanLine(raw.last_event || '', 220),
+      error: raw.error ? cleanLine(raw.error, 240) : null,
+      stats: stats,
+      started_at: typeof raw.started_at === 'string' ? raw.started_at.slice(0, 40) : '',
+      updated_at: typeof raw.updated_at === 'string' ? raw.updated_at.slice(0, 40) : ''
+    };
+  }
+
+  function normalizeResearchReport(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var title = cleanLine(raw.title || '', 180);
+    var summary = cleanText(raw.executive_summary || '', 4000).trim();
+    var findings = [];
+    (Array.isArray(raw.key_findings) ? raw.key_findings : []).slice(0, 8).forEach(function (item) {
+      if (!item || typeof item !== 'object') return;
+      var text = cleanLine(item.text || item.finding || '', 600);
+      if (!text) return;
+      var citations = [];
+      (Array.isArray(item.citations) ? item.citations : []).slice(0, 12).forEach(function (value) {
+        var number = Number(value);
+        if (Number.isFinite(number) && number > 0 && number < 100) {
+          number = Math.floor(number);
+          if (citations.indexOf(number) === -1) citations.push(number);
+        }
+      });
+      var confidence = String(item.confidence || '').toLowerCase();
+      findings.push({
+        text: text,
+        citations: citations,
+        confidence: ['high', 'medium', 'low'].indexOf(confidence) !== -1 ? confidence : ''
+      });
+    });
+    var rawTable = raw.comparison_table && typeof raw.comparison_table === 'object' ? raw.comparison_table : {};
+    var columns = [];
+    (Array.isArray(rawTable.columns) ? rawTable.columns : []).slice(0, 4).forEach(function (cell) {
+      columns.push(cleanLine(cell, 80));
+    });
+    var rows = [];
+    (Array.isArray(rawTable.rows) ? rawTable.rows : []).slice(0, 6).forEach(function (row) {
+      if (!Array.isArray(row)) return;
+      var cells = [];
+      for (var index = 0; index < columns.length; index += 1) cells.push(cleanLine(row[index] || '', 240));
+      if (cells.some(Boolean)) rows.push(cells);
+    });
+    var comparison = columns.length >= 2 && rows.length
+      ? {
+          title: cleanLine(rawTable.title || 'Comparison table', 120) || 'Comparison table',
+          columns: columns,
+          rows: rows
+        }
+      : {
+          title: 'Comparison table',
+          columns: ['Aspect', 'What the research shows', 'Sources'],
+          rows: [['Summary', cleanLine(summary, 120) || 'See full report.', '—']]
+        };
+    if (!title && !summary && !findings.length) return null;
+    return {
+      title: title || 'Deep Research report',
+      question: cleanLine(raw.question || '', 400),
+      generated_at: cleanLine(raw.generated_at || '', 40),
+      executive_summary: summary || 'No summary was returned.',
+      key_findings: findings,
+      comparison_table: comparison,
+      sources: normalizeResearchSources(raw.sources),
+      word_count: Number.isFinite(Number(raw.word_count)) ? Math.max(0, Math.floor(Number(raw.word_count))) : 0
+    };
+  }
+
   function normalizeChatMessage(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.text !== 'string') return null;
     var message = {
@@ -370,6 +513,11 @@
     if (sources.length) message.sources = sources;
     var routing = normalizeRoutingMeta(raw.routing);
     if (routing) message.routing = routing;
+    var report = normalizeResearchReport(raw.report);
+    if (report) message.report = report;
+    var research = normalizeResearchState(raw.research);
+    if (research) message.research = research;
+    if (raw.researchCollapsed === true) message.researchCollapsed = true;
     return message;
   }
 
@@ -547,6 +695,8 @@
     createChatRecord: createChatRecord,
     normalizeChatMessage: normalizeChatMessage,
     normalizeRoutingMeta: normalizeRoutingMeta,
+    normalizeResearchState: normalizeResearchState,
+    normalizeResearchReport: normalizeResearchReport,
     normalizeChat: normalizeChat,
     buildProjectStore: buildProjectStore,
     parseProjectStore: parseProjectStore,

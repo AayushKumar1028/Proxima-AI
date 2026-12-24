@@ -23,6 +23,7 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 import { buildPptxBlob, pptxFileName, resolvePptxThemeKey } from "../../web/js/local-pptx.js";
+import { buildResearchPdf, buildResearchPptx, reportMarkdown, researchFileName } from "../../web/js/research-export.js";
 import { createPptxStudio } from "../../web/js/pptx-studio.js";
 import { mountSiteGallery, openSiteStudio } from "../../web/js/site-studio.js";
 import {
@@ -6318,6 +6319,11 @@ function loadChatCache() {
         };
         const routing = extractAssistantRouting(item, null);
         if (routing) message.routing = routing;
+        const research = SpacesLib && SpacesLib.normalizeResearchState ? SpacesLib.normalizeResearchState(item.research) : null;
+        if (research) message.research = research;
+        const report = SpacesLib && SpacesLib.normalizeResearchReport ? SpacesLib.normalizeResearchReport(item.report) : null;
+        if (report) message.report = report;
+        if (item.researchCollapsed === true) message.researchCollapsed = true;
         return message;
       });
   } catch {
@@ -6399,6 +6405,10 @@ function assistantMessageFromDone(done, knowledgeResults = []) {
   };
   const routing = extractAssistantRouting(done, resultObj);
   if (routing) assistantMessage.routing = routing;
+  const research = SpacesLib && SpacesLib.normalizeResearchState ? SpacesLib.normalizeResearchState(done && done.research) : null;
+  if (research) assistantMessage.research = research;
+  const report = SpacesLib && SpacesLib.normalizeResearchReport ? SpacesLib.normalizeResearchReport(resultObj.report) : null;
+  if (report) assistantMessage.report = report;
   if (knowledgeShelf) {
     const sources = knowledgeShelf.sourcesForMessage(resultObj.knowledge_sources, knowledgeResults);
     if (sources.length) assistantMessage.sources = sources;
@@ -6650,7 +6660,372 @@ async function retryAssistantMessage(messageIndex, providerId, providerLabelText
   }
 }
 
-function renderChat() {
+/* ---- Deep Research Mode (/research) --------------------------------------- */
+
+function researchStageSummary(state) {
+  const stages = Array.isArray(state.stages) ? state.stages : [];
+  const total = stages.length || 4;
+  if (state.status === "done") return "Report ready";
+  if (state.status === "error") return "Research stopped";
+  if (state.status === "cancelled") return "Research cancelled";
+  const activeIndex = stages.findIndex((stage) => stage.status === "active");
+  const currentStage = activeIndex >= 0 ? stages[activeIndex] : stages.find((stage) => stage.id === state.current_stage);
+  const doneCount = stages.filter((stage) => stage.status === "done").length;
+  const label = currentStage ? currentStage.label : "Working";
+  return `${label} · ${doneCount}/${total} stages`;
+}
+
+function buildResearchPlanCard(message, state, messageIndex) {
+  const card = htmlEl("section", "research-plan");
+  card.dataset.status = state.status || "running";
+  card.dataset.stage = state.current_stage || "planning";
+  const collapsed = message.researchCollapsed === true;
+  if (collapsed) card.classList.add("is-collapsed");
+  const toggle = htmlEl("button", "research-plan-toggle");
+  toggle.type = "button";
+  toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  const bodyId = `research-plan-body-${messageIndex}`;
+  toggle.setAttribute("aria-controls", bodyId);
+  toggle.appendChild(htmlEl("span", "research-plan-spark", "✦"));
+  const heading = htmlEl("span", "research-plan-heading");
+  heading.appendChild(htmlEl("span", "research-plan-kicker", "DEEP RESEARCH"));
+  heading.appendChild(htmlEl("span", "research-plan-title", "Research Plan & Progress"));
+  toggle.appendChild(heading);
+  toggle.appendChild(htmlEl("span", "research-plan-state", researchStageSummary(state)));
+  const chevron = htmlEl("span", "research-plan-chevron", "▾");
+  chevron.setAttribute("aria-hidden", "true");
+  toggle.appendChild(chevron);
+  card.appendChild(toggle);
+
+  const body = htmlEl("div", "research-plan-body");
+  body.id = bodyId;
+  body.hidden = collapsed;
+  const stageFallback = [
+    { id: "planning", label: "Planning queries" },
+    { id: "gathering", label: "Gathering sources" },
+    { id: "cross_checking", label: "Cross-checking" },
+    { id: "writing", label: "Writing report" },
+  ];
+  const stages = Array.isArray(state.stages) && state.stages.length
+    ? state.stages
+    : stageFallback.map((stage) => ({
+        ...stage,
+        status: stage.id === state.current_stage ? "active" : "pending",
+        detail: "",
+      }));
+  const stageList = htmlEl("ol", "research-stages");
+  stages.forEach((stage) => {
+    const item = htmlEl("li", `research-stage is-${stage.status || "pending"}`);
+    item.dataset.stage = stage.id || "";
+    const mark = htmlEl("span", "research-stage-mark");
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = stage.status === "done" ? "✓" : stage.status === "error" ? "!" : stage.status === "active" ? "•" : "○";
+    item.appendChild(mark);
+    const copy = htmlEl("span", "research-stage-copy");
+    copy.appendChild(htmlEl("span", "research-stage-label", stage.label || stage.id || "Stage"));
+    const statusLabel = stage.status === "done" ? "Done" : stage.status === "active" ? "In progress" : stage.status === "error" ? "Stopped" : "Waiting";
+    const detail = stage.detail ? `${stage.detail}` : statusLabel;
+    copy.appendChild(htmlEl("span", "research-stage-detail", detail));
+    item.appendChild(copy);
+    stageList.appendChild(item);
+  });
+  body.appendChild(stageList);
+
+  const queries = Array.isArray(state.queries) ? state.queries : [];
+  if (queries.length) {
+    const queryWrap = htmlEl("div", "research-queries");
+    queryWrap.appendChild(htmlEl("span", "research-subhead", `Planned queries · ${queries.length}`));
+    const queryList = htmlEl("ol", "research-query-list");
+    queries.forEach((query) => {
+      const item = htmlEl("li", `research-query is-${query.status || "pending"}`);
+      item.textContent = query.text || "";
+      queryList.appendChild(item);
+    });
+    queryWrap.appendChild(queryList);
+    body.appendChild(queryWrap);
+  }
+
+  const checks = Array.isArray(state.cross_checks) ? state.cross_checks : [];
+  if (checks.length) {
+    const checkWrap = htmlEl("div", "research-checks-wrap");
+    checkWrap.appendChild(htmlEl("span", "research-subhead", `Cross-checks · ${checks.length}`));
+    const checkList = htmlEl("ul", "research-checks");
+    checks.forEach((check) => {
+      const item = htmlEl("li", `research-check is-${check.status || "warn"}`);
+      item.appendChild(htmlEl("span", "research-check-mark", check.status === "pass" ? "✓" : check.status === "corrected" ? "↻" : "!"));
+      const copy = htmlEl("span", "research-check-copy");
+      copy.appendChild(htmlEl("span", "research-check-label", check.label || "Check"));
+      if (check.detail) copy.appendChild(htmlEl("span", "research-check-detail", check.detail));
+      item.appendChild(copy);
+      checkList.appendChild(item);
+    });
+    checkWrap.appendChild(checkList);
+    body.appendChild(checkWrap);
+  }
+
+  const stats = state.stats && typeof state.stats === "object" ? state.stats : {};
+  const meta = htmlEl("div", "research-plan-meta");
+  const sourceCount = Number.isFinite(Number(stats.sources)) && Number(stats.sources) > 0
+    ? Number(stats.sources)
+    : Array.isArray(state.sources) ? state.sources.length : 0;
+  meta.appendChild(htmlEl("span", "research-plan-chip", `${sourceCount} source${sourceCount === 1 ? "" : "s"}`));
+  if (Number(stats.findings) > 0) meta.appendChild(htmlEl("span", "research-plan-chip", `${Number(stats.findings)} finding${Number(stats.findings) === 1 ? "" : "s"}`));
+  if (state.status === "error" && state.error) meta.appendChild(htmlEl("span", "research-plan-error", state.error));
+  body.appendChild(meta);
+  card.appendChild(body);
+
+  toggle.addEventListener("click", () => {
+    const nextCollapsed = !body.hidden;
+    body.hidden = nextCollapsed;
+    card.classList.toggle("is-collapsed", nextCollapsed);
+    toggle.setAttribute("aria-expanded", nextCollapsed ? "false" : "true");
+    message.researchCollapsed = nextCollapsed;
+    if (typeof persistChatCache === "function") persistChatCache();
+  });
+  return card;
+}
+
+function safeResearchUrl(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+  } catch {
+    /* not a valid link */
+  }
+  return "";
+}
+
+function buildResearchCitationLink(source, number) {
+  if (!source) return htmlEl("span", "research-citation is-missing", `[${number}]`);
+  const url = safeResearchUrl(source.url);
+  if (!url) return htmlEl("span", "research-citation", `[${number}]`);
+  const link = htmlEl("a", "research-citation", `[${number}]`);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = `Open source ${number}: ${source.title || source.domain || url}`;
+  link.setAttribute("aria-label", `Open source ${number}: ${source.title || source.domain || url}`);
+  return link;
+}
+
+async function saveResearchExportBytes(filename, bytes, mime, label) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+  if (window.__TAURI_INTERNALS__) {
+    const target = await saveBytesWithDialog(filename, data, label);
+    if (!target) throw new Error("Save cancelled.");
+    return target;
+  }
+  downloadBytesInBrowser(filename, data, mime);
+  return filename;
+}
+
+async function exportResearchReport(report, format, button, status) {
+  if (!report) return;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = format === "pptx" ? "Building…" : "Preparing…";
+  if (status) {
+    status.dataset.state = "busy";
+    status.textContent =
+      format === "pptx"
+        ? "Building slides locally with PptxGenJS…"
+        : format === "pdf"
+          ? "Building PDF on this device…"
+          : "Preparing Markdown…";
+  }
+  try {
+    let bytes;
+    let filename;
+    let mime;
+    let label;
+    if (format === "markdown") {
+      const markdown = reportMarkdown(report) || "";
+      if (!markdown.trim()) throw new Error("The report has no Markdown text.");
+      bytes = new TextEncoder().encode(markdown);
+      filename = researchFileName(report, "md");
+      mime = "text/markdown; charset=utf-8";
+      label = "Markdown report";
+    } else if (format === "pdf") {
+      bytes = buildResearchPdf(report);
+      filename = researchFileName(report, "pdf");
+      mime = "application/pdf";
+      label = "PDF report";
+    } else if (format === "pptx") {
+      const PptxGenJS = await loadPptxGenJS();
+      const built = await buildResearchPptx(PptxGenJS, report, {});
+      bytes = built.bytes;
+      filename = built.fileName;
+      mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+      label = "PowerPoint presentation";
+    } else {
+      throw new Error("Unknown export format.");
+    }
+    await saveResearchExportBytes(filename, bytes, mime, label);
+    button.textContent = "Saved";
+    if (status) {
+      status.dataset.state = "ok";
+      status.textContent = `Exported ${filename}`;
+    }
+    setTimeout(() => {
+      try {
+        if (button.isConnected) button.textContent = original;
+      } catch {
+        /* optional */
+      }
+    }, 1500);
+  } catch (error) {
+    button.textContent = original;
+    if (status) {
+      const cancelled = /cancelled/i.test(String(error && error.message ? error.message : error));
+      status.dataset.state = cancelled ? "info" : "error";
+      status.textContent = cancelled ? "Export cancelled." : `Export failed: ${errorText(error)}`;
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function buildResearchReportCard(message, report) {
+  const card = htmlEl("article", "research-report");
+  card.dataset.researchReport = "true";
+  const head = htmlEl("header", "research-report-head");
+  head.appendChild(htmlEl("span", "research-report-kicker", "DEEP RESEARCH REPORT"));
+  head.appendChild(htmlEl("h3", "research-report-title", report.title || "Deep Research report"));
+  if (report.question) head.appendChild(htmlEl("p", "research-report-question", report.question));
+  const exportRow = htmlEl("div", "research-export-row");
+  exportRow.appendChild(htmlEl("span", "research-export-label", "Export Report"));
+  const status = htmlEl("span", "research-export-status");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  [
+    { format: "markdown", label: "Markdown", title: "Export this report as Markdown" },
+    { format: "pdf", label: "PDF", title: "Export this report as a PDF on this device" },
+    { format: "pptx", label: "PPTX", title: "Export this report as a slide deck with local PptxGenJS" },
+  ].forEach((item) => {
+    const button = htmlEl("button", "research-export-btn", item.label);
+    button.type = "button";
+    button.dataset.format = item.format;
+    button.title = item.title;
+    button.setAttribute("aria-label", `Export report to ${item.label}`);
+    button.addEventListener("click", () => exportResearchReport(report, item.format, button, status));
+    exportRow.appendChild(button);
+  });
+  exportRow.appendChild(status);
+  head.appendChild(exportRow);
+  card.appendChild(head);
+
+  const summarySection = htmlEl("section", "research-section research-summary");
+  summarySection.appendChild(htmlEl("h4", "", "Executive summary"));
+  const paragraphs = String(report.executive_summary || "").split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
+  (paragraphs.length ? paragraphs : ["No summary was returned."]).forEach((paragraph) => {
+    summarySection.appendChild(htmlEl("p", "", paragraph));
+  });
+  card.appendChild(summarySection);
+
+  const findingsSection = htmlEl("section", "research-section research-findings-section");
+  findingsSection.appendChild(htmlEl("h4", "", "Key findings"));
+  const findings = Array.isArray(report.key_findings) ? report.key_findings : [];
+  const sourceById = new Map();
+  (Array.isArray(report.sources) ? report.sources : []).forEach((source, index) => {
+    const id = Number.isInteger(Number(source.id)) && Number(source.id) > 0 ? Number(source.id) : index + 1;
+    sourceById.set(id, source);
+  });
+  if (findings.length) {
+    const list = htmlEl("ol", "research-findings");
+    findings.forEach((finding, index) => {
+      const item = htmlEl("li", "research-finding");
+      item.appendChild(htmlEl("span", "research-finding-num", String(index + 1).padStart(2, "0")));
+      const body = htmlEl("span", "research-finding-body");
+      body.appendChild(htmlEl("span", "research-finding-text", finding.text || ""));
+      const citations = Array.isArray(finding.citations) ? finding.citations : [];
+      citations.forEach((number) => {
+        const id = Number(number);
+        body.appendChild(buildResearchCitationLink(sourceById.get(id), id));
+      });
+      if (finding.confidence) {
+        body.appendChild(htmlEl("span", `research-confidence is-${finding.confidence}`, `${finding.confidence} confidence`));
+      }
+      item.appendChild(body);
+      list.appendChild(item);
+    });
+    findingsSection.appendChild(list);
+  } else {
+    findingsSection.appendChild(htmlEl("p", "research-empty-note", "No key findings were returned."));
+  }
+  card.appendChild(findingsSection);
+
+  const tableSection = htmlEl("section", "research-section research-table-section");
+  tableSection.appendChild(htmlEl("h4", "", "Comparison table"));
+  const table = report.comparison_table && typeof report.comparison_table === "object" ? report.comparison_table : {};
+  if (table.title && table.title !== "Comparison table") tableSection.appendChild(htmlEl("p", "research-table-title", table.title));
+  const columns = Array.isArray(table.columns) ? table.columns : [];
+  const rows = Array.isArray(table.rows) ? table.rows : [];
+  if (columns.length >= 2 && rows.length) {
+    const wrap = htmlEl("div", "research-table-wrap");
+    const tableEl = document.createElement("table");
+    tableEl.className = "research-table";
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    columns.forEach((column) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = column || "";
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    const tbody = document.createElement("tbody");
+    rows.forEach((row) => {
+      const tr = document.createElement("tr");
+      columns.forEach((_, index) => {
+        const td = document.createElement("td");
+        td.textContent = Array.isArray(row) ? row[index] || "" : "";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tableEl.append(thead, tbody);
+    wrap.appendChild(tableEl);
+    tableSection.appendChild(wrap);
+  } else {
+    tableSection.appendChild(htmlEl("p", "research-empty-note", "No comparison table was returned."));
+  }
+  card.appendChild(tableSection);
+
+  const sourcesSection = htmlEl("section", "research-section research-sources-section");
+  sourcesSection.appendChild(htmlEl("h4", "", "Sources"));
+  const sources = Array.isArray(report.sources) ? report.sources : [];
+  if (sources.length) {
+    const list = htmlEl("ol", "research-sources");
+    sources.forEach((source, index) => {
+      const id = Number.isInteger(Number(source.id)) && Number(source.id) > 0 ? Number(source.id) : index + 1;
+      const item = htmlEl("li", "research-source");
+      item.dataset.sourceId = String(id);
+      item.appendChild(htmlEl("span", "research-source-num", `[${id}]`));
+      const body = htmlEl("span", "research-source-body");
+      const url = safeResearchUrl(source.url);
+      if (url) {
+        const link = htmlEl("a", "research-source-title", source.title || url);
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        body.appendChild(link);
+      } else {
+        body.appendChild(htmlEl("span", "research-source-title", source.title || "Source"));
+      }
+      if (source.domain) body.appendChild(htmlEl("span", "research-source-domain", source.domain));
+      if (source.snippet) body.appendChild(htmlEl("span", "research-source-snippet", source.snippet));
+      item.appendChild(body);
+      list.appendChild(item);
+    });
+    sourcesSection.appendChild(list);
+  } else {
+    sourcesSection.appendChild(htmlEl("p", "research-empty-note", "No external source links were returned. Treat the findings as unverified leads."));
+  }
+  card.appendChild(sourcesSection);
+  return card;
+}
+
+function renderChat(options = {}) {
   if (!dom.chatThread) return;
   closeRetryMenus();
   chatPptxControllers.forEach((studio) => {
@@ -6681,23 +7056,38 @@ function renderChat() {
     } else {
       const routeBar = buildRoutingBar(message, messageIndex);
       if (routeBar) bubble.appendChild(routeBar);
+      const researchState =
+        SpacesLib && SpacesLib.normalizeResearchState ? SpacesLib.normalizeResearchState(message.research) : null;
+      const report =
+        SpacesLib && SpacesLib.normalizeResearchReport ? SpacesLib.normalizeResearchReport(message.report) : null;
+      if (researchState) bubble.appendChild(buildResearchPlanCard(message, researchState, messageIndex));
       const meta = htmlEl("div", "chat-meta");
-      meta.appendChild(htmlEl("span", "chat-badge", message.badge || "PROXIMA · ROUTE"));
+      meta.appendChild(
+        htmlEl("span", "chat-badge", message.badge || (researchState && message.pending ? "DEEP RESEARCH" : "PROXIMA · ROUTE")),
+      );
       const provider = providerLabel(message.provider);
       if (provider) meta.appendChild(htmlEl("span", "", provider));
-      const copy = htmlEl("button", "chat-copy", "Copy");
-      copy.type = "button";
-      copy.addEventListener("click", async () => {
-        const ok = await copyText(message.text);
-        copy.textContent = ok ? "Copied" : "Copy failed";
-        clearTimeout(copy.__copyTimer);
-        copy.__copyTimer = setTimeout(() => {
-          copy.textContent = "Copy";
-        }, 1400);
-      });
-      meta.appendChild(copy);
+      if (!message.pending) {
+        const copy = htmlEl("button", "chat-copy", "Copy");
+        copy.type = "button";
+        copy.addEventListener("click", async () => {
+          const ok = await copyText(message.text);
+          copy.textContent = ok ? "Copied" : "Copy failed";
+          clearTimeout(copy.__copyTimer);
+          copy.__copyTimer = setTimeout(() => {
+            copy.textContent = "Copy";
+          }, 1400);
+        });
+        meta.appendChild(copy);
+      }
       bubble.appendChild(meta);
-      if (knowledgeShelf) knowledgeShelf.renderReply(bubble, message);
+      if (report) {
+        bubble.appendChild(buildResearchReportCard(message, report));
+      } else if (message.pending && researchState) {
+        bubble.appendChild(
+          htmlEl("p", "research-pending-note", "The structured report will appear here when all four stages finish."),
+        );
+      } else if (knowledgeShelf) knowledgeShelf.renderReply(bubble, message);
       else bubble.appendChild(htmlEl("pre", "chat-reply-text", message.text));
       const artifacts = Array.isArray(message.artifacts) ? message.artifacts : [];
       const scadArtifact = artifacts.find((artifact) => artifact && /\.scad$/i.test(artifact.name || ""));
@@ -6726,7 +7116,12 @@ function renderChat() {
     dom.chatThread.appendChild(bubble);
   });
   if (arenaMode) arenaMode.mount(dom.chatThread);
-  dom.chatThread.scrollTop = dom.chatThread.scrollHeight;
+  if (options && options.preserveScroll) {
+    const top = Number.isFinite(options.scrollTop) ? options.scrollTop : dom.chatThread.scrollTop;
+    dom.chatThread.scrollTop = Math.max(0, top);
+  } else {
+    dom.chatThread.scrollTop = dom.chatThread.scrollHeight;
+  }
 }
 
 function extractScadFromText(text) {
@@ -7102,15 +7497,30 @@ async function saveChatArtifact(artifact, button) {
   }
 }
 
-async function pollChatJob(jobId) {
+async function pollChatJob(jobId, onUpdate = null) {
   const started = Date.now();
   while (Date.now() - started < 360000) {
     await new Promise((resolve) => setTimeout(resolve, 600));
     const response = await apiFetch(`/api/chat/${encodeURIComponent(jobId)}`, { cache: "no-store" }, 30000);
     const data = await response.json();
+    if (typeof onUpdate === "function") {
+      try {
+        onUpdate(data);
+      } catch {
+        /* live progress updates must never stop polling */
+      }
+    }
     if (data.status === "done") return data;
-    if (data.status === "error") throw new Error(data.error || "The chat job failed on the backend.");
-    if (data.status === "cancelled") throw new Error("The chat job was cancelled.");
+    if (data.status === "error") {
+      const failed = new Error(data.error || "The chat job failed on the backend.");
+      failed.job = data;
+      throw failed;
+    }
+    if (data.status === "cancelled") {
+      const cancelled = new Error("The chat job was cancelled.");
+      cancelled.job = data;
+      throw cancelled;
+    }
   }
   throw new Error("The chat job took too long. Check the backend log.");
 }
@@ -7261,10 +7671,12 @@ async function handleChatSubmit(event) {
   sentAttachments.forEach(releaseChatAttachment);
   chatComposerStatus("", "info", 0);
   state.chat.busy = true;
-  setBusy(dom.chatSend, true, "Working…");
+  setBusy(dom.chatSend, true, /^\/research\b/i.test(prompt) ? "Researching…" : "Working…");
   persistChatCache();
   renderChat();
   let knowledgeResults = [];
+  let pendingResearch = null;
+  let scrollToReport = false;
   try {
     if (knowledgeShelf) {
       await knowledgeShelf.ensureLoaded().catch(() => {});
@@ -7298,18 +7710,90 @@ async function handleChatSubmit(event) {
       30000,
     );
     const job = await response.json();
-    const done = await pollChatJob(job.job_id);
+    if (job && job.research) {
+      pendingResearch = {
+        role: "assistant",
+        text: "Research in progress…",
+        badge: job.route_badge || "DEEP RESEARCH",
+        provider: job.provider || "",
+        artifacts: [],
+        pending: true,
+        research: SpacesLib.normalizeResearchState(job.research),
+        report: null,
+      };
+      state.chat.messages.push(pendingResearch);
+      renderChat();
+      chatComposerStatus("Deep research is running. Watch the plan card for live progress.", "info", 0);
+    }
+    const done = await pollChatJob(
+      job.job_id,
+      pendingResearch
+        ? (snapshot) => {
+            if (!snapshot || !snapshot.research) return;
+            const normalized = SpacesLib.normalizeResearchState(snapshot.research);
+            if (!normalized) return;
+            pendingResearch.research = normalized;
+            if (state.chat.messages.includes(pendingResearch)) {
+              const threadTop = dom.chatThread ? dom.chatThread.scrollTop : 0;
+              renderChat({ preserveScroll: true, scrollTop: threadTop });
+            }
+          }
+        : null,
+    );
     const assistantMessage = assistantMessageFromDone(done, knowledgeResults);
-    state.chat.messages.push(assistantMessage);
+    if (pendingResearch) {
+      if (pendingResearch.researchCollapsed === true) assistantMessage.researchCollapsed = true;
+      scrollToReport = Boolean(assistantMessage.report);
+      const pendingIndex = state.chat.messages.indexOf(pendingResearch);
+      if (pendingIndex >= 0) state.chat.messages[pendingIndex] = assistantMessage;
+      else state.chat.messages.push(assistantMessage);
+      chatComposerStatus("Deep research report ready.", "ok", 5000);
+    } else {
+      state.chat.messages.push(assistantMessage);
+    }
     persistChatCache();
     notifyBackgroundJobFinished(prompt, done).catch(() => {});
   } catch (error) {
-    state.chat.messages.push({ role: "assistant", text: errorText(error), error: true });
+    if (pendingResearch) {
+      const detail = errorText(error);
+      const failedJob = error && error.job && typeof error.job === "object" ? error.job : null;
+      const failedResearch =
+        failedJob && failedJob.research && SpacesLib && SpacesLib.normalizeResearchState
+          ? SpacesLib.normalizeResearchState(failedJob.research)
+          : null;
+      if (failedResearch && failedResearch.status !== "running") {
+        pendingResearch.research = failedResearch;
+      } else if (pendingResearch.research) {
+        const cancelled = /cancel/i.test(detail);
+        pendingResearch.research = {
+          ...pendingResearch.research,
+          status: cancelled ? "cancelled" : "error",
+          error: detail,
+          stages: pendingResearch.research.stages.map((stage) =>
+            stage.status === "active" ? { ...stage, status: "error", detail } : stage,
+          ),
+        };
+      }
+      pendingResearch.pending = false;
+      pendingResearch.error = true;
+      pendingResearch.text = detail;
+      chatComposerStatus("Deep research stopped.", "error", 5000);
+    } else {
+      state.chat.messages.push({ role: "assistant", text: errorText(error), error: true });
+    }
     persistChatCache();
   } finally {
     state.chat.busy = false;
     setBusy(dom.chatSend, false);
     renderChat();
+    if (scrollToReport && dom.chatThread) {
+      const reports = dom.chatThread.querySelectorAll(".research-report");
+      const latest = reports[reports.length - 1];
+      if (latest) {
+        const top = latest.getBoundingClientRect().top - dom.chatThread.getBoundingClientRect().top + dom.chatThread.scrollTop;
+        dom.chatThread.scrollTop = Math.max(0, top - 8);
+      }
+    }
     dom.chatInput.focus();
   }
 }

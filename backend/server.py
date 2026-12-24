@@ -34,7 +34,7 @@ from functools import lru_cache
 from email import policy as email_policy
 from email.parser import BytesParser
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Callable, Literal
 
 import httpx
 from dotenv import load_dotenv
@@ -54,6 +54,7 @@ except ImportError:  # pragma: no cover - optional dependency
 
 import ai_context
 import arena
+import deep_research
 import document_rag
 import local_ai
 import orchestrator
@@ -883,6 +884,7 @@ _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/providers/[^/]+/login$"), "/api/providers/{provider_id}/login"),
     (re.compile(r"^/api/workers/[^/]+/login$"), "/api/workers/{provider_id}/login"),
     (re.compile(r"^/api/providers/[^/]+$"), "/api/providers/{provider_id}"),
+    (re.compile(r"^/api/routing/intents/(?!reset$)[^/]+$"), "/api/routing/intents/{intent}"),
     (re.compile(r"^/api/routing/[^/]+$"), "/api/routing/{category}"),
     (re.compile(r"^/api/skills/[^/]+$"), "/api/skills/{name}"),
     (re.compile(r"^/api/mcp/[^/]+$"), "/api/mcp/{name}"),
@@ -5398,7 +5400,11 @@ def _plan_chat(
         params = _research_params(body)
         if len(_clean_text(params["query"])) < 2:
             raise HTTPException(status_code=422, detail="Add a question for the research brief.")
-        return {"route": "research", "params": params}
+        return {
+            "route": "research",
+            "params": params,
+            "deep": bool(slash and slash.get("command") == "research"),
+        }
     if route == "python":
         return {"route": "python", "params": _python_params(body)}
     if route == "web":
@@ -5817,6 +5823,199 @@ async def _execute_research_brief(
     return RouteOutcome(payload, [artifact], result.provider, badge)
 
 
+async def _execute_deep_research(
+    query: str,
+    mode: str,
+    *,
+    progress: Callable[[dict[str, Any]], None] | None = None,
+    attachment_context: str = "",
+    local_skills_context: str = "",
+    preferred_target: str | None = None,
+    project_context: str = "",
+    knowledge_context: str = "",
+) -> RouteOutcome:
+    """Run /research as a transparent plan -> gather -> cross-check -> report workflow."""
+    queries = deep_research.build_queries(query)
+    state = deep_research.initial_state(query, queries)
+
+    def emit(event: dict[str, Any]) -> dict[str, Any]:
+        nonlocal state
+        state = deep_research.apply_event(state, event)
+        if progress is not None:
+            try:
+                progress(event)
+            except Exception:  # noqa: BLE001 - progress updates must never break research
+                LOG.debug("Deep research progress callback failed", exc_info=True)
+        return state
+
+    async def run_stage(prompt_text: str) -> tuple[str, dict[str, Any]]:
+        if mode == "desktop":
+            orch = await orchestrator.orchestrate(
+                prompt_text,
+                route="research",
+                task_type="research",
+                skill=RESEARCH_SKILL,
+                context_message=query,
+                memory_block=_memory_block(),
+                extra_context=local_skills_context,
+                project_context=project_context,
+                knowledge_context=knowledge_context,
+                expect_json=True,
+                validate=deep_research.require_json_object,
+                preferred_target=preferred_target,
+            )
+            return orch.final, {
+                "provider": orch.provider,
+                "target": orch.target or orch.provider,
+                "model": orch.model,
+                "badge": orch.badge,
+                "route_badge": orch.route_badge or orch.badge,
+                "category": orch.category or "research",
+                "draft": orch.draft,
+                "qa": orch.qa,
+                "task_type": orch.task_type,
+                "mode": "desktop",
+            }
+        result = await _web_generate(
+            prompt_text,
+            message=query,
+            route="research",
+            skill=RESEARCH_SKILL,
+            expect_json=True,
+            extra_context=local_skills_context,
+            project_context=project_context,
+            knowledge_context=knowledge_context,
+        )
+        badge = _local_badge(result.provider)
+        return result.text, {
+            "provider": result.provider,
+            "target": result.provider,
+            "model": "",
+            "badge": badge,
+            "route_badge": badge,
+            "category": "research",
+            "draft": result.text,
+            "qa": {},
+            "task_type": "research",
+            "mode": "web",
+        }
+
+    emit({"type": "queries", "queries": queries, "detail": f"Planned {len(queries)} focused queries."})
+    emit({"type": "stage", "stage": "planning", "status": "done", "detail": f"Planned {len(queries)} focused queries."})
+    emit(
+        {
+            "type": "stage",
+            "stage": "gathering",
+            "status": "active",
+            "detail": f"Searching for evidence across {len(queries)} planned queries.",
+        }
+    )
+    emit({"type": "queries_status", "status": "active"})
+    gather_prompt = deep_research.build_gather_prompt(query, queries, attachment_context)
+    gather_text, _gather_meta = await run_stage(gather_prompt)
+    gathered = deep_research.parse_gather(gather_text, queries)
+    gather_sources = gathered["sources"]
+    gather_notes = gathered["notes"]
+    emit({"type": "queries_status", "status": "done"})
+    emit({"type": "sources", "sources": gather_sources, "detail": f"Found {len(gather_sources)} source link(s)."})
+    emit(
+        {
+            "type": "stage",
+            "stage": "gathering",
+            "status": "done",
+            "detail": f"Gathered {len(gather_sources)} source link(s) and {len(gather_notes)} evidence note(s).",
+        }
+    )
+
+    emit(
+        {
+            "type": "stage",
+            "stage": "cross_checking",
+            "status": "active",
+            "detail": "Checking source links, citation coverage, and query evidence.",
+        }
+    )
+    gather_checks = deep_research.cross_check_gather(gather_sources, gather_notes, queries)
+    warn_count = sum(1 for check in gather_checks if check.get("status") == "warn")
+    check_detail = (
+        f"{len(gather_checks) - warn_count} of {len(gather_checks)} checks passed."
+        if warn_count
+        else f"All {len(gather_checks)} evidence checks passed."
+    )
+    if warn_count:
+        check_detail += f" {warn_count} warning{'s' if warn_count != 1 else ''} noted."
+    emit({"type": "cross_checks", "checks": gather_checks, "detail": check_detail})
+    emit({"type": "stage", "stage": "cross_checking", "status": "done", "detail": check_detail})
+
+    emit(
+        {
+            "type": "stage",
+            "stage": "writing",
+            "status": "active",
+            "detail": "Drafting the executive summary, key findings, and comparison table.",
+        }
+    )
+    writer_prompt = deep_research.build_writer_prompt(
+        query, queries, gather_sources, gather_notes, gather_checks, attachment_context
+    )
+    writer_text, writer_meta = await run_stage(writer_prompt)
+    report, audit = deep_research.build_report(
+        writer_text,
+        query,
+        queries,
+        gather_sources=gather_sources,
+        gather_notes=gather_notes,
+    )
+    final_checks = deep_research.cross_check_report(report, audit, checks=gather_checks)
+    report["cross_checks"] = final_checks
+    emit({"type": "sources", "sources": report["sources"]})
+    emit({"type": "cross_checks", "checks": final_checks})
+    findings = report["key_findings"]
+    citation_count = sum(len(item.get("citations", [])) for item in findings)
+    write_detail = f"Wrote {len(findings)} key finding(s) with {len(report['sources'])} source(s)."
+    emit({"type": "stage", "stage": "writing", "status": "done", "detail": write_detail})
+    emit(
+        {
+            "type": "done",
+            "detail": "Report ready",
+            "stats": {
+                "queries_total": len(queries),
+                "queries_done": len(queries),
+                "sources": len(report["sources"]),
+                "checks": len(final_checks),
+                "findings": len(findings),
+                "citations": citation_count,
+            },
+        }
+    )
+
+    filename = f"{slugify(query, 'research-report')}-report.md"
+    payload = {
+        "markdown": report["markdown"],
+        "filename": filename,
+        "report": report,
+        "research": state,
+        "draft": writer_meta.get("draft") or writer_text,
+        "qa": writer_meta.get("qa") or {},
+        "badge": writer_meta["badge"],
+        "route_badge": writer_meta["route_badge"],
+        "category": "research",
+        "target": writer_meta["target"],
+        "provider": writer_meta["provider"],
+        "model": writer_meta["model"],
+        "mode": writer_meta["mode"],
+        "task_type": writer_meta["task_type"],
+    }
+    artifact = (filename, "text/markdown; charset=utf-8", report["markdown"].encode("utf-8"))
+    return RouteOutcome(
+        payload,
+        [artifact],
+        writer_meta["provider"],
+        writer_meta["badge"],
+        writer_meta["route_badge"],
+    )
+
+
 def _local_builder_qa(model: str, notes: str) -> dict[str, Any]:
     return {
         "provider": "ollama",
@@ -6080,6 +6279,8 @@ def _public_chat_job(job: dict[str, Any]) -> dict[str, Any]:
         "badge": job.get("badge"),
         "route_badge": job.get("route_badge"),
         "routing": copy.deepcopy(job.get("routing")),
+        "research": copy.deepcopy(job.get("research")),
+        "deep_research": bool(job.get("deep_research")),
         "mode": job.get("mode", "web"),
         "result": copy.deepcopy(job["result"]),
         "artifacts": copy.deepcopy(job["artifacts"]),
@@ -6133,6 +6334,10 @@ def _create_chat_job(
         "_preferred_target": preferred_target,
         "_cancel": False,
     }
+    deep_mode = bool(plan.get("route") == "research" and plan.get("deep"))
+    deep_query = str((plan.get("params") or {}).get("query") or message)
+    job["deep_research"] = deep_mode
+    job["research"] = deep_research.initial_state(deep_query) if deep_mode else None
     with _CHAT_LOCK:
         _CHAT_JOBS[job_id] = job
         while len(_CHAT_JOBS) > MAX_CHAT_JOBS:
@@ -6157,6 +6362,12 @@ def _finish_chat_job(job_id: str, *, status: str, error: str | None = None) -> N
             return
         job["status"] = status
         job["error"] = error
+        if isinstance(job.get("research"), dict):
+            job["research"] = deep_research.fail_state(
+                job["research"],
+                error or "Research failed.",
+                cancelled=status == "cancelled",
+            )
         job["_finished"] = time.monotonic()
         job["updated_at"] = _now()
 
@@ -6170,6 +6381,10 @@ def _cancel_chat_job(job_id: str) -> dict[str, Any] | None:
         if job["status"] in ("queued", "running"):
             job["_cancel"] = True
             job["status"] = "cancelled"
+            if isinstance(job.get("research"), dict):
+                job["research"] = deep_research.fail_state(
+                    job["research"], "Research was cancelled.", cancelled=True
+                )
             job["_finished"] = time.monotonic()
             job["updated_at"] = _now()
             task = _CHAT_TASKS.get(job_id)
@@ -6203,6 +6418,7 @@ async def _execute_chat_route(
     preferred_target: str | None = None,
     project_context: str = "",
     knowledge_context: str = "",
+    research_progress: Callable[[dict[str, Any]], None] | None = None,
 ) -> RouteOutcome:
     route = plan["route"]
     params = plan["params"]
@@ -6219,6 +6435,17 @@ async def _execute_chat_route(
             knowledge_context=knowledge_context,
         )
     if route == "research":
+        if plan.get("deep"):
+            return await _execute_deep_research(
+                params["query"],
+                mode,
+                progress=research_progress,
+                attachment_context=attachment_context,
+                local_skills_context=local_skills_context,
+                preferred_target=preferred_target,
+                project_context=project_context,
+                knowledge_context=knowledge_context,
+            )
         return await _execute_research_brief(
             params["query"],
             mode,
@@ -6315,13 +6542,28 @@ async def _run_chat_job(job_id: str) -> None:
             knowledge_sources = copy.deepcopy(job.get("_knowledge_sources", []))
             preferred_target = job.get("_preferred_target")
             attachments = copy.deepcopy(job.get("attachments", []))
+        def research_progress(event: dict[str, Any]) -> None:
+            with _CHAT_LOCK:
+                job_ref = _CHAT_JOBS.get(job_id)
+                if job_ref is None or job_ref.get("status") in ("done", "error", "cancelled"):
+                    return
+                base_state = job_ref.get("research")
+                if not isinstance(base_state, dict):
+                    deep_query = str((plan.get("params") or {}).get("query") or job_ref.get("message") or "")
+                    base_state = deep_research.initial_state(deep_query)
+                job_ref["research"] = deep_research.apply_event(base_state, event)
+                job_ref["updated_at"] = _now()
+
         try:
+            route_kwargs = _extra_context_kwargs(local_skills_context, project_context, knowledge_context)
+            if plan.get("deep"):
+                route_kwargs["research_progress"] = research_progress
             outcome = await _execute_chat_route(
                 plan,
                 mode,
                 attachment_context=attachment_context,
                 preferred_target=preferred_target,
-                **_extra_context_kwargs(local_skills_context, project_context, knowledge_context),
+                **route_kwargs,
             )
             result, artifacts, provider, badge = outcome.result, outcome.artifacts, outcome.provider, outcome.badge
             route_badge = outcome.route_badge
@@ -6371,6 +6613,8 @@ async def _run_chat_job(job_id: str) -> None:
             job["badge"] = badge
             job["route_badge"] = route_badge or badge
             job["routing"] = routing_meta
+            if isinstance(result, dict) and isinstance(result.get("research"), dict):
+                job["research"] = copy.deepcopy(result["research"])
             job["status"] = "done"
             job["error"] = None
             job["_finished"] = time.monotonic()

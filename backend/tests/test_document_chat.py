@@ -41,20 +41,58 @@ def make_docx(paragraphs: list[str], rows: list[list[str]] | None = None, *, doc
     return buffer.getvalue()
 
 
+def _pdf_text_bytes(text: str) -> bytes:
+    escaped = (
+        text.replace("\\", "\\\\")
+        .replace("(", "\\(")
+        .replace(")", "\\)")
+        .replace("\r", " ")
+        .replace("\n", " ")
+    )
+    return escaped.encode("latin-1", "replace")
+
+
 def make_pdf(pages: list[str]) -> bytes:
-    try:
-        import pymupdf as fitz_api  # type: ignore
-    except ImportError:
-        import fitz as fitz_api  # type: ignore
-    document = fitz_api.open()
-    try:
-        for text in pages:
-            page = document.new_page()
-            if text:
-                page.insert_text((72, 72), text)
-        return document.tobytes()
-    finally:
-        document.close()
+    """Build a minimal valid PDF with one text page per entry, using only the standard library."""
+    page_count = len(pages)
+    page_refs = " ".join(f"{4 + index * 2} 0 R" for index in range(page_count))
+    objects: list[bytes] = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{page_refs}] /Count {page_count} >>".encode("ascii"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    for index, text in enumerate(pages):
+        content_number = 5 + index * 2
+        objects.append(
+            (
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                f"/Resources << /Font << /F1 3 0 R >> >> /Contents {content_number} 0 R >>"
+            ).encode("ascii")
+        )
+        stream = (
+            b"BT\n/F1 12 Tf\n72 720 Td\n(" + _pdf_text_bytes(text) + b") Tj\nET\n"
+            if text
+            else b""
+        )
+        objects.append(
+            f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream"
+        )
+    output = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets: list[int] = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(output))
+        output.extend(f"{number} 0 obj\n".encode("ascii"))
+        output.extend(body)
+        output.extend(b"\nendobj\n")
+    xref_offset = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    output.extend(b"0000000000 65535 f \n")
+    for offset in offsets:
+        output.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    output.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(output)
 
 
 def test_shared_local_rag_core_chunking_bm25_citations_and_store():

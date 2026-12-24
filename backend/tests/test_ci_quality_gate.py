@@ -258,10 +258,31 @@ def test_release_flow_is_documented_and_release_workflow_is_untouched():
         '"v*.*.*"',
         "TAURI_SIGNING_PRIVATE_KEY",
         "TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
+        "Prepare updater signing key",
+        "scripts/prepare_updater_signing.mjs",
         "uploadUpdaterJson: true",
         "updaterJsonPreferNsis: true",
     ):
         assert marker in release, marker
+    yaml = pytest.importorskip("yaml")
+    release_data = yaml.safe_load(release)
+    release_steps = release_data["jobs"]["release"]["steps"]
+    prepare_step = next(step for step in release_steps if step.get("name") == "Prepare updater signing key")
+    build_step = next(step for step in release_steps if step.get("name") == "Build Tauri app and update GitHub Release")
+    assert prepare_step["env"]["TAURI_SIGNING_PRIVATE_KEY"] == "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}"
+    assert build_step["env"]["TAURI_SIGNING_PRIVATE_KEY"] == "${{ env.TAURI_SIGNING_PRIVATE_KEY }}"
+    assert "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" not in build_step["env"].values()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "CI Quality Gate" in readme
-    assert "git tag -a v1.5.0 -m \"Proxima v1.5.0\" && git push origin v1.5.0" in readme
+    assert "scripts/prepare_updater_signing.mjs" in readme
+    assert "git tag -a v1.5.1 -m \"Proxima v1.5.1\" && git push origin v1.5.1" in readme
+    signing_script = SCRIPTS / "prepare_updater_signing.mjs"
+    assert signing_script.is_file()
+    node_proc = subprocess.run(
+        ["node", "--test", str(ROOT / "desktop" / "tests" / "updater-signing.test.mjs")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert node_proc.returncode == 0, node_proc.stderr or node_proc.stdout

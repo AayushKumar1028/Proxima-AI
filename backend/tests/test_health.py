@@ -8,7 +8,7 @@ def test_health_endpoint(client):
     data = response.json()
     assert data["status"] == "ok"
     assert data["service"] == "proxima"
-    assert data["version"] == "1.5.0"
+    assert data["version"] == "1.5.1"
     assert data["mode"] == "web"
     assert client.get("/api/health", headers={"X-Proxima-Mode": "desktop"}).json()["mode"] == "desktop"
     assert data["python"]

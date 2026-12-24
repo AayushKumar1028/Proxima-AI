@@ -7,13 +7,19 @@ Proxima is a self-hosted productivity engine with two clear modes:
 - **Web mode (LAN-hosted PWA)** — a free-tier-first **Playwright browser worker pool**. Web requests try **ChatGPT**, **Microsoft Copilot**, and **Perplexity** as guest workers first, then **Gemini**, **Claude**, and **GitHub Copilot** when a saved browser session exists on the backend. Login walls, CAPTCHAs, and free-tier rate limits fail over to the next worker automatically; **local Ollama** answers as the final fallback. `AGENTS.md`, the matching `.agents/skills/<skill>/SKILL.md` playbook, the MCP server list from `.agents/mcp.json`, and `MEMORY.md` are injected into every prompt.
 - **Desktop mode** — **strict category router + local workers + mandatory Ollama QA**. The Tauri v2 app has a 3-step first-launch onboarding wizard, a unified single chat, a native-file **Website rewriter** tab, cloud providers (Gemini, OpenAI / ChatGPT, Claude, Perplexity, Grok, GitHub Copilot) in **Settings → Providers / Setup**, and an editable category routing table in **Settings → Routing**. Each assistant message shows its chosen route as a monospace badge (for example `CODE · COPILOT`, `CAD · OPENSCAD`, `RESEARCH · PERPLEXITY`).
 
-The web app keeps the single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light/high-contrast design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Proxima v1.5.0 ships as one unified release: the backend, web app, and Desktop app all report version `1.5.0`.
+The web app keeps the single-chat UI: one thread, one composer, slash commands, background jobs, matte dark/light/high-contrast design tokens, terracotta accent `#D97757`, the Three.js welcome state, and copyable/runnable code blocks. Proxima v1.5.1 is the current patch release on top of the unified v1.5.0 release: the backend, web app, and Desktop app all report version `1.5.1`.
 
 ---
 
-## What is new in v1.5.0
+## What is new in v1.5.1
 
-Proxima v1.5.0 is the unified release for the Web app, Desktop app (Tauri v2), and backend. Every component reports version `1.5.0` and ships the complete voice, persona, autonomous mission, and safety suite on top of all v1.4.0 features. Cloudflare Tunnel (`PROXIMA_ACCESS_KEY`) remains excluded.
+- **CI PDF test fix** — `make_pdf()` in `backend/tests/test_document_chat.py` now builds minimal valid PDF bytes in pure Python, so the test suite no longer needs `pymupdf` or `fitz` and passes with the documented `pypdf` dependency alone.
+- **Updater signing fix** — the release workflow runs `scripts/prepare_updater_signing.mjs` before `tauri-action`. The script converts the `TAURI_SIGNING_PRIVATE_KEY` secret (raw minisign text, wrapped or unpadded base64, escaped newlines, or double-encoded base64) into the single-line base64 key Tauri expects. An empty secret or a public key fails early with a clear message, and a private-key/public-key ID mismatch logs a warning. `plugins.updater.pubkey` and `bundle.createUpdaterArtifacts: true` stay unchanged.
+- **Version `1.5.1`** — Web, Desktop, backend health, and Settings → About all report `1.5.1`.
+
+## What is new in v1.5.0 (included in v1.5.1)
+
+Proxima v1.5.0 introduced the unified release for the Web app, Desktop app (Tauri v2), and backend. Every component now reports version `1.5.1` and keeps the complete voice, persona, autonomous mission, and safety suite on top of all v1.4.0 features. Cloudflare Tunnel (`PROXIMA_ACCESS_KEY`) remains excluded.
 
 ### Voice, "Hey Prox" Wake Word, and FRIDAY-Style Persona
 
@@ -82,7 +88,7 @@ Proxima v1.4.0 was the unified release for the Web app, Desktop app (Tauri v2), 
 - **Encrypted `.proxima` backup and restore** — export a complete local backup (projects, chats, skills, prompts, knowledge, preferences) as an AES-256-GCM encrypted `.proxima` archive with PBKDF2 key derivation, and restore it on this device.
 - **System Diagnostics & Health Check** — **Settings → System** shows app version and update status, local `AppData` disk usage, OpenSCAD WASM and PptxGenJS readiness, and backend health (**HOME LAN**, **TAILSCALE**, or `LOCAL ONLY`). Actions include **Clear Cache**, **Reset Failed Connection**, **Open AppData Folder**, and **Copy Redacted Debug Report**.
 - **Accessibility and High-Contrast mode** — Dark, Light, and High-Contrast themes, reduced-motion support, visible focus rings, ARIA labels, 44 px touch targets, and responsive layouts from narrow mobile widths to desktop.
-- **Cloudflare Tunnel excluded** — `PROXIMA_ACCESS_KEY` and Cloudflare Tunnel setup are not part of v1.5.0; use the LAN or Tailscale backend URLs.
+- **Cloudflare Tunnel excluded** — `PROXIMA_ACCESS_KEY` and Cloudflare Tunnel setup are not part of v1.5.x; use the LAN or Tailscale backend URLs.
 - **Guided first-run experience** — onboarding wizard (Desktop) and First-Run Checklist (Web + Desktop) get new users to their first useful result quickly.
 
 ### Privacy & Security
@@ -166,7 +172,7 @@ All routes are served by `backend/server.py`; the frontend always uses relative 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | `{status, service, version, mode, python, memory, workers}`; version is `1.5.0`. |
+| `GET` | `/api/health` | `{status, service, version, mode, python, memory, workers}`; version is `1.5.1`. |
 | `GET` | `/api/mode` | Current mode, default mode, mode header name, and capability summary (web workers + Ollama fallback). |
 | `GET` | `/api/workers` | Browser worker order, labels, guest/login flags, saved-session status, and Ollama fallback. |
 | `POST` | `/api/workers/{id}/login` | Desktop mode and **localhost only** (remote LAN clients get `403` with instructions to use local on-device sign-in). Opens a browser window on the backend host and saves a verified profile for a worker. |
@@ -294,7 +300,7 @@ my-ai-studio/
 │       ├── three.module.min.js
 │       ├── OrbitControls.js
 │       └── STLLoader.js
-├── desktop/                   # Tauri v2 client (v1.5.0) with Voice Wake/VAD HUD, mission + Pilot Mode safety, Mission Review, local OpenSCAD WASM STL, PptxGenJS decks, Website rewriter, and signed auto-updates
+├── desktop/                   # Tauri v2 client (v1.5.1) with Voice Wake/VAD HUD, mission + Pilot Mode safety, Mission Review, local OpenSCAD WASM STL, PptxGenJS decks, Website rewriter, and signed auto-updates
 ├── .github/workflows/
 │   ├── ci.yml                 # CI Quality Gate (pytest, frontend checks, config + secret scan)
 │   └── release.yml            # Signed release workflow (version tags only)
@@ -475,7 +481,7 @@ The desktop app checks `https://github.com/AayushKumar1028/Proxima-AI/releases/l
 
 The updater public key lives in `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`; the public key is safe to commit. The private signing key and its password are stored only as GitHub Actions secrets. The checked-in `pubkey` is a generated example public key so the config gate has a valid value; replace it with your production public key from `proxima-updater.key.pub` before tagging your first signed release (see below).
 
-### Signing keys and GitHub Secrets (one-time, before tagging `v1.5.0`)
+### Signing keys and GitHub Secrets (one-time, before tagging `v1.5.1`)
 
 Tauri refuses to build updater artifacts without a signing key. Do this once on your workstation:
 
@@ -488,30 +494,30 @@ npx tauri signer generate -w ~/.tauri/proxima-updater.key
 
    On Windows, use a path such as `%USERPROFILE%\.tauri\proxima-updater.key`. The command asks for a private-key password; use a strong password. It writes the private key (`proxima-updater.key`) and the public key (`proxima-updater.key.pub`). Keep the private key out of the repository.
 
-2. Open `proxima-updater.key.pub` and copy its full contents into `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, replacing the checked-in example public key. Keep the endpoint URL unchanged:
+2. Base64-encode the contents of `proxima-updater.key.pub` as one line and put that value in `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, replacing the checked-in example public key. For example, run `base64 -w0 proxima-updater.key.pub` on Linux (on macOS use `base64 -i proxima-updater.key.pub`), or in PowerShell run `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.tauri\proxima-updater.key.pub"))`. Keep the endpoint URL unchanged:
 
    `https://github.com/AayushKumar1028/Proxima-AI/releases/latest/download/latest.json`
 
 3. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add both secrets:
-   - `TAURI_SIGNING_PRIVATE_KEY` — the full contents of the private key file (`proxima-updater.key`).
+   - `TAURI_SIGNING_PRIVATE_KEY` — the full contents of the private key file (`proxima-updater.key`). The release workflow runs `scripts/prepare_updater_signing.mjs` before `tauri-action` to normalize whitespace, line wraps, missing base64 padding, raw two-line minisign text, escaped newlines, and double-encoded base64. A secret that is empty or contains a public key fails early with a clear message. The prepare step also logs a warning when the private key ID does not match `plugins.updater.pubkey`, because installed apps reject updates signed with a different key.
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — the password you chose for that key.
 
    Never commit the private key or password. Only the public key belongs in `tauri.conf.json`.
 
-4. Confirm all five Desktop version files read `1.5.0`: `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock`. Keep `bundle.createUpdaterArtifacts: true` and the existing `plugins.updater.pubkey` in `tauri.conf.json`.
+4. Confirm all five Desktop version files read `1.5.1`: `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/Cargo.lock`. Keep `bundle.createUpdaterArtifacts: true` and the existing `plugins.updater.pubkey` in `tauri.conf.json`.
 
-### Tagging a `v1.5.0` Windows installer release
+### Tagging a `v1.5.1` Windows installer release
 
-The GitHub Actions workflow `.github/workflows/release.yml` runs on every pushed version tag matching `v*.*.*`. It passes `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from GitHub Secrets to `tauri-apps/tauri-action@v1`, builds signed updater artifacts (`createUpdaterArtifacts: true`), and uploads the **Windows NSIS installer** (`Proxima_1.5.0_x64-setup.exe` + `.sig`), Linux AppImage (`.AppImage` + `.sig`) and `.deb` packages, plus the merged `latest.json` manifest to a GitHub Release named `Proxima v1.5.0`. In `tauri-action@v1` the manifest upload input is `uploadUpdaterJson: true` (the v1 name for `includeUpdaterJson`, default true); `updaterJsonPreferNsis: true` makes the Windows manifest entry point at the NSIS setup executable.
+The GitHub Actions workflow `.github/workflows/release.yml` runs on every pushed version tag matching `v*.*.*`. It normalizes and exports `TAURI_SIGNING_PRIVATE_KEY` from GitHub Secrets with `scripts/prepare_updater_signing.mjs`, passes it and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to `tauri-apps/tauri-action@v1`, builds signed updater artifacts (`createUpdaterArtifacts: true`), and uploads the **Windows NSIS installer** (`Proxima_1.5.1_x64-setup.exe` + `.sig`), Linux AppImage (`.AppImage` + `.sig`) and `.deb` packages, plus the merged `latest.json` manifest to a GitHub Release named `Proxima v1.5.1`. In `tauri-action@v1` the manifest upload input is `uploadUpdaterJson: true` (the v1 name for `includeUpdaterJson`, default true); `updaterJsonPreferNsis: true` makes the Windows manifest entry point at the NSIS setup executable.
 
 1. Make sure `main` is pushed and the **CI Quality Gate** workflow (`.github/workflows/ci.yml`) is green.
 2. Create and push the tag:
 
 ```bash
-git tag -a v1.5.0 -m "Proxima v1.5.0" && git push origin v1.5.0
+git tag -a v1.5.1 -m "Proxima v1.5.1" && git push origin v1.5.1
 ```
 
-   For any other version, use the same pattern: `git tag vX.Y.Z && git push origin vX.Y.Z`. See `CONTRIBUTING.md` for the complete release flow.
+   For any other version, use the same annotated pattern: `git tag -a vX.Y.Z -m "Proxima vX.Y.Z" && git push origin vX.Y.Z`. See `CONTRIBUTING.md` for the complete release flow.
 
 3. Open **GitHub → Actions → Release Proxima Desktop** and wait for both matrix jobs. The release should contain the Windows installer, `.sig` files, Linux packages, and `latest.json` with `windows-x86_64` and `linux-x86_64` platform entries.
 4. Open the installed `v1.4.0` app. Later `v1.5.x`/`v1.6.0` releases are offered automatically when the tag uses a higher semantic version and the same signing key.
@@ -525,7 +531,7 @@ npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifac
 
 On PowerShell the same quoting works; on `cmd.exe` use escaped double quotes around the JSON. A plain `npm run tauri build` uses the committed `createUpdaterArtifacts: true` and therefore needs a real `plugins.updater.pubkey` plus `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in the environment; without them the signed bundle step fails. Development builds (`npm run tauri dev`) and unsigned installers skip updater checks silently because they have no valid signing key. The updates work without a Proxima backend connection because GitHub Releases is the update source.
 
-To verify a real update end to end on Windows: install a signed `v1.5.0` build, bump all five Desktop version files to the next version (for example `1.5.1`), commit, and push a matching `v1.5.1` tag with the same signing key. Open the installed `v1.5.0` app, wait for the update toast, press **Update & Restart**, and confirm the installed version changes after relaunch.
+To verify a real update end to end on Windows: install a signed `v1.5.1` build, bump all five Desktop version files to the next version (for example `1.5.2`), commit, and push a matching `v1.5.2` tag with the same signing key. Open the installed `v1.5.1` app, wait for the update toast, press **Update & Restart**, and confirm the installed version changes after relaunch.
 
 ---
 

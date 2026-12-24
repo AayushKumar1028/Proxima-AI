@@ -1,6 +1,6 @@
 [package]
 name = "proxima-desktop"
-version = "1.5.0"
+version = "1.5.1"
 description = "Proxima v1.5 desktop client with local Hey Prox voice wake, VAD Voice HUD, FRIDAY-style persona, Autonomous Mission Mode, Safe Pilot Mode, Mission Review, local OpenSCAD WASM STL compile, local PptxGenJS decks, private skills, and signed in-app updates over your LAN."
 authors = ["Proxima"]
 edition = "2021"

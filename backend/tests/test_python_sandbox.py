@@ -136,7 +136,8 @@ def test_tempdir_is_cleaned_after_failure_and_timeout(client):
 
     timed = client.post(
         "/api/run-python",
-        json={"code": "import os, pathlib, time\npathlib.Path('wait.txt').write_text('x')\nprint(os.getcwd(), flush=True)\ntime.sleep(30)\n", "timeout": 1},
+        # The runner imports matplotlib before user code; keep a startup margin on clean installs.
+        json={"code": "import os, pathlib, time\npathlib.Path('wait.txt').write_text('x')\nprint(os.getcwd(), flush=True)\ntime.sleep(30)\n", "timeout": 3},
     )
     assert timed.status_code == 200
     data = timed.json()

@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to Proxima are recorded here. Proxima v1.5.0 unifies the Desktop (Tauri v2), Web, and backend releases under version `1.5.0`.
+All notable changes to Proxima are recorded here. Proxima v1.5.0 unified the Desktop (Tauri v2), Web, and backend releases under version `1.5.0`. Proxima v1.5.1 is the current patch release.
+
+## [1.5.1] - 2026-12-24
+
+- Fixed the **CI Quality Gate** PDF tests in `backend/tests/test_document_chat.py`: `make_pdf()` now writes minimal valid PDF bytes with the Python standard library instead of importing PyMuPDF (`pymupdf` / `fitz`), so the documented `pypdf` dependency is enough. The Python sandbox timeout cleanup test now allows extra startup time for the runner's `matplotlib` import on clean installs.
+- Fixed signed Desktop release builds: the release workflow now normalizes `TAURI_SIGNING_PRIVATE_KEY` before `tauri-action` runs. Raw two-line minisign private keys, whitespace or line-wrapped base64, missing base64 padding, escaped newlines, and double-encoded keys become the single-line base64 secret Tauri expects, and an empty or public-key secret fails early with a clear message. The existing `plugins.updater.pubkey` and `bundle.createUpdaterArtifacts: true` stay unchanged.
+- Bumped every component to **`1.5.1`** across Desktop, Web, backend health, Settings/About, and the Tauri/Cargo/npm version files.
 
 ## [1.5.0] - 2026-12-24
 

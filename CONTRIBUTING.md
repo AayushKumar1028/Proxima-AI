@@ -50,10 +50,10 @@ The GitHub Actions workflow `.github/workflows/ci.yml` runs these checks on ever
    git tag -a vX.Y.Z -m "Proxima vX.Y.Z" && git push origin vX.Y.Z
    ```
 
-   For example, to release version `1.5.0`:
+   For example, to release version `1.5.1`:
 
    ```bash
-   git tag -a v1.5.0 -m "Proxima v1.5.0" && git push origin v1.5.0
+   git tag -a v1.5.1 -m "Proxima v1.5.1" && git push origin v1.5.1
    ```
 
    Use an annotated tag so the tag carries the release message. README shows the same command.

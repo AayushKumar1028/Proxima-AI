@@ -383,6 +383,54 @@ test("estimated time parser handles explicit budgets and ignores non-budget dura
   assert.equal(C.formatEstimatedTime(120), "2 hours");
 });
 
+test("time parser combines hour/minute phrases and ignores metre measurements", () => {
+  for (const [text, minutes] of [
+    ["We have 1 hour and 30 minutes.", 90],
+    ["We have an hour and a half.", 90],
+    ["one and a half hours", 90],
+    ["2 hours and 15 minutes", 135],
+  ]) {
+    const parsed = C.parseEstimatedTime(text);
+    assert.equal(parsed.explicit, true, text);
+    assert.equal(parsed.minutes, minutes, text);
+  }
+  const bracket = C.summarizeTranscript("The bracket must be under 2m tall. You have 45 minutes.");
+  assert.equal(bracket.estimatedTime.minutes, 45);
+  assert.equal(bracket.estimatedTime.explicit, true);
+  assert.equal(C.parseEstimatedTime("The bracket must be under 2m tall.").explicit, false);
+  const half = C.summarizeTranscript("We have an hour and a half to design a camera mount.");
+  assert.equal(half.goal, "Design a camera mount");
+  assert.equal(half.estimatedTime.minutes, 90);
+});
+
+test("summarizer avoids goal-sentence constraint duplication and keeps 3-axis specs", () => {
+  const brief = C.summarizeTranscript("We need to build a wall-mount bracket for the robot arm by Friday. We have 45 minutes.");
+  assert.equal(brief.goal, "Build a wall-mount bracket for the robot arm");
+  assert.ok(brief.constraints.some((item) => /Deliver by Friday/.test(item)));
+  assert.equal(brief.constraints.some((item) => /We need to build/i.test(item)), false);
+
+  const dimensions = C.summarizeTranscript("We need a sensor mount. The enclosure must fit 100mm x 50mm x 25mm. Use PETG.");
+  assert.ok(dimensions.specs.includes("100mm x 50mm x 25mm"));
+  assert.equal(dimensions.specs.includes("25mm"), false);
+});
+
+test("split trigger keeps speech before 'Hey Prox' in the same entry", () => {
+  let now = 5000;
+  let latest = null;
+  const engine = C.createContextEngine({ now: () => now, setInterval: null, onTrigger: (result) => { latest = result; } });
+  engine.enable();
+  engine.pushTranscript("We need a bracket for the robot arm, Hey Prox", now);
+  assert.equal(engine.getSnapshot(now).length, 1);
+  now = 7000;
+  const result = engine.pushTranscript("did you catch that?", now);
+  assert.equal(result.triggered, true);
+  assert.ok(latest);
+  assert.ok(latest.transcript.includes("We need a bracket for the robot arm"));
+  assert.equal(latest.brief.goal, "Bracket for the robot arm");
+  assert.equal(engine.getSnapshot(now).length, 0);
+  engine.destroy();
+});
+
 test("edited brief fields build the mission command and keep 1..12 hour bounds", () => {
   const edited = C.briefFromFields({
     goal: "Build a camera mount",

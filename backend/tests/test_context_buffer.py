@@ -153,7 +153,7 @@ def test_desktop_quick_hud_and_tray_indicator_contract():
         "fn desktop_context_buffer_status(",
         "desktop_set_context_buffer_status,",
         "desktop_context_buffer_status,",
-        'app.emit("proxima:context-buffer-status"',
+        'app.emit(\n        "proxima:context-buffer-status",',
         'app.emit("proxima:app-quit"',
         'app.tray_by_id("main-tray")',
         'let context_buffer_item = MenuItem::with_id(',
@@ -204,3 +204,28 @@ def test_context_buffer_desktop_scripts_and_tests_registered():
     assert "node --check ../web/js/context-buffer.js" in package
     assert '"test:context": "node --test tests/context-buffer.test.mjs"' in package
     assert (DESKTOP / "tests" / "context-buffer.test.mjs").is_file()
+
+
+def test_context_buffer_audit_regressions_contract():
+    module = (WEB / "js" / "context-buffer.js").read_text(encoding="utf-8")
+    for token in (
+        "function isLengthMeters",
+        "function leadingBudgetMatch",
+        "var wakeTail =",
+        "function trapCardFocus",
+        "function onDocumentKeydown",
+        "function onDocumentFocusIn",
+        "doc.addEventListener('focusin', onDocumentFocusIn)",
+        "recognizer.processLocally = true",
+        "buffer.push(prior, last.at)",
+    ):
+        assert token in module, token
+
+    desktop_js = (DESKTOP / "src" / "main.js").read_text(encoding="utf-8")
+    web_html = (WEB / "index.html").read_text(encoding="utf-8")
+    desktop_html = (DESKTOP / "index.html").read_text(encoding="utf-8")
+    for source, name in ((desktop_js, "desktop main"), (web_html, "web inline")):
+        assert "A mission is already running. Stop it or wait for it to finish before starting this brief." in source, name
+        assert "missionState.status === \"running\"" in source or "missionState.status === 'running'" in source, name
+    for source, name in ((desktop_html, "desktop html"), (web_html, "web html")):
+        assert "Proxima never writes this buffer to disk and never sends it to its backend before you approve." in source, name

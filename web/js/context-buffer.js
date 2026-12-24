@@ -179,9 +179,56 @@
     return /\b(?:every|each|per|ago|after)\s*$/.test(before) || /\b(?:every|each)\s+\w*\s*$/.test(before);
   }
 
+  function numericValue(raw) {
+    var key = String(raw || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!key) return null;
+    if (/^\d+(?:\.\d+)?$/.test(key)) return parseFloat(key);
+    if (key === 'a' || key === 'an') return 1;
+    if (WORD_NUMBERS[key] != null) return WORD_NUMBERS[key];
+    var compact = key.replace(/[\s-]+/g, '');
+    if (WORD_NUMBERS[compact] != null) return WORD_NUMBERS[compact];
+    return null;
+  }
+
+  function isLengthMeters(lower, index, end, raw, unit) {
+    if (String(unit || '').toLowerCase() !== 'm') return false;
+    var after = lower.slice(end, end + 24);
+    if (/^\s*(?:tall|high|wide|long|deep|thick|across|apart|spaced|diameter|radius|clearance|from|above|below)\b/.test(after)) return true;
+    var before = lower.slice(Math.max(0, index - 18), index);
+    if (/\b(?:under|over|within|inside|fit|fits|height|width|length|diameter|radius|max|min|at\s+most|at\s+least)\s*$/.test(before)) return true;
+    if (/^\d+\s+m$/i.test(raw)) return true;
+    return false;
+  }
+
   function parseEstimatedTime(text) {
     var lower = cleanText(text).toLowerCase();
     if (!lower) return { minutes: null, explicit: false, label: '', raw: '' };
+
+    var combined = /\b(\d+(?:\.\d+)?|an|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:hours?|hrs?|hr|h)\s*(?:and\s+)?(\d+(?:\.\d+)?|five|ten|fifteen|twenty|thirty|forty|fifty|sixty)\s*(?:minutes?|mins?|min)\b/i.exec(lower);
+    if (combined) {
+      var combinedHours = numericValue(combined[1]);
+      var combinedMins = numericValue(combined[2]);
+      if (combinedHours != null && combinedMins != null) {
+        var combinedTotal = clampBudget(combinedHours * 60 + combinedMins);
+        if (combinedTotal) return { minutes: combinedTotal, explicit: true, label: formatEstimatedTime(combinedTotal), raw: combined[0] };
+      }
+    }
+    var hourHalf = /\b(\d+(?:\.\d+)?|an|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:hours?|hrs?|hr|h)\s+and\s+a\s+half\b/i.exec(lower);
+    if (hourHalf) {
+      var baseHours = numericValue(hourHalf[1]);
+      if (baseHours != null) {
+        var halfTotal = clampBudget((baseHours + 0.5) * 60);
+        if (halfTotal) return { minutes: halfTotal, explicit: true, label: formatEstimatedTime(halfTotal), raw: hourHalf[0] };
+      }
+    }
+    var halfHours = /\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+and\s+a\s+half\s+hours?\b/i.exec(lower);
+    if (halfHours) {
+      var andHalfHours = numericValue(halfHours[1]);
+      if (andHalfHours != null) {
+        var andHalfTotal = clampBudget((andHalfHours + 0.5) * 60);
+        if (andHalfTotal) return { minutes: andHalfTotal, explicit: true, label: formatEstimatedTime(andHalfTotal), raw: halfHours[0] };
+      }
+    }
 
     if (/\bhalf\s+an?\s+hour\b/.test(lower)) {
       return { minutes: 30, explicit: true, label: formatEstimatedTime(30), raw: 'half an hour' };
@@ -194,15 +241,18 @@
     var match;
     var cueRegex = /\b(?:you|we|i)(?:\s+have(?:\s+got)?|'ve(?:\s+got)?|\s+got)?\s+(?:about\s+|roughly\s+|around\s+|only\s+|just\s+|still\s+)?(\d+(?:\.\d+)?)\s*(minutes?|mins?|min|m|hours?|hrs?|hr|h)\b/gi;
     while ((match = cueRegex.exec(lower)) !== null) {
+      if (isLengthMeters(lower, match.index, match.index + match[0].length, match[0], match[2])) continue;
       candidates.push({ minutes: unitToMinutes(parseFloat(match[1]), match[2]), index: match.index, raw: match[0], cue: true });
     }
     var cueWindowRegex = /\b(?:within|in|under|for|next|take|takes|spend|budget(?:\s+of)?|time\s+limit(?:\s+of)?|finish(?:\s+it)?\s+in|done\s+in|send(?:\s+it)?\s+in|ready\s+in|give\s+me)\s+(?:the\s+next\s+|about\s+|roughly\s+|around\s+|under\s+|up\s+to\s+)?(\d+(?:\.\d+)?)\s*(minutes?|mins?|min|m|hours?|hrs?|hr|h)\b/gi;
     while ((match = cueWindowRegex.exec(lower)) !== null) {
       if (isNonBudgetTimeContext(lower, match.index)) continue;
+      if (isLengthMeters(lower, match.index, match.index + match[0].length, match[0], match[2])) continue;
       candidates.push({ minutes: unitToMinutes(parseFloat(match[1]), match[2]), index: match.index, raw: match[0], cue: true });
     }
     var compactRegex = /\b(\d{1,3})m\b/gi;
     while ((match = compactRegex.exec(lower)) !== null) {
+      if (isLengthMeters(lower, match.index, match.index + match[0].length, match[0], 'm')) continue;
       candidates.push({ minutes: parseFloat(match[1]), index: match.index, raw: match[0], cue: false });
     }
 
@@ -242,7 +292,6 @@
   var FILLER_PREFIX_RE = /^(?:(?:okay|ok|so|alright|all right|right|well|now|basically|actually|um+|uh+|erm+|yeah|yep|hey|hi|hello|thanks|thank you|please|team|everyone|everybody|guys|folks|buddy|boss)[,:;\s-]+)+/i;
   var DEADLINE_SOURCE = "\\b(?:by|before|due)\\s+((?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|end\\s+of\\s+(?:the\\s+)?(?:day|week|month)|eod|cob|next\\s+week|noon|midnight|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?))\\b";
   var CONSTRAINT_RE = /\b(?:must|have to|has to|had to|needs? to|should(?:n't| not)?|cannot|can't|can not|do not|don't|avoid|only|no more than|no less than|at least|at most|under|over|within|inside|fits?|holds?|supports?|weighs?|weight|keep|use|using|made of|material|budget|cost|max(?:imum)?|min(?:imum)?|limit|requires?|includes?|including|add|adds|exclude|without|compatible|durable|waterproof|tolerance|focus on|target(?:ed|s|ing)?|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|noon|midnight|next week)|due (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|next week))\b/i;
-  var STRONG_CONSTRAINT_RE = /\b(?:must|have to|has to|had to|needs? to|should(?:n't| not)?|cannot|can't|do not|don't|avoid|only|no more than|no less than|at least|at most|under|over|within|fits?|holds?|supports?|weighs?|keep|use|using|made of|add|includes?|including|exclude|without|compatible|durable|waterproof|tolerance|focus on|target(?:ed|s|ing)?|max(?:imum)?|min(?:imum)?|limit)\b/i;
 
   function stripFillers(text) {
     var value = cleanText(text);
@@ -298,16 +347,21 @@
     return cleanText(String(text || '').replace(new RegExp(DEADLINE_SOURCE, 'gi'), ' ')).replace(/\s+([.!?])/g, '$1');
   }
 
+  var TIME_NUMBER_SOURCE = "(?:\\d+(?:\\.\\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+  var TIME_UNIT_SOURCE = "(?:hours?|hrs?|hr|h|minutes?|mins?|min|m)";
+  var TIME_PHRASE_SOURCE = TIME_NUMBER_SOURCE + "\\s*" + TIME_UNIT_SOURCE + "(?:\\s*(?:and\\s+)?" + TIME_NUMBER_SOURCE + "\\s*" + TIME_UNIT_SOURCE + ")?(?:\\s+and\\s+a\\s+half)?";
+
+  function leadingBudgetMatch(value) {
+    var pattern = new RegExp("^(?:you|we|i)(?:\\s+have(?:\\s+got)?|'ve(?:\\s+got)?|\\s+got)?\\s+(?:about\\s+|roughly\\s+|around\\s+|only\\s+|just\\s+)?(" + TIME_PHRASE_SOURCE + ")\\b\\s+(?:to|for)\\s+(.+)$", "i");
+    return pattern.exec(value);
+  }
+
   function isTimeBudgetSentence(sentence) {
     var value = stripFillers(sentence);
     if (!value) return false;
-    if (/^(?:you|we|i)(?:\s+have(?:\s+got)?|'ve(?:\s+got)?|\s+got)?\s+(?:about\s+|roughly\s+|around\s+|only\s+|just\s+)?\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h)\b/i.test(value)) {
-      return true;
-    }
-    if (/^(?:you\s+have|we\s+have|i\s+have|you've\s+got|we've\s+got)\s+(?:about\s+|roughly\s+|around\s+|only\s+|just\s+)?\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h)\s+to\s+(?:build|make|do|finish|complete|prepare|create|design|write|handle)\s+(?:it|that|this)\b/i.test(value)) {
-      return true;
-    }
-    return false;
+    if (leadingBudgetMatch(value)) return true;
+    var prefix = new RegExp("^(?:you|we|i)(?:\\s+have(?:\\s+got)?|'ve(?:\\s+got)?|\\s+got)?\\s+(?:about\\s+|roughly\\s+|around\\s+|only\\s+|just\\s+)?" + TIME_PHRASE_SOURCE + "(?:\\b|\\s|$)", "i");
+    return prefix.test(value);
   }
 
   function isPureConstraintSentence(sentence) {
@@ -335,10 +389,9 @@
 
   function goalFromTimeBudgetSentence(sentence) {
     var value = stripFillers(sentence);
-    var pattern = /^(?:you|we|i)(?:\s+have(?:\s+got)?|'ve(?:\s+got)?|\s+got)?\s+(?:about\s+|roughly\s+|around\s+|only\s+|just\s+)?\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h)\s+(?:to|for)\s+(.+)$/i;
-    var match = pattern.exec(value);
+    var match = leadingBudgetMatch(value);
     if (!match) return '';
-    var remainder = removeDeadline(match[1]).replace(/[.!?]+$/, '').trim();
+    var remainder = removeDeadline(match[2]).replace(/[.!?]+$/, '').trim();
     if (!remainder) return '';
     if (/^(?:build|make|do|finish|complete|prepare|create|design|write|handle)\s+(?:it|that|this)\b/i.test(remainder)) return '';
     return goalFromSentence(remainder);
@@ -411,7 +464,7 @@
         if (isGoalSentence) {
           var strippedSentence = stripFillers(sentence).replace(/[.!?]+$/, '').trim();
           var strippedClause = stripFillers(clause).replace(/[.!?]+$/, '').trim();
-          if (strippedClause.toLowerCase() === strippedSentence.toLowerCase() && !STRONG_CONSTRAINT_RE.test(clause)) return;
+          if (strippedClause.toLowerCase() === strippedSentence.toLowerCase()) return;
           if (deadline && new RegExp('^' + DEADLINE_SOURCE.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') + '$', 'i').test(strippedClause)) return;
         }
         pushConstraint(normalizeConstraint(clause));
@@ -436,6 +489,7 @@
   function extractSpecs(text) {
     var source = cleanText(text);
     var found = [];
+    collectSpecMatches(source, /\b\d+(?:\.\d+)?\s*(?:mm|cm|m|in(?:ch(?:es)?)?|ft)(?:\s*(?:by|x|\u00d7|\*)\s*\d+(?:\.\d+)?\s*(?:mm|cm|m|in(?:ch(?:es)?)?|ft)){1,2}\b/gi, found);
     collectSpecMatches(source, /\b\d+(?:\.\d+)?\s*(?:mm|cm|m|in(?:ch(?:es)?)?|ft)\s*(?:by|x|\u00d7|\*)\s*\d+(?:\.\d+)?(?:\s*(?:by|x|\u00d7|\*)\s*\d+(?:\.\d+)?)?\s*(?:mm|cm|m|in(?:ch(?:es)?)?|ft)\b/gi, found);
     collectSpecMatches(source, /\b\d+(?:\.\d+)?\s*(?:x|\u00d7|\*)\s*\d+(?:\.\d+)?(?:\s*(?:x|\u00d7|\*)\s*\d+(?:\.\d+)?)?\s*(?:mm|cm|m|in(?:ch(?:es)?)?|ft)\b/gi, found);
     collectSpecMatches(source, /\b\d+(?:\.\d+)?\s*(?:mm|cm|m|inch(?:es)?|in|ft|kg|grams?|mg|g|lbs?|oz|volts?|v|amps?|a|watts?|w|khz|mhz|ghz|hz|\u00b0c|\u00b0f|degrees?|deg|%|rpm|nm|bar|psi|mpa|kpa|ml|liters?|l)\b/gi, found);
@@ -788,8 +842,11 @@
       if (!found) {
         var tail = /^(?:(?:did|do)\s+you\s+|you\s+)?(?:catch|get|grab|hear)\s+(?:that|this)\b/i.exec(raw);
         var last = buffer.peekLast();
-        if (tail && last && /\bhey,?\s+prox\s*[,.!?:;-]*$/i.test(last.text) && (stamp - last.at) <= 5000) {
+        var wakeTail = last ? /^([\s\S]*?)\bhey,?\s+prox\s*[,.!?:;-]*$/i.exec(last.text) : null;
+        if (tail && last && wakeTail && (stamp - last.at) <= 5000) {
           buffer.popLast();
+          var prior = cleanText(wakeTail[1]).replace(/^[\s,;:.!?-]+|[\s,;:.!?-]+$/g, '');
+          if (prior) buffer.push(prior, last.at);
           var explicitTail = cleanText(raw.slice(tail[0].length)).replace(/^[\s,;:.!?-]+|[\s,;:.!?+-]+$/g, '');
           return handleTrigger('Hey Prox, ' + tail[0], explicitTail, stamp, '');
         }
@@ -1026,6 +1083,56 @@
       try { els.card.focus({ preventScroll: true }); } catch (error) { try { els.card.focus(); } catch (error2) { /* optional */ } }
     }
 
+    function focusableInCard() {
+      if (!els.card) return [];
+      var nodes = els.card.querySelectorAll('button, input, textarea, select, [href], [tabindex]:not([tabindex="-1"])');
+      return Array.prototype.filter.call(nodes, function (node) {
+        if (!node || node.disabled || node.hidden) return false;
+        if (node.closest && node.closest('[hidden]')) return false;
+        return node.getAttribute('aria-hidden') !== 'true';
+      });
+    }
+
+    function trapCardFocus(event) {
+      if (!els.card || els.card.hidden) return;
+      var focusable = focusableInCard();
+      if (!focusable.length) {
+        event.preventDefault();
+        focusCard();
+        return;
+      }
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      var active = doc.activeElement;
+      if (!els.card.contains(active) || active === els.card) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    function onDocumentKeydown(event) {
+      if (!els.card || els.card.hidden) return;
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        discard();
+        return;
+      }
+      if (event.key === 'Tab') trapCardFocus(event);
+    }
+
+    function onDocumentFocusIn(event) {
+      if (!els.card || els.card.hidden) return;
+      if (!els.card.contains(event.target)) focusCard();
+    }
+
     function handleTrigger(result) {
       if (!enabled || !result) return;
       editing = false;
@@ -1246,6 +1353,7 @@
         recognizer.interimResults = false;
         recognizer.maxAlternatives = 1;
         recognizer.lang = options.lang || (win.navigator && win.navigator.language) || 'en-US';
+        if ('processLocally' in recognizer) recognizer.processLocally = true;
       } catch (error) { /* optional recognizer settings */ }
       recognizer.onresult = function (event) {
         if (generation !== recognitionGeneration || !enabled) return;
@@ -1384,13 +1492,9 @@
         if (els.approve) els.approve.disabled = !cleanText(els.goalInput.value);
       });
     }
-    if (els.card) {
-      els.card.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && !event.defaultPrevented && enabled) {
-          event.preventDefault();
-          discard();
-        }
-      });
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('keydown', onDocumentKeydown);
+      doc.addEventListener('focusin', onDocumentFocusIn);
     }
 
     var unloadHandler = function () { purge('quit'); };
@@ -1440,6 +1544,12 @@
         try {
           win.removeEventListener('pagehide', unloadHandler);
           win.removeEventListener('beforeunload', unloadHandler);
+        } catch (error) { /* optional */ }
+        try {
+          if (doc && typeof doc.removeEventListener === 'function') {
+            doc.removeEventListener('keydown', onDocumentKeydown);
+            doc.removeEventListener('focusin', onDocumentFocusIn);
+          }
         } catch (error) { /* optional */ }
       }
     };

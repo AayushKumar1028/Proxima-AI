@@ -13041,6 +13041,10 @@ function initContextBuffer() {
       if (!missionController || typeof missionController.launchFromTrigger !== "function") {
         throw new Error("Mission Mode is not ready yet.");
       }
+      const missionState = typeof missionController.getState === "function" ? missionController.getState() : null;
+      if (missionState && missionState.status === "running") {
+        throw new Error("A mission is already running. Stop it or wait for it to finish before starting this brief.");
+      }
       const chatTab = (dom.tabs || []).find((item) => item.dataset.tab === "chat");
       if (chatTab) activateTab(chatTab);
       if (missionController.launchFromTrigger(missionText) === false) {

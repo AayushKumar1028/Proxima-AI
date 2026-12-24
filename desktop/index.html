@@ -222,7 +222,7 @@
           <div class="appearance-field appearance-switch-row context-buffer-setting">
             <div>
               <label for="context-buffer-enabled">Local rolling context buffer</label>
-              <p class="appearance-help" id="context-buffer-help">Opt-in and off by default. Keep only the last 90 seconds of locally transcribed speech in volatile RAM so you can say “Hey Prox, did you catch that?” for a Mission Brief. Speech is never written to disk and never sent to a backend before you approve. Resets to off when Proxima closes.</p>
+              <p class="appearance-help" id="context-buffer-help">Opt-in and off by default. Keep only the last 90 seconds of locally transcribed speech in volatile RAM so you can say “Hey Prox, did you catch that?” for a Mission Brief. Proxima never writes this buffer to disk and never sends it to its backend before you approve. Resets to off when Proxima closes.</p>
             </div>
             <label class="switch appearance-switch" for="context-buffer-enabled">
               <input type="checkbox" id="context-buffer-enabled" role="switch" aria-describedby="context-buffer-help" />

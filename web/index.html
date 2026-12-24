@@ -3197,7 +3197,7 @@ label.appearance-switch[for="context-buffer-enabled"] input {
       <div class="appearance-switch-row">
         <div>
           <h3 class="appearance-title" id="context-buffer-title"><label for="context-buffer-enabled">Local rolling context buffer</label></h3>
-          <p class="field-hint" id="context-buffer-help">Opt-in and off by default. Keep only the last 90 seconds of locally transcribed speech in volatile RAM so you can say “Hey Prox, did you catch that?” for a Mission Brief. Speech is never written to disk and never sent to a backend before you approve. Resets to off when Proxima closes.</p>
+          <p class="field-hint" id="context-buffer-help">Opt-in and off by default. Keep only the last 90 seconds of locally transcribed speech in volatile RAM so you can say “Hey Prox, did you catch that?” for a Mission Brief. Proxima never writes this buffer to disk and never sends it to its backend before you approve. Resets to off when Proxima closes.</p>
         </div>
         <label class="appearance-switch" for="context-buffer-enabled">
           <input id="context-buffer-enabled" type="checkbox" role="switch" aria-describedby="context-buffer-help">
@@ -19197,6 +19197,10 @@ label.appearance-switch[for="context-buffer-enabled"] input {
       onApproveStart: function (missionText) {
         if (!missionController || typeof missionController.launchFromTrigger !== 'function') {
           throw new Error('Mission Mode is not ready yet.');
+        }
+        var missionState = typeof missionController.getState === 'function' ? missionController.getState() : null;
+        if (missionState && missionState.status === 'running') {
+          throw new Error('A mission is already running. Stop it or wait for it to finish before starting this brief.');
         }
         if (missionController.launchFromTrigger(missionText) === false) {
           throw new Error('Mission Mode could not start from this brief.');

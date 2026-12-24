@@ -575,6 +575,8 @@ const DOM_IDS = {
   onboardingBack: "onboarding-back",
   onboardingNext: "onboarding-next",
   onboardingFinish: "onboarding-finish",
+  shortcutsModal: "shortcuts-modal",
+  shortcutsModalClose: "shortcuts-modal-close",
   skillModal: "skill-modal",
   skillModalTitle: "skill-modal-title",
   skillModalEyebrow: "skill-modal-eyebrow",
@@ -1747,6 +1749,7 @@ async function loadLocalSkills() {
   }
   state.localPluginsLoaded = true;
   renderLocalPlugins();
+  syncFirstRunChecklist();
 }
 
 async function writeLocalSkillMeta(disabledSkills) {
@@ -1783,6 +1786,7 @@ async function saveLocalSkill({ name: explicitName, content, overwrite = false }
   remaining.sort((a, b) => a.name.localeCompare(b.name));
   state.localSkills = remaining;
   renderLocalPlugins();
+  markFirstRunChecklistStep("skill");
   return skill;
 }
 
@@ -3049,6 +3053,7 @@ function renderProviderSurfaces() {
   renderProviders();
   if (dom.onboarding && !dom.onboarding.hidden) renderWizardProviders();
   renderSystemDiagnostics();
+  syncFirstRunChecklist();
 }
 
 async function startProviderSignIn(key) {
@@ -3467,6 +3472,7 @@ function renderProviders() {
     );
   }
   cards.forEach((entry) => list.appendChild(buildProviderCard(entry)));
+  syncFirstRunChecklist();
 }
 
 async function loadProviders(force = false) {
@@ -7198,6 +7204,7 @@ function setChatThreadBusy(busy) {
 
 function renderChat(options = {}) {
   if (!dom.chatThread) return;
+  syncFirstRunChecklist();
   closeRetryMenus();
   chatPptxControllers.forEach((studio) => {
     try {
@@ -9592,10 +9599,12 @@ function submitPromptFill() {
     return;
   }
   const title = fill.item.title;
+  const builtIn = Boolean(fill.item && fill.item.builtIn);
   closePromptFillModal(true);
   dom.chatInput.value = text;
   dom.chatInput.focus();
   try { dom.chatInput.setSelectionRange(text.length, text.length); } catch { /* optional */ }
+  if (builtIn) markFirstRunChecklistStep("skill");
   chatComposerStatus(`Prompt inserted: ${title}`, "ok", 3000);
 }
 function closeDesktopSlashMenu(restoreFocus = false) {
@@ -9743,6 +9752,7 @@ function applyDesktopPrompt(item) {
   dom.chatInput.value = item.body;
   dom.chatInput.focus();
   try { dom.chatInput.setSelectionRange(item.body.length, item.body.length); } catch { /* optional */ }
+  if (item.builtIn) markFirstRunChecklistStep("skill");
   chatComposerStatus(`Prompt inserted: ${item.title}`, "ok", 3000);
 }
 function usePromptFromLibrary(item) {
@@ -12470,11 +12480,191 @@ function showBackupRestoreNotice() {
   setBackupStatus(notice, "ok");
 }
 
+/* ---- First-run interactive checklist ------------------------------------ */
+
+const FIRST_RUN_STORAGE_KEY = "proxima.desktop.firstRunChecklist";
+const FIRST_RUN_STEP_IDS = ["provider", "skill", "artifact", "shortcuts"];
+
+function readFirstRunChecklist() {
+  const state = { dismissed: false, steps: { provider: false, skill: false, artifact: false, shortcuts: false } };
+  try {
+    const raw = localStorage.getItem(FIRST_RUN_STORAGE_KEY);
+    if (!raw) return state;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      state.dismissed = parsed.dismissed === true;
+      const steps = parsed.steps && typeof parsed.steps === "object" ? parsed.steps : {};
+      FIRST_RUN_STEP_IDS.forEach((id) => {
+        state.steps[id] = steps[id] === true;
+      });
+    }
+  } catch {
+    /* storage optional */
+  }
+  return state;
+}
+
+const firstRunState = readFirstRunChecklist();
+
+function saveFirstRunChecklist() {
+  try {
+    localStorage.setItem(FIRST_RUN_STORAGE_KEY, JSON.stringify(firstRunState));
+  } catch {
+    /* storage optional */
+  }
+}
+
+function renderFirstRunChecklist() {
+  const card = (dom.chatEmpty && dom.chatEmpty.querySelector("#first-run-card")) || document.getElementById("first-run-card");
+  if (!card) return;
+  let done = 0;
+  FIRST_RUN_STEP_IDS.forEach((id) => {
+    const isDone = firstRunState.steps[id] === true;
+    if (isDone) done += 1;
+    const row = card.querySelector(`[data-first-run-step="${id}"]`);
+    if (row) row.classList.toggle("is-done", isDone);
+    const badge = card.querySelector(`[data-first-run-done="${id}"]`);
+    if (badge) badge.hidden = !isDone;
+  });
+  const progress = card.querySelector("#first-run-progress");
+  if (progress) progress.textContent = `${done} of ${FIRST_RUN_STEP_IDS.length} done`;
+  if (firstRunState.dismissed) {
+    document.documentElement.dataset.firstRunDismissed = "true";
+    card.hidden = true;
+  } else {
+    card.hidden = false;
+  }
+}
+
+function markFirstRunChecklistStep(id) {
+  if (!FIRST_RUN_STEP_IDS.includes(id)) return;
+  if (firstRunState.steps[id] === true) return;
+  firstRunState.steps[id] = true;
+  saveFirstRunChecklist();
+  renderFirstRunChecklist();
+}
+
+function chatHasFirstRunArtifact() {
+  const messages = Array.isArray(state.chat.messages) ? state.chat.messages : [];
+  return messages.some((message) => {
+    if (!message || message.role !== "assistant") return false;
+    if (Array.isArray(message.artifacts) && message.artifacts.length) return true;
+    if (message.deck && typeof message.deck === "object") return true;
+    if (typeof message.scad === "string" && message.scad.trim()) return true;
+    if (extractScadFromText(message.text || "")) return true;
+    const text = String(message.text || "");
+    return /```(?:html|svg|scad|python|pptx)\b/i.test(text);
+  });
+}
+
+function hasConnectedProvider() {
+  const sessions = state.providerSessions && typeof state.providerSessions === "object" ? Object.values(state.providerSessions) : [];
+  if (sessions.some((session) => session && session.connected === true)) return true;
+  const entries = state.providers && Array.isArray(state.providers.providers) ? state.providers.providers : [];
+  return entries.some((entry) => entry && entry.enabled === true && entry.has_key === true);
+}
+
+function syncFirstRunChecklist() {
+  if (!firstRunState || firstRunState.dismissed) return;
+  let changed = false;
+  if (!firstRunState.steps.provider && hasConnectedProvider()) {
+    firstRunState.steps.provider = true;
+    changed = true;
+  }
+  if (!firstRunState.steps.skill && state.localSkills.length > 0) {
+    firstRunState.steps.skill = true;
+    changed = true;
+  }
+  if (!firstRunState.steps.artifact && chatHasFirstRunArtifact()) {
+    firstRunState.steps.artifact = true;
+    changed = true;
+  }
+  if (changed) saveFirstRunChecklist();
+  renderFirstRunChecklist();
+}
+
+function openFirstRunSettings(tab) {
+  if (!dom.settingsPanel) return;
+  dom.settingsPanel.hidden = false;
+  if (dom.settingsToggle) dom.settingsToggle.setAttribute("aria-expanded", "true");
+  activateSettingsTab(tab);
+  const tabButton = document.querySelector(`.settings-tab[data-settings-tab="${tab}"]`);
+  if (tabButton) tabButton.focus();
+}
+
+function openFirstRunShortcuts() {
+  if (!dom.shortcutsModal) return;
+  markFirstRunChecklistStep("shortcuts");
+  dom.shortcutsModal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeFirstRunShortcuts() {
+  if (!dom.shortcutsModal) return;
+  dom.shortcutsModal.hidden = true;
+  document.body.style.overflow = dom.onboarding && !dom.onboarding.hidden ? "hidden" : "";
+  maybeShowQueuedUpdate();
+}
+
+function initFirstRunChecklist() {
+  const card = document.getElementById("first-run-card");
+  if (!card) return;
+  if (firstRunState.dismissed) {
+    document.documentElement.dataset.firstRunDismissed = "true";
+    card.hidden = true;
+  } else {
+    card.hidden = false;
+  }
+  renderFirstRunChecklist();
+  const dismiss = document.getElementById("first-run-dismiss");
+  if (dismiss) {
+    dismiss.addEventListener("click", () => {
+      firstRunState.dismissed = true;
+      saveFirstRunChecklist();
+      document.documentElement.dataset.firstRunDismissed = "true";
+      card.hidden = true;
+      setChatLiveStatus("First-run checklist dismissed.");
+      if (dom.chatInput) dom.chatInput.focus();
+    });
+  }
+  card.addEventListener("click", (event) => {
+    const button = event.target && event.target.closest ? event.target.closest("button") : null;
+    if (!button || !card.contains(button)) return;
+    const demo = button.getAttribute("data-first-run-demo");
+    if (demo) {
+      if (!dom.chatInput || !dom.chatForm) return;
+      if (state.chat.busy) {
+        chatComposerStatus("Wait for the current response to finish.", "info", 3000);
+        return;
+      }
+      dom.chatInput.value = demo;
+      if (typeof dom.chatForm.requestSubmit === "function") dom.chatForm.requestSubmit();
+      else handleChatSubmit({ preventDefault() {} });
+      return;
+    }
+    const action = button.getAttribute("data-first-run-action");
+    if (action === "provider") openFirstRunSettings("providers");
+    else if (action === "skill") openSkillModal("add");
+    else if (action === "shortcuts") openFirstRunShortcuts();
+  });
+  if (dom.shortcutsModalClose) dom.shortcutsModalClose.addEventListener("click", closeFirstRunShortcuts);
+  if (dom.shortcutsModal) {
+    dom.shortcutsModal.addEventListener("click", (event) => {
+      if (event.target === dom.shortcutsModal) closeFirstRunShortcuts();
+    });
+  }
+  syncFirstRunChecklist();
+  if (!firstRunState.dismissed && !firstRunState.steps.provider) {
+    loadProviders(false).catch(() => {});
+  }
+}
+
 /* ---- Boot ---------------------------------------------------------------- */
 
 function initModalA11y() {
   const overlays = [
     dom.promptFillModal,
+    dom.shortcutsModal,
     document.getElementById("source-modal"),
     dom.skillModal,
     dom.mcpModal,
@@ -12661,6 +12851,7 @@ function init() {
   initUpdater();
   initSystemDiagnostics();
   initSidebarKeyboardNav();
+  initFirstRunChecklist();
   initModalA11y();
   showBackupRestoreNotice();
 }

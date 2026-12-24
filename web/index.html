@@ -27,6 +27,10 @@
     document.documentElement.dataset.fontSize = size === 'small' || size === 'large' || size === 'xl' ? size : 'default';
     var reduced = localStorage.getItem('proxima-reduced-motion');
     if (reduced === 'true') document.documentElement.dataset.reducedMotion = 'true';
+    var firstRun = localStorage.getItem('proxima-first-run-v1');
+    if (firstRun) {
+      try { if (JSON.parse(firstRun).dismissed) document.documentElement.dataset.firstRunDismissed = 'true'; } catch (error) { /* ignore */ }
+    }
   } catch (error) {
     document.documentElement.dataset.theme = 'dark';
     document.documentElement.dataset.fontSize = 'default';
@@ -604,6 +608,51 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .suggest:hover{background:var(--surface);border-color:var(--accent-border);color:var(--ink)}
 .suggest-index{font-family:var(--mono);font-size:calc(9.5px * var(--font-scale,1));letter-spacing:.08em;color:var(--accent-text);flex:none}
 .welcome-hint{font-size:calc(9.5px * var(--font-scale,1));letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-top:2px}
+
+/* First-run interactive checklist */
+.first-run-card{width:100%;max-width:620px;display:flex;flex-direction:column;gap:6px;padding:11px 14px 9px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(180deg,var(--surface-2),var(--surface));text-align:left}
+.first-run-card[hidden],html[data-first-run-dismissed="true"] .first-run-card{display:none}
+.first-run-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.first-run-heading{display:grid;gap:1px;min-width:0}
+.first-run-kicker{margin:0;font-family:var(--mono);font-size:calc(8.5px * var(--font-scale,1));font-weight:500;letter-spacing:.16em;text-transform:uppercase;line-height:1.4;color:var(--accent-text)}
+.first-run-heading h3{margin:0;font-family:var(--sans);font-size:calc(13px * var(--font-scale,1));font-weight:650;letter-spacing:-.01em;line-height:1.3;color:var(--ink)}
+.first-run-head-actions{display:flex;align-items:center;gap:8px;flex:none}
+.first-run-progress{font-family:var(--mono);font-size:calc(9.5px * var(--font-scale,1));line-height:1.5;color:var(--muted);white-space:nowrap}
+.first-run-dismiss{width:26px;height:26px;min-height:26px}
+.first-run-dismiss svg{width:14px;height:14px}
+.first-run-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.first-run-step{display:grid;grid-template-columns:19px minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+.first-run-step:first-child{border-top:0}
+.first-run-step-artifact{grid-template-columns:19px minmax(0,1fr);align-items:start}
+.first-run-check{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid var(--line-strong);border-radius:50%;background:transparent;color:transparent;flex:none}
+.first-run-check svg{width:10px;height:10px}
+.first-run-step.is-done .first-run-check{border-color:var(--ok-border);background:var(--ok-soft);color:var(--ok)}
+.first-run-step-artifact .first-run-check{margin-top:1px}
+.first-run-step-head{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;min-width:0}
+.first-run-step-title{font-size:calc(12px * var(--font-scale,1));line-height:1.4;color:var(--ink-2)}
+.first-run-step.is-done .first-run-step-title{color:var(--muted)}
+.first-run-done{display:inline-flex;align-items:center;padding:0 6px;border:1px solid var(--ok-border);border-radius:999px;background:var(--ok-soft);color:var(--ok);font-family:var(--mono);font-size:calc(8px * var(--font-scale,1));font-weight:500;letter-spacing:.08em;text-transform:uppercase;line-height:1.5}
+.first-run-done[hidden]{display:none}
+.first-run-action,.first-run-demo{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line-strong);border-radius:8px;background:transparent;color:var(--ink);font-size:calc(11px * var(--font-scale,1));font-weight:500;line-height:1.3;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.first-run-action{min-height:28px;padding:4px 9px}
+.first-run-demo{min-height:26px;padding:3px 8px;border-color:var(--line);color:var(--ink-2);font-size:calc(10px * var(--font-scale,1))}
+.first-run-action:hover,.first-run-demo:hover{border-color:var(--accent-border);background:var(--accent-soft);color:var(--ink)}
+.first-run-action:focus-visible,.first-run-demo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.first-run-demos{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.first-run-step-title kbd,.shortcuts-list kbd{display:inline-flex;align-items:center;justify-content:center;min-height:18px;padding:0 4px;border:1px solid var(--line-strong);border-radius:5px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:calc(9.5px * var(--font-scale,1));font-weight:500;line-height:1.2}
+.shortcuts-dialog{width:min(430px,calc(100vw - 32px))}
+.shortcuts-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.shortcuts-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.shortcuts-list kbd{min-height:24px;padding:2px 7px}
+.shortcuts-list strong{display:block;font-size:calc(12.5px * var(--font-scale,1));font-weight:600;line-height:1.4;color:var(--ink)}
+.shortcuts-list small{display:block;margin-top:2px;font-size:calc(11px * var(--font-scale,1));line-height:1.5;color:var(--muted)}
+@media (max-width:560px){
+  .first-run-step{grid-template-columns:19px minmax(0,1fr);align-items:start}
+  .first-run-check{margin-top:2px}
+  .first-run-action{grid-column:2;justify-self:start;margin-top:2px}
+  .first-run-step-artifact{grid-template-columns:19px minmax(0,1fr)}
+  .first-run-progress{display:none}
+}
 
 /* Thread typography */
 .chat-reading{display:flex;flex-direction:column;min-height:100%}
@@ -2186,6 +2235,66 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
           <p class="welcome-kicker"><span class="kicker-line" aria-hidden="true"></span>Proxima Studio · v1.1</p>
           <h2 id="welcome-title"><span class="welcome-line">Ask once.</span><br><em class="welcome-line">Make it real.</em></h2>
           <p class="welcome-desc">One calm chat on your home network. Free browser AI workers answer first, local Ollama answers last. Proxima routes each message to slides, study kits, 3D CAD, research, or Python.</p>
+          <section class="first-run-card" id="first-run-card" aria-labelledby="first-run-title">
+            <header class="first-run-head">
+              <div class="first-run-heading">
+                <p class="first-run-kicker">First run</p>
+                <h3 id="first-run-title">Get started in four steps</h3>
+              </div>
+              <div class="first-run-head-actions">
+                <span class="first-run-progress" id="first-run-progress">0 of 4 done</span>
+                <button class="icon-btn first-run-dismiss" id="first-run-dismiss" type="button" aria-label="Dismiss first-run checklist" title="Dismiss checklist">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+              </div>
+            </header>
+            <ol class="first-run-steps">
+              <li class="first-run-step" data-first-run-step="provider">
+                <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                <div class="first-run-copy">
+                  <div class="first-run-step-head">
+                    <span class="first-run-step-title">Sign in to one AI account locally</span>
+                    <span class="first-run-done" data-first-run-done="provider" hidden>Done</span>
+                  </div>
+                </div>
+                <button class="first-run-action" type="button" data-first-run-action="provider" aria-haspopup="dialog">Open Local AI</button>
+              </li>
+              <li class="first-run-step" data-first-run-step="skill">
+                <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                <div class="first-run-copy">
+                  <div class="first-run-step-head">
+                    <span class="first-run-step-title">Install a starter Skill or try a built-in one</span>
+                    <span class="first-run-done" data-first-run-done="skill" hidden>Done</span>
+                  </div>
+                </div>
+                <button class="first-run-action" type="button" data-first-run-action="skill" aria-haspopup="dialog">Open Prompt Library</button>
+              </li>
+              <li class="first-run-step first-run-step-artifact" data-first-run-step="artifact">
+                <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                <div class="first-run-copy">
+                  <div class="first-run-step-head">
+                    <span class="first-run-step-title">Generate your first artifact</span>
+                    <span class="first-run-done" data-first-run-done="artifact" hidden>Done</span>
+                  </div>
+                  <div class="first-run-demos" role="group" aria-label="Artifact demo prompts">
+                    <button class="first-run-demo" type="button" data-first-run-demo="/cad Make a simple 3D cube with a 40 mm edge and compile it to STL.">Try a 3D cube</button>
+                    <button class="first-run-demo" type="button" data-first-run-demo="/pptx Make a 6-slide deck on the water cycle for grade 7.">Slide deck</button>
+                    <button class="first-run-demo" type="button" data-first-run-demo="/web Build an animated one-page site for a neighborhood coffee shop.">Animated site</button>
+                  </div>
+                </div>
+              </li>
+              <li class="first-run-step" data-first-run-step="shortcuts">
+                <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                <div class="first-run-copy">
+                  <div class="first-run-step-head">
+                    <span class="first-run-step-title">Learn keyboard shortcuts (<kbd>Ctrl+K</kbd>, <kbd>Alt+Space</kbd>)</span>
+                    <span class="first-run-done" data-first-run-done="shortcuts" hidden>Done</span>
+                  </div>
+                </div>
+                <button class="first-run-action" type="button" data-first-run-action="shortcuts" aria-haspopup="dialog">View shortcuts</button>
+              </li>
+            </ol>
+          </section>
           <div class="welcome-suggest" role="group" aria-label="Starter prompts">
             <button class="suggest" type="button" data-send="Explain how solar panels turn light into electricity."><span class="suggest-index" aria-hidden="true">01</span>Explain solar panels</button>
             <button class="suggest" type="button" data-send="Make a 6-slide deck on the water cycle for grade 7."><span class="suggest-index" aria-hidden="true">02</span>Slide deck on the water cycle</button>
@@ -2462,6 +2571,22 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       <button class="btn btn-primary btn-small" id="folder-dialog-save" type="submit">Create folder</button>
     </div>
   </form>
+</dialog>
+
+<dialog class="dialog shortcuts-dialog" id="shortcuts-dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+  <div class="dialog-head">
+    <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+    <button class="icon-btn" id="shortcuts-close" type="button" aria-label="Close keyboard shortcuts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dialog-body">
+    <ul class="shortcuts-list">
+      <li><kbd>Ctrl+K</kbd><span><strong>Command palette</strong><small>Search chats, files, prompts, and actions.</small></span></li>
+      <li><kbd>Alt+Space</kbd><span><strong>Quick-Launch bar</strong><small>Open the floating input bar in the Proxima desktop app.</small></span></li>
+    </ul>
+    <p class="dialog-note">Press Esc to close.</p>
+  </div>
 </dialog>
 
 <dialog class="dialog" id="settings-dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -11928,6 +12053,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
           if (run.discard) return;
           applyJobDone(msg, current);
           if (msg.artifactPatch) applyArtifactPatchFromMessage(chat, msg);
+          syncFirstRunChecklist();
           return;
         }
         var updateResearch = function (jobSnapshot) {
@@ -15522,6 +15648,153 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     else if (artifactOverlayQuery.addListener) artifactOverlayQuery.addListener(onArtifactOverlayChange);
   }
 
+  /* ---- First-run interactive checklist ---- */
+  var FIRST_RUN_STORAGE_KEY = 'proxima-first-run-v1';
+  var FIRST_RUN_STEP_IDS = ['provider', 'skill', 'artifact', 'shortcuts'];
+  function readFirstRunChecklist() {
+    var state = { dismissed: false, steps: { provider: false, skill: false, artifact: false, shortcuts: false } };
+    try {
+      var raw = window.localStorage.getItem(FIRST_RUN_STORAGE_KEY);
+      if (!raw) return state;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        state.dismissed = parsed.dismissed === true;
+        var steps = parsed.steps && typeof parsed.steps === 'object' ? parsed.steps : {};
+        FIRST_RUN_STEP_IDS.forEach(function (id) { state.steps[id] = steps[id] === true; });
+      }
+    } catch (error) { /* storage optional */ }
+    return state;
+  }
+  var firstRunState = readFirstRunChecklist();
+  function saveFirstRunChecklist() {
+    try { window.localStorage.setItem(FIRST_RUN_STORAGE_KEY, JSON.stringify(firstRunState)); } catch (error) { /* ignore */ }
+  }
+  function renderFirstRunChecklist() {
+    var card = $('first-run-card');
+    if (!card) return;
+    var done = 0;
+    FIRST_RUN_STEP_IDS.forEach(function (id) {
+      var isDone = firstRunState.steps[id] === true;
+      if (isDone) done += 1;
+      var row = card.querySelector('[data-first-run-step="' + id + '"]');
+      if (row) row.classList.toggle('is-done', isDone);
+      var badge = card.querySelector('[data-first-run-done="' + id + '"]');
+      if (badge) badge.hidden = !isDone;
+    });
+    var progress = $('first-run-progress');
+    if (progress) progress.textContent = done + ' of ' + FIRST_RUN_STEP_IDS.length + ' done';
+    if (firstRunState.dismissed) {
+      document.documentElement.dataset.firstRunDismissed = 'true';
+      card.hidden = true;
+    } else {
+      card.hidden = false;
+    }
+  }
+  function markFirstRunChecklistStep(id) {
+    if (!id || FIRST_RUN_STEP_IDS.indexOf(id) === -1) return;
+    if (firstRunState.steps[id] === true) return;
+    firstRunState.steps[id] = true;
+    saveFirstRunChecklist();
+    renderFirstRunChecklist();
+  }
+  function chatsHaveFirstRunArtifact() {
+    if (!Array.isArray(chats)) return false;
+    for (var i = 0; i < chats.length; i += 1) {
+      var chat = chats[i];
+      if (!chat || !Array.isArray(chat.messages)) continue;
+      for (var j = 0; j < chat.messages.length; j += 1) {
+        var msg = chat.messages[j];
+        if (msg && msg.role === 'assistant' && Array.isArray(msg.artifacts) && msg.artifacts.length) return true;
+      }
+      if (collectConversationArtifacts(chat).length) return true;
+    }
+    return false;
+  }
+  function syncFirstRunChecklist() {
+    if (!firstRunState || firstRunState.dismissed) return;
+    var changed = false;
+    if (firstRunState.steps.artifact !== true && chatsHaveFirstRunArtifact()) {
+      firstRunState.steps.artifact = true;
+      changed = true;
+    }
+    if (changed) saveFirstRunChecklist();
+    renderFirstRunChecklist();
+  }
+  async function probeFirstRunProvider() {
+    if (firstRunState.dismissed || firstRunState.steps.provider === true) return;
+    try {
+      var response = await apiFetch('/api/ollama', { cache: 'no-store' });
+      if (!response || !response.ok) return;
+      var data = await response.json();
+      if (data && data.reachable === true) markFirstRunChecklistStep('provider');
+    } catch (error) { /* optional */ }
+  }
+  function openFirstRunShortcuts() {
+    var dialog = $('shortcuts-dialog');
+    if (!dialog) return;
+    markFirstRunChecklistStep('shortcuts');
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) {
+        try { dialog.showModal(); } catch (error) { dialog.setAttribute('open', ''); }
+      }
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    var close = $('shortcuts-close');
+    if (close && close.focus) close.focus();
+  }
+  function initFirstRunChecklist() {
+    var card = $('first-run-card');
+    if (!card) return;
+    renderFirstRunChecklist();
+    var dismiss = $('first-run-dismiss');
+    if (dismiss) {
+      dismiss.addEventListener('click', function () {
+        firstRunState.dismissed = true;
+        saveFirstRunChecklist();
+        document.documentElement.dataset.firstRunDismissed = 'true';
+        card.hidden = true;
+        if (typeof announce === 'function') announce('First-run checklist dismissed.');
+        if (chatInput && chatInput.focus) chatInput.focus();
+      });
+    }
+    card.addEventListener('click', function (event) {
+      var target = event.target && event.target.closest ? event.target.closest('button') : null;
+      if (!target || !card.contains(target)) return;
+      var demo = target.getAttribute('data-first-run-demo');
+      if (demo) {
+        submitRaw(demo, 'auto');
+        return;
+      }
+      var action = target.getAttribute('data-first-run-action');
+      if (!action) return;
+      if (action === 'provider' || action === 'skill') {
+        var tab = action === 'provider' ? 'local' : 'templates';
+        if (typeof closeMobileSidebar === 'function') closeMobileSidebar(false);
+        openSettings();
+        setSettingsTab(tab);
+        var tabButton = $('settings-tab-' + tab);
+        if (tabButton && tabButton.focus) tabButton.focus();
+      } else if (action === 'shortcuts') {
+        openFirstRunShortcuts();
+      }
+    });
+    var shortcutsDialog = $('shortcuts-dialog');
+    if (shortcutsDialog) {
+      var close = $('shortcuts-close');
+      function closeShortcutsDialog() {
+        if (typeof shortcutsDialog.close === 'function') shortcutsDialog.close();
+        else shortcutsDialog.removeAttribute('open');
+      }
+      if (close) close.addEventListener('click', closeShortcutsDialog);
+      shortcutsDialog.addEventListener('click', function (event) {
+        if (event.target === shortcutsDialog) closeShortcutsDialog();
+      });
+    }
+    syncFirstRunChecklist();
+    probeFirstRunProvider();
+  }
+
   function initApp() {
     loadFolders();
     loadChats();
@@ -15674,6 +15947,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       input.value = data.model || '';
       fillOllama(data);
       ollamaLoaded = true;
+      if (data.reachable) markFirstRunChecklistStep('provider');
       if (data.reachable) setOllamaStatus('Ollama is reachable. Web mode uses this model for every AI request.', 'ok');
       else setOllamaStatus((data.error || 'Ollama is not reachable.') + ' Start it with `ollama serve`.', 'error');
     } catch (error) {
@@ -16634,6 +16908,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     showComposerError('');
     chatInput.focus();
     try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
+    if (item && item.builtIn) markFirstRunChecklistStep('skill');
     announce('Prompt inserted: ' + item.title);
   }
   function openTemplateFill(item, vars) {
@@ -16641,6 +16916,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     var fields = $('template-fill-fields');
     if (!dialog || !fields) {
       if (chatInput) { chatInput.value = item.body; autoGrow(); syncModePill(); chatInput.focus(); }
+      if (item && item.builtIn) markFirstRunChecklistStep('skill');
       return;
     }
     if (templateFillState) closeTemplateFill(false);
@@ -16718,6 +16994,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     showComposerError('');
     chatInput.focus();
     try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
+    if (item.builtIn) markFirstRunChecklistStep('skill');
     announce('Prompt inserted: ' + item.title);
   }
   function initTemplateControls() {
@@ -18606,6 +18883,8 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     if (artExportZipBtn) artExportZipBtn.addEventListener('click', function () { runArtifactSiteExport('zip'); });
     if (artOpenStudioBtn) artOpenStudioBtn.addEventListener('click', function () { openArtifactInSiteStudio('desktop'); });
   }
+
+  initFirstRunChecklist();
 
   /* ---- Service worker ---- */
   if ('serviceWorker' in navigator) {

@@ -14,6 +14,10 @@
         document.documentElement.dataset.fontSize = ["small", "large", "xl"].indexOf(size) >= 0 ? size : "default";
         var reduced = localStorage.getItem("proxima.desktop.reducedMotion");
         if (reduced === "true" || reduced === "on" || reduced === "1") document.documentElement.dataset.reducedMotion = "true";
+        var firstRun = localStorage.getItem("proxima.desktop.firstRunChecklist");
+        if (firstRun) {
+          try { if (JSON.parse(firstRun).dismissed) document.documentElement.dataset.firstRunDismissed = "true"; } catch (error) { /* ignore */ }
+        }
       } catch (error) { /* storage optional */ }
     })();
   </script>
@@ -655,6 +659,66 @@
               <p class="eyebrow">Proxima Desktop · v1.3</p>
               <h2 id="chat-empty-title">Hello.</h2>
               <p id="chat-empty-desc">One calm chat for questions, slide decks, study kits, 3D parts, research, and code.</p>
+              <section class="first-run-card" id="first-run-card" aria-labelledby="first-run-title">
+                <header class="first-run-head">
+                  <div class="first-run-heading">
+                    <p class="first-run-kicker">First run</p>
+                    <h3 id="first-run-title">Get started in four steps</h3>
+                  </div>
+                  <div class="first-run-head-actions">
+                    <span class="first-run-progress" id="first-run-progress">0 of 4 done</span>
+                    <button class="icon-btn first-run-dismiss" id="first-run-dismiss" type="button" aria-label="Dismiss first-run checklist" title="Dismiss checklist">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                </header>
+                <ol class="first-run-steps">
+                  <li class="first-run-step" data-first-run-step="provider">
+                    <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                    <div class="first-run-copy">
+                      <div class="first-run-step-head">
+                        <span class="first-run-step-title">Sign in to one AI account locally</span>
+                        <span class="first-run-done" data-first-run-done="provider" hidden>Done</span>
+                      </div>
+                    </div>
+                    <button class="first-run-action" type="button" data-first-run-action="provider" aria-haspopup="dialog">Open Providers</button>
+                  </li>
+                  <li class="first-run-step" data-first-run-step="skill">
+                    <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                    <div class="first-run-copy">
+                      <div class="first-run-step-head">
+                        <span class="first-run-step-title">Install a starter Skill or try a built-in one</span>
+                        <span class="first-run-done" data-first-run-done="skill" hidden>Done</span>
+                      </div>
+                    </div>
+                    <button class="first-run-action" type="button" data-first-run-action="skill" aria-haspopup="dialog">Add a Skill</button>
+                  </li>
+                  <li class="first-run-step first-run-step-artifact" data-first-run-step="artifact">
+                    <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                    <div class="first-run-copy">
+                      <div class="first-run-step-head">
+                        <span class="first-run-step-title">Generate your first artifact</span>
+                        <span class="first-run-done" data-first-run-done="artifact" hidden>Done</span>
+                      </div>
+                      <div class="first-run-demos" role="group" aria-label="Artifact demo prompts">
+                        <button class="first-run-demo" type="button" data-first-run-demo="/cad Make a simple 3D cube with a 40 mm edge and compile it to STL.">Try a 3D cube</button>
+                        <button class="first-run-demo" type="button" data-first-run-demo="/pptx Make a 6-slide deck on the water cycle for grade 7.">Slide deck</button>
+                        <button class="first-run-demo" type="button" data-first-run-demo="/web Build an animated one-page site for a neighborhood coffee shop.">Animated site</button>
+                      </div>
+                    </div>
+                  </li>
+                  <li class="first-run-step" data-first-run-step="shortcuts">
+                    <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
+                    <div class="first-run-copy">
+                      <div class="first-run-step-head">
+                        <span class="first-run-step-title">Learn keyboard shortcuts (<kbd>Ctrl+K</kbd>, <kbd>Alt+Space</kbd>)</span>
+                        <span class="first-run-done" data-first-run-done="shortcuts" hidden>Done</span>
+                      </div>
+                    </div>
+                    <button class="first-run-action" type="button" data-first-run-action="shortcuts" aria-haspopup="dialog">View shortcuts</button>
+                  </li>
+                </ol>
+              </section>
             </div>
           </div>
           <div class="sr-only" id="chat-live-status" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -1240,6 +1304,25 @@
           <button type="submit" class="btn btn-primary" id="project-save">Create project</button>
         </div>
       </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="shortcuts-modal" hidden>
+    <section class="modal-card shortcuts-card" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Quick keys</p>
+          <h2 id="shortcuts-modal-title">Keyboard shortcuts</h2>
+        </div>
+        <button type="button" class="modal-close" id="shortcuts-modal-close" aria-label="Close keyboard shortcuts">×</button>
+      </header>
+      <div class="modal-body shortcuts-body">
+        <ul class="shortcuts-list">
+          <li><kbd>Ctrl+K</kbd><span><strong>Command palette</strong><small>Open the Proxima web app and press Ctrl+K to search chats and actions.</small></span></li>
+          <li><kbd>Alt+Space</kbd><span><strong>Quick-Launch bar</strong><small>Open the floating input bar from anywhere on this computer. Change the key in Settings → Desktop.</small></span></li>
+        </ul>
+        <p class="field-hint shortcuts-note">Press Esc to close.</p>
+      </div>
     </section>
   </div>
 

@@ -806,6 +806,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .tpl-empty{padding:16px 2px;font-family:var(--mono);font-size:10.5px;line-height:1.6;color:var(--faint)}
 .template-menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:37;max-height:320px;overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);scrollbar-width:thin}
 .template-menu[hidden]{display:none}
+#site-template-gallery{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:38;max-height:min(480px,68vh);overflow-y:auto;scrollbar-width:thin}
+#site-template-gallery[hidden]{display:none}
+.site-gallery-btn svg{width:15px;height:15px;flex:none}
 .tpl-menu-label{padding:7px 10px 4px;font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
 .tpl-menu-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:7px;text-align:left}
 .tpl-menu-item:hover,.tpl-menu-item.is-active{background:var(--hover)}
@@ -1147,6 +1150,25 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .artifact-frame{display:block;flex:1 1 auto;width:100%;max-width:100%;height:100%;min-height:0;border:1px solid var(--line);border-radius:9px;background:#fff}
 .artifact-stage.is-tablet-width .artifact-frame{flex:0 1 768px;width:768px}
 .artifact-stage.is-mobile-width .artifact-frame{flex:0 1 375px;width:375px}
+.artifact-site-tools{flex-wrap:nowrap}
+.artifact-site-tools[hidden]{display:none}
+.artifact-inspector{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font-family:var(--mono);font-size:9px;letter-spacing:.03em}
+.artifact-inspector[hidden]{display:none}
+.artifact-inspector-fps{display:flex;align-items:baseline;gap:5px;padding-right:4px}
+.artifact-inspector-fps strong{font-family:var(--mono);font-size:19px;font-weight:700;line-height:1;color:var(--ink);letter-spacing:-.03em}
+.artifact-inspector-fps small{font-size:8px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.artifact-inspector-label{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.artifact-inspector-switch{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
+.artifact-inspector-switch[aria-checked="true"]{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.artifact-inspector-switch::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.artifact-inspector-switch[aria-checked="true"]::before{background:var(--accent)}
+.artifact-inspector-vps{display:inline-flex;align-items:center;gap:3px;margin-left:auto;flex-wrap:wrap}
+.artifact-inspector-vp{min-height:26px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-family:var(--mono);font-size:8.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.artifact-inspector-vp:hover,.artifact-inspector-vp:focus-visible{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.artifact-inspector-open{min-height:26px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--accent-text);font-family:var(--mono);font-size:8.5px;font-weight:600;white-space:nowrap}
+.artifact-inspector-open:hover{border-color:var(--accent-border);background:var(--accent-soft)}
+.artifact-inspector-live{flex-basis:100%;font-size:8.5px;line-height:1.4;color:var(--faint)}
+.artifact-stage.is-tablet-width .artifact-frame,.artifact-stage.is-mobile-width .artifact-frame{border-left:0;border-right:0}
 .artifact-markdown{flex:1;width:100%;height:100%;min-height:0;overflow:auto;padding:18px 20px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);overflow-wrap:anywhere}
 .artifact-markdown > :first-child{margin-top:0}
 .artifact-markdown > :last-child{margin-bottom:0}
@@ -1781,6 +1803,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         </div>
         <div class="template-menu" id="template-menu" role="menu" aria-label="Prompt templates" hidden></div>
         <div class="template-fill" id="template-fill" aria-label="Fill template variables" hidden></div>
+        <div class="site-gallery-host" id="site-template-gallery" aria-label="Website Template Gallery: Portfolio, SaaS Landing Page, Interactive Resume, 3D Product Showcase, Event Microsite" hidden></div>
         <form class="form composer" id="chat-form">
           <div class="composer-box" id="composer-box">
             <div class="attachment-chips" id="attachment-chips" aria-label="Attached files" aria-live="polite" hidden></div>
@@ -1802,6 +1825,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
                 <button class="attach-btn template-btn" id="template-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="template-menu" aria-label="Open prompt templates" title="Prompt templates">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   <span>Templates</span>
+                </button>
+                <button class="attach-btn site-gallery-btn" id="site-gallery-button" type="button" aria-expanded="false" aria-controls="site-template-gallery" aria-label="Open Website Builder Template Gallery" title="Website Template Gallery">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+                  <span>Template Gallery</span>
                 </button>
                 <button class="attach-btn" id="attach-button" type="button" aria-label="Attach files" aria-controls="attachment-input" title="Attach PDF, DOCX, TXT, MD, CSV, PY, or image files">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5l-8.2 8.2a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.6 3.6 0 0 1 5.1 5.1l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
@@ -1867,6 +1894,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
             <button class="artifact-seg-btn" type="button" data-artifact-width="tablet" aria-pressed="false" title="768px tablet preview">Tablet</button>
             <button class="artifact-seg-btn" type="button" data-artifact-width="mobile" aria-pressed="false" title="375px mobile preview">Mobile</button>
           </div>
+          <div class="artifact-seg artifact-site-tools" id="artifact-site-tools" role="group" aria-label="Website Builder tools" hidden>
+            <button class="artifact-seg-btn" id="artifact-inspector-toggle" type="button" aria-pressed="false" aria-controls="artifact-inspector">Performance & Motion Inspector</button>
+            <button class="artifact-seg-btn" id="artifact-export-html" type="button" title="Export as Single .html">Export as Single .html</button>
+            <button class="artifact-seg-btn" id="artifact-export-zip" type="button" title="Export as Project .zip">Export as Project .zip</button>
+          </div>
           <div class="artifact-head-actions">
             <button class="artifact-tool-btn" id="artifact-copy" type="button" aria-label="Copy Code">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
@@ -1907,6 +1939,17 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
               </div>
               <div class="artifact-cad-preview" id="artifact-cad-preview" aria-label="Interactive 3D STL preview" hidden></div>
             </div>
+            <aside class="artifact-inspector" id="artifact-inspector" aria-label="Performance and Motion Inspector" hidden>
+              <div class="artifact-inspector-fps"><span class="artifact-inspector-label">Active canvas FPS</span><strong id="artifact-fps-value">—</strong><small>fps</small></div>
+              <button class="artifact-inspector-switch" id="artifact-reduced-toggle" type="button" role="switch" aria-checked="false">Reduced-motion preview</button>
+              <div class="artifact-inspector-vps" role="group" aria-label="Exact breakpoint previews in studio">
+                <button class="artifact-inspector-vp" type="button" data-artifact-vp="mobile" data-width="375" title="Open exact 375px mobile preview in Website Builder studio" aria-label="Preview Mobile 375px in Website Builder studio">Mobile 375px</button>
+                <button class="artifact-inspector-vp" type="button" data-artifact-vp="tablet" data-width="768" title="Open exact 768px tablet preview in Website Builder studio" aria-label="Preview Tablet 768px in Website Builder studio">Tablet 768px</button>
+                <button class="artifact-inspector-vp" type="button" data-artifact-vp="desktop" data-width="1440" title="Open exact 1440px desktop preview in Website Builder studio" aria-label="Preview Desktop 1440px in Website Builder studio">Desktop 1440px</button>
+                <button class="artifact-inspector-open" id="artifact-open-studio" type="button">Open studio</button>
+              </div>
+              <span class="artifact-inspector-live" id="artifact-inspector-live">Live preview · waiting for frames…</span>
+            </aside>
           </div>
           <section class="artifact-code" id="artifact-code" aria-label="Artifact code editor" hidden>
             <div class="artifact-code-workbench" id="artifact-code-workbench">
@@ -9701,6 +9744,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   var artBinaryNameEl = $('artifact-binary-name');
   var artBinaryMetaEl = $('artifact-binary-meta');
   var artCadPreviewEl = $('artifact-cad-preview');
+  var artSiteToolsEl = $('artifact-site-tools');
+  var artInspectorToggleEl = $('artifact-inspector-toggle');
+  var artInspectorPanelEl = $('artifact-inspector');
+  var artFpsValueEl = $('artifact-fps-value');
+  var artReducedToggleEl = $('artifact-reduced-toggle');
+  var artInspectorLiveEl = $('artifact-inspector-live');
   var artCodeEl = $('artifact-code');
   var artEditorShellEl = $('artifact-editor-shell');
   var artCodeEditorEl = $('artifact-code-editor');
@@ -9746,7 +9795,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     previewTimer: 0,
     console: [],
     consoleOwner: '',
-    diffOpen: false
+    diffOpen: false,
+    siteInspectorOpen: false,
+    siteReducedMotion: false,
+    siteFps: 0,
+    siteCanvases: 0,
+    siteWidth: 0,
+    siteHeight: 0
   };
   var artDrag = { active: false, pointerId: null, startX: 0, startWidth: 0 };
   if (artPanelEl && 'inert' in artPanelEl) artPanelEl.inert = true;
@@ -10811,11 +10866,29 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     try { renderMarkdownInto(holder, String(code || '')); } finally { artifactPreviewRender = false; }
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Markdown preview</title><style>' + ARTIFACT_MD_CSS + '</style></head><body><article class="md">' + holder.innerHTML + '</article></body></html>';
   }
+  var ARTIFACT_SITE_REDUCED = '<script>window.__PROXIMA_REDUCED_MOTION__=true;(function(){var nativeMatch=window.matchMedia?window.matchMedia.bind(window):null;if(!nativeMatch)return;window.matchMedia=function(query){var result=nativeMatch(query);if(/prefers-reduced-motion/i.test(String(query))){try{Object.defineProperty(result,"matches",{value:/reduce/i.test(String(query)),configurable:true});}catch(e){}}return result;};})();</' + 'script>';
+  var ARTIFACT_SITE_PROBE = '<script>(function(){if(window.__proximaSiteProbe)return;window.__proximaSiteProbe=true;var frames=0;var last=performance.now();function emit(now){frames+=1;if(now-last>=500){var fps=Math.round(frames*1000/(now-last));frames=0;last=now;var reduced=false;try{reduced=window.__PROXIMA_REDUCED_MOTION__===true||(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);}catch(e){}try{parent.postMessage({type:"proxima-site-metrics",fps:fps,width:window.innerWidth,height:window.innerHeight,canvases:document.querySelectorAll("canvas").length,reduced:reduced},"*");}catch(e){}}requestAnimationFrame(emit);}requestAnimationFrame(emit);})();</' + 'script>';
+  function artifactSitePreviewDoc(html) {
+    var bridge = (artState.siteReducedMotion ? ARTIFACT_SITE_REDUCED : '') + ARTIFACT_SITE_PROBE;
+    var text = String(html || '');
+    var headMatch = /<head\b[^>]*>/i.exec(text);
+    if (headMatch) {
+      var at = headMatch.index + headMatch[0].length;
+      return text.slice(0, at) + bridge + text.slice(at);
+    }
+    var htmlMatch = /<html\b[^>]*>/i.exec(text);
+    if (htmlMatch) {
+      var at2 = htmlMatch.index + htmlMatch[0].length;
+      return text.slice(0, at2) + '<head>' + bridge + '</head>' + text.slice(at2);
+    }
+    return bridge + text;
+  }
   function artifactPreviewSrcDoc(artifact) {
     if (!artifact) return '';
     if (artifact.kind === 'svg') return attachArtifactEscapeBridge(artifactSvgSrcDoc(artifact.code));
     if (artifact.kind === 'mermaid') return attachArtifactEscapeBridge(buildMermaidSrcDoc(artifact.code));
     if (artifact.kind === 'scad' || artifact.kind === 'python') return attachArtifactEscapeBridge(artifactInfoSrcDoc(artifact));
+    if (artifact.kind === 'html') return attachArtifactEscapeBridge(artifactSitePreviewDoc(artifact.code));
     return attachArtifactEscapeBridge(String(artifact.code || ''));
   }
 
@@ -11191,6 +11264,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   }
   function renderArtifactPreview(artifact) {
     if (!artifact) return;
+    if (artifact.kind === 'html') resetArtifactSiteMetrics();
     var code = artifact.code || '';
     var owner = artifactConsoleOwnerKey(artifact, code);
     if (artifact.kind === 'stl' && artifact.url) {
@@ -11232,6 +11306,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   }
   function renderArtifactLivePreview(artifact, readOnly) {
     if (!artifact) return;
+    if (artifact.kind === 'html') resetArtifactSiteMetrics();
     var code = readOnly ? '' : (artState.dirty ? artState.draftCode : (artifact.code || ''));
     var owner = artifactConsoleOwnerKey(artifact, code);
     if (readOnly || artifactBinaryOnly(artifact)) {
@@ -11701,6 +11776,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     $$('.artifact-seg-btn[data-artifact-width]', artPanelEl).forEach(function (button) {
       button.setAttribute('aria-pressed', button.getAttribute('data-artifact-width') === artState.widthMode ? 'true' : 'false');
     });
+    syncArtifactSiteChrome(artifact);
     if (artStageEl) {
       artStageEl.classList.toggle('is-desktop-width', artState.widthMode === 'desktop');
       artStageEl.classList.toggle('is-tablet-width', artState.widthMode === 'tablet');
@@ -11892,6 +11968,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     artState.versionIndex = current.versionIndex || 0;
     artState.draftCode = current.code || '';
     artState.dirty = false;
+    artState.siteReducedMotion = false;
+    resetArtifactSiteMetrics();
     artState.editSession = null;
     artState.consoleFrame = null;
     artState.consoleDocKey = '';
@@ -11923,6 +12001,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     artState.diffOpen = false;
     artState.draftCode = '';
     artState.dirty = false;
+    artState.siteReducedMotion = false;
+    resetArtifactSiteMetrics();
     artState.editSession = null;
     artState.console = [];
     artState.consoleFrame = null;
@@ -12456,12 +12536,17 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   });
   window.addEventListener('message', function (event) {
     if (!artState.open || !event) return;
+    var data = event.data;
+    if (data && typeof data === 'object' && data.type === 'proxima-site-metrics') {
+      var fromSiteFrame = (artFrameEl && event.source === artFrameEl.contentWindow) || (artLiveFrameEl && event.source === artLiveFrameEl.contentWindow);
+      if (fromSiteFrame) updateArtifactSiteMetrics(data);
+      return;
+    }
     if (!isActiveArtifactConsoleSource(event.source)) return;
     if (event.data === 'proxima-artifact-escape') {
       closeArtifactPanel(true);
       return;
     }
-    var data = event.data;
     if (!data || typeof data !== 'object' || data.type !== 'proxima-artifact-console') return;
     var level = data.level === 'error' || data.level === 'warn' || data.level === 'info' || data.level === 'log' ? data.level : 'log';
     var message = String(data.message == null ? '' : data.message).slice(0, 1200);
@@ -14950,6 +15035,216 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     focusPaletteInput();
   }, true);
   syncPaletteTrigger();
+
+  /* ---- Website Builder: Template Gallery, Performance & Motion Inspector, one-click export ---- */
+  var siteGalleryButton = $('site-gallery-button');
+  var siteGalleryHost = $('site-template-gallery');
+  var siteGalleryOpen = false;
+  var siteGalleryLoading = false;
+  var siteGalleryMounted = false;
+  var siteStudioModulePromise = null;
+
+  function loadSiteStudioModule() {
+    if (!siteStudioModulePromise) {
+      siteStudioModulePromise = import('/js/site-studio.js').catch(function (error) {
+        siteStudioModulePromise = null;
+        throw error;
+      });
+    }
+    return siteStudioModulePromise;
+  }
+
+  function syncArtifactSiteChrome(artifact) {
+    var htmlArtifact = Boolean(artifact && artifact.kind === 'html');
+    if (artSiteToolsEl) artSiteToolsEl.hidden = !htmlArtifact;
+    if (artInspectorToggleEl) artInspectorToggleEl.setAttribute('aria-pressed', htmlArtifact && artState.siteInspectorOpen ? 'true' : 'false');
+    if (artInspectorPanelEl) artInspectorPanelEl.hidden = !(htmlArtifact && artState.siteInspectorOpen);
+    if (artReducedToggleEl) artReducedToggleEl.setAttribute('aria-checked', artState.siteReducedMotion ? 'true' : 'false');
+  }
+
+  function resetArtifactSiteMetrics() {
+    artState.siteFps = 0;
+    artState.siteCanvases = 0;
+    artState.siteWidth = 0;
+    artState.siteHeight = 0;
+    if (artFpsValueEl) artFpsValueEl.textContent = '—';
+    if (artInspectorLiveEl) artInspectorLiveEl.textContent = (artState.siteReducedMotion ? 'Reduced-motion preview · ' : 'Live preview · ') + 'waiting for frames…';
+  }
+
+  function updateArtifactSiteMetrics(data) {
+    var measuredFps = Math.max(0, Math.round(Number(data.fps) || 0));
+    var fps = artState.siteReducedMotion ? 0 : measuredFps;
+    artState.siteFps = fps;
+    artState.siteCanvases = Math.max(0, Math.floor(Number(data.canvases) || 0));
+    artState.siteWidth = Math.max(0, Math.round(Number(data.width) || 0));
+    artState.siteHeight = Math.max(0, Math.round(Number(data.height) || 0));
+    if (artFpsValueEl) artFpsValueEl.textContent = String(fps);
+    if (artInspectorLiveEl) {
+      artInspectorLiveEl.textContent = (artState.siteReducedMotion ? 'Reduced-motion preview · ' : 'Live preview · ') + (artState.siteWidth || '—') + 'px wide · ' + artState.siteCanvases + ' canvas' + (artState.siteCanvases === 1 ? '' : 'es') + ' · ' + (artState.siteReducedMotion ? 'paused at 0 fps' : fps + ' fps');
+    }
+  }
+
+  function artifactCurrentHtml() {
+    var artifact = artState.current;
+    if (!artifact) return '';
+    if (artifact.kind === 'html' && artState.dirty && typeof artState.draftCode === 'string') return artState.draftCode;
+    return String(artifact.code || '');
+  }
+
+  function artifactFullHtml(html) {
+    var source = String(html || '');
+    if (/<html\b[\s>]/i.test(source)) return source;
+    var title = (artState.current && artState.current.title) || 'Proxima Website';
+    return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + escapeHtml(title) + '</title>\n</head>\n<body>\n' + source + '\n</body>\n</html>\n';
+  }
+
+  function artifactSiteBaseName() {
+    var artifact = artState.current || {};
+    var raw = artifact.name ? String(artifact.name).replace(/\.[a-z0-9]+$/i, '') : (artifact.title || 'proxima-website');
+    var slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+    return slug || 'proxima-website';
+  }
+
+  function runArtifactSiteExport(kind) {
+    var artifact = artState.current;
+    if (!artifact || artifact.kind !== 'html') {
+      announce('Website export is available for HTML artifacts.');
+      return;
+    }
+    var html = artifactFullHtml(artifactCurrentHtml());
+    var title = artifact.title || 'Proxima Website';
+    var baseName = artifactSiteBaseName();
+    loadSiteStudioModule().then(function (mod) {
+      if (kind === 'zip') {
+        var split = mod.splitHtmlDocument(html, { title: title, baseName: baseName });
+        var zipBytes = mod.createZipBytes(split.files);
+        mod.downloadBytes(zipBytes, split.fileName, 'application/zip');
+        announce('Exported ' + split.fileName + ' with index.html, styles.css, app.js, and README.md.');
+      } else {
+        var fileName = baseName + '.html';
+        mod.downloadBytes(new TextEncoder().encode(html), fileName, 'text/html;charset=utf-8');
+        announce('Exported ' + fileName + ' as a single HTML file.');
+      }
+    }).catch(function (error) {
+      console.warn('Website export failed', error);
+      announce('Website export could not start.');
+    });
+  }
+
+  function openArtifactInSiteStudio(viewport) {
+    var artifact = artState.current;
+    if (!artifact || artifact.kind !== 'html') return;
+    var title = artifact.title || 'Proxima Website';
+    var baseName = artifactSiteBaseName();
+    loadSiteStudioModule().then(function (mod) {
+      mod.openArtifactSiteStudio(artifactFullHtml(artifactCurrentHtml()), {
+        title: title,
+        baseName: baseName,
+        viewport: viewport || 'desktop',
+        getHtml: function () { return artifactFullHtml(artifactCurrentHtml()); }
+      });
+    }).catch(function (error) {
+      console.warn('Website studio failed to open', error);
+      announce('Website studio could not open.');
+    });
+  }
+
+  function hideSiteGallery(restoreFocus) {
+    if (!siteGalleryOpen && (!siteGalleryHost || siteGalleryHost.hidden)) return;
+    siteGalleryOpen = false;
+    if (siteGalleryHost) siteGalleryHost.hidden = true;
+    if (siteGalleryButton) {
+      siteGalleryButton.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) siteGalleryButton.focus();
+    }
+  }
+
+  function showSiteGallery() {
+    if (!siteGalleryHost || siteGalleryOpen || siteGalleryLoading) return;
+    if (typeof closeTemplateMenu === 'function') closeTemplateMenu(false);
+    siteGalleryLoading = true;
+    if (siteGalleryButton) siteGalleryButton.setAttribute('aria-expanded', 'true');
+    loadSiteStudioModule().then(function (mod) {
+      siteGalleryLoading = false;
+      if (!siteGalleryMounted) {
+        mod.mountSiteGallery(siteGalleryHost, {
+          onClose: function () { hideSiteGallery(true); },
+          onSelect: function (id) {
+            hideSiteGallery(false);
+            mod.openSiteStudio({ templateId: id });
+          }
+        });
+        siteGalleryMounted = true;
+      }
+      siteGalleryHost.hidden = false;
+      siteGalleryOpen = true;
+      if (siteGalleryButton) siteGalleryButton.setAttribute('aria-expanded', 'true');
+      var firstCard = siteGalleryHost.querySelector('.site-template-card');
+      if (firstCard) { try { firstCard.focus({ preventScroll: true }); } catch (error) { firstCard.focus(); } }
+    }).catch(function (error) {
+      siteGalleryLoading = false;
+      if (siteGalleryButton) siteGalleryButton.setAttribute('aria-expanded', 'false');
+      console.warn('Website Template Gallery failed to load', error);
+      if (composerError) {
+        composerError.textContent = 'Website Template Gallery could not load. Check your connection and try again.';
+        composerError.dataset.tone = 'info';
+        composerError.hidden = false;
+      }
+    });
+  }
+
+  if (siteGalleryButton && siteGalleryHost) {
+    siteGalleryButton.addEventListener('click', function () {
+      if (siteGalleryOpen) hideSiteGallery(true);
+      else showSiteGallery();
+    });
+    var siteGalleryChatForm = $('chat-form');
+    if (siteGalleryChatForm) siteGalleryChatForm.addEventListener('submit', function () { hideSiteGallery(false); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && siteGalleryOpen && !document.getElementById('site-studio-overlay')) hideSiteGallery(true);
+    });
+  }
+  if (templateButton) {
+    templateButton.addEventListener('click', function () { hideSiteGallery(false); });
+  }
+
+  if (artInspectorToggleEl) {
+    artInspectorToggleEl.addEventListener('click', function () {
+      if (!artState.open || !artState.current || artState.current.kind !== 'html') return;
+      artState.siteInspectorOpen = !artState.siteInspectorOpen;
+      syncArtifactSiteChrome(artState.current);
+      announce(artState.siteInspectorOpen ? 'Performance and Motion Inspector shown.' : 'Performance and Motion Inspector hidden.');
+    });
+  }
+  if (artReducedToggleEl) {
+    artReducedToggleEl.addEventListener('click', function () {
+      if (!artState.open || !artState.current || artState.current.kind !== 'html') return;
+      artState.siteReducedMotion = !artState.siteReducedMotion;
+      syncArtifactPanel();
+      announce(artState.siteReducedMotion ? 'Reduced-motion preview on for this artifact.' : 'Reduced-motion preview off for this artifact.');
+    });
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(function () { loadSiteStudioModule().catch(function () {}); });
+  }
+
+  if (artPanelEl) {
+    $$('.artifact-inspector-vp', artPanelEl).forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!artState.open || !artState.current || artState.current.kind !== 'html') return;
+        var target = button.getAttribute('data-artifact-vp');
+        if (target !== 'mobile' && target !== 'tablet' && target !== 'desktop') return;
+        openArtifactInSiteStudio(target);
+        announce('Opening exact ' + (target === 'mobile' ? '375px mobile' : target === 'tablet' ? '768px tablet' : '1440px desktop') + ' preview in the Website Builder studio.');
+      });
+    });
+    var artExportHtmlBtn = $('artifact-export-html');
+    var artExportZipBtn = $('artifact-export-zip');
+    var artOpenStudioBtn = $('artifact-open-studio');
+    if (artExportHtmlBtn) artExportHtmlBtn.addEventListener('click', function () { runArtifactSiteExport('html'); });
+    if (artExportZipBtn) artExportZipBtn.addEventListener('click', function () { runArtifactSiteExport('zip'); });
+    if (artOpenStudioBtn) artOpenStudioBtn.addEventListener('click', function () { openArtifactInSiteStudio('desktop'); });
+  }
 
   /* ---- Service worker ---- */
   if ('serviceWorker' in navigator) {

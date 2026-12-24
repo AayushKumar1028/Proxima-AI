@@ -70,6 +70,9 @@ jobs:
           node --check web/sw.js
           node --input-type=module --check < web/js/local-pptx.js
           node --input-type=module --check < web/js/pptx-studio.js
+          node --input-type=module --check < web/js/site-template-defs.js
+          node --input-type=module --check < web/js/site-templates.js
+          node --input-type=module --check < web/js/site-studio.js
           node --input-type=module --check < web/js/local-stl.js
           node --input-type=module --check < web/js/stl-inspector.js
           node --input-type=module --check < web/js/openscad-worker.js

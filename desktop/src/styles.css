@@ -2138,6 +2138,30 @@ select:focus-visible {
   gap: 10px;
   border-top: 1px solid var(--line);
   padding-top: 14px;
+  position: relative;
+}
+.desktop-site-gallery {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  max-height: min(420px, 52vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.desktop-site-gallery[hidden] {
+  display: none;
+}
+.site-gallery-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.site-gallery-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 .chat-form textarea {
   width: 100%;

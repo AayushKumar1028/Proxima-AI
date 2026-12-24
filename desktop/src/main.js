@@ -24,6 +24,7 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { buildPptxBlob, pptxFileName, resolvePptxThemeKey } from "../../web/js/local-pptx.js";
 import { createPptxStudio } from "../../web/js/pptx-studio.js";
+import { mountSiteGallery, openSiteStudio } from "../../web/js/site-studio.js";
 import {
   compileLocalStl,
   generateLocalPromptScad,
@@ -6516,6 +6517,55 @@ async function handleChatSubmit(event) {
   }
 }
 
+async function saveSiteExport(filename, bytes, mime = "application/octet-stream") {
+  if (!window.__TAURI_INTERNALS__) {
+    downloadBytesInBrowser(filename, bytes, mime);
+    return;
+  }
+  const target = await saveBytesWithDialog(filename, bytes, filename.endsWith(".zip") ? "Website project ZIP" : "Website HTML file");
+  if (!target) throw new Error("Save cancelled");
+}
+
+function initSiteGallery() {
+  const button = document.getElementById("chat-site-gallery");
+  const host = document.getElementById("desktop-site-gallery");
+  if (!button || !host || !dom.chatForm) return;
+  let open = false;
+  let mounted = false;
+  function hideSiteGallery(restoreFocus) {
+    if (!open) return;
+    open = false;
+    host.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (restoreFocus) button.focus();
+  }
+  function showSiteGallery() {
+    if (!mounted) {
+      mountSiteGallery(host, {
+        onClose: () => hideSiteGallery(true),
+        onSelect: (id) => {
+          hideSiteGallery(false);
+          openSiteStudio({ templateId: id, saveBytes: saveSiteExport });
+        },
+      });
+      mounted = true;
+    }
+    host.hidden = false;
+    open = true;
+    button.setAttribute("aria-expanded", "true");
+    const first = host.querySelector(".site-template-card");
+    if (first) first.focus();
+  }
+  button.addEventListener("click", () => {
+    if (open) hideSiteGallery(true);
+    else showSiteGallery();
+  });
+  dom.chatForm.addEventListener("submit", () => hideSiteGallery(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && open && !document.getElementById("site-studio-overlay")) hideSiteGallery(true);
+  });
+}
+
 function initChat() {
   if (!dom.chatForm) return;
   state.chat.messages = loadChatCache();
@@ -6549,6 +6599,7 @@ function initChat() {
     }
   });
   if (dom.chatPaste) dom.chatPaste.addEventListener("click", quickAskClipboard);
+  initSiteGallery();
   renderChatAttachments();
   renderChat();
 }

@@ -259,7 +259,7 @@ def test_web_ui_has_system_tab_controls_and_live_metrics():
         "Running jobs",
         "Server uptime",
         "Clear finished jobs",
-        "settingsPanels = ['general', 'appearance', 'templates', 'memory', 'local', 'system']",
+        "settingsPanels = ['general', 'appearance', 'persona', 'templates', 'memory', 'local', 'system']",
         "apiFetch('/api/system'",
         "apiFetch('/api/system/jobs'",
         "method: 'DELETE'",

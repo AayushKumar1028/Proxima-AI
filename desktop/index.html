@@ -73,6 +73,7 @@
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-appearance" aria-selected="false" aria-controls="settings-pane-appearance" data-settings-tab="appearance" tabindex="-1">Appearance</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-persona" aria-selected="false" aria-controls="settings-pane-persona" data-settings-tab="persona" tabindex="-1">Voice &amp; Persona</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-desktop" aria-selected="false" aria-controls="settings-pane-desktop" data-settings-tab="desktop" tabindex="-1">Desktop</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Smart Routing</button>
@@ -174,6 +175,49 @@
             <div class="appearance-scale-labels" aria-hidden="true"><span>Small</span><span>Default</span><span>Large</span><span>XL</span></div>
             <p class="appearance-help">Use the arrow keys to move between Small, Default, Large, and XL.</p>
           </div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-persona" role="tabpanel" aria-labelledby="settings-tab-persona" hidden>
+      <div class="settings-inner appearance-inner persona-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Settings → Voice &amp; Persona</p>
+          <h2>Voice &amp; Persona</h2>
+          <p>Choose how Proxima acknowledges work in Autonomous Mission Mode. Acknowledgments stay crisp and rotate so they never repeat back to back. The completion alert tells you when outputs are ready for review.</p>
+        </div>
+        <div class="appearance-form persona-form">
+          <fieldset class="appearance-group">
+            <legend>Response style</legend>
+            <div class="appearance-theme-grid persona-options">
+              <label class="appearance-choice persona-choice">
+                <input type="radio" name="persona-style" id="persona-style-professional" value="professional" />
+                <span><strong>Professional</strong><small>Clear, calm status updates with a formal tone.</small><em class="persona-sample">“Understood. I will begin the mission…”</em></span>
+              </label>
+              <label class="appearance-choice persona-choice">
+                <input type="radio" name="persona-style" id="persona-style-concise" value="concise" />
+                <span><strong>Concise</strong><small>Brief, direct acknowledgments with no extra words.</small><em class="persona-sample">“On it.”</em></span>
+              </label>
+              <label class="appearance-choice persona-choice">
+                <input type="radio" name="persona-style" id="persona-style-friday" value="friday" checked />
+                <span><strong>FRIDAY-Style</strong><small>Short, calm acknowledgments with a warm assistant voice.</small><em class="persona-sample">“Yes, boss.”</em></span>
+              </label>
+            </div>
+          </fieldset>
+          <div class="appearance-field appearance-switch-row">
+            <div>
+              <label for="persona-voice-enabled">Voice responses</label>
+              <p class="appearance-help" id="persona-voice-help">Speak mission acknowledgments and the completion alert aloud with the system voice. In-app and native notifications still appear when voice is off.</p>
+            </div>
+            <label class="switch appearance-switch" for="persona-voice-enabled">
+              <input type="checkbox" id="persona-voice-enabled" checked aria-describedby="persona-voice-help" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="persona-actions">
+            <button type="button" class="btn btn-secondary btn-small" id="persona-preview-button">Preview voice</button>
+            <p class="inline-status" id="persona-status" role="status" aria-live="polite">Saved on this device.</p>
+          </div>
+          <p class="appearance-help">Use <code>Mission</code> in the composer or type <code>/mission 30m …</code> to launch a time-boxed mission. Proxima breaks down the brief, builds with the allowed tools, self-tests, fixes errors, and pauses at the Review Gate.</p>
         </div>
       </div>
     </div>
@@ -725,6 +769,95 @@
             </div>
           </div>
           <div class="sr-only" id="chat-live-status" role="status" aria-live="polite" aria-atomic="true"></div>
+          <section class="mission-panel" id="mission-panel" aria-labelledby="mission-title" hidden>
+            <header class="mission-head">
+              <div class="mission-head-copy">
+                <p class="eyebrow">Autonomous Mission Mode</p>
+                <h2 id="mission-title">Mission control</h2>
+              </div>
+              <button type="button" class="icon-btn mission-close" id="mission-close" aria-label="Close mission panel" title="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </header>
+            <form class="mission-setup" id="mission-setup" novalidate>
+              <label class="mission-label" for="mission-brief">Goal or brief</label>
+              <textarea id="mission-brief" class="mission-brief" rows="3" maxlength="4000" placeholder="Hey Prox, you have 30 minutes—build it and let me know when you're done."></textarea>
+              <p class="mission-hint" id="mission-brief-hint">Say or paste a goal, or say “build it” to use the recent chat. Time budgets and tools are parsed automatically.</p>
+              <div class="mission-setup-row">
+                <div class="mission-field mission-budget-field">
+                  <label for="mission-budget">Time budget</label>
+                  <select id="mission-budget" class="mission-select">
+                    <option value="15">15 minutes</option>
+                    <option value="30" selected>30 minutes</option>
+                    <option value="60">60 minutes</option>
+                  </select>
+                </div>
+                <div class="mission-field mission-tools-field">
+                  <span class="mission-label" id="mission-tools-label">Allowed tools</span>
+                  <div class="mission-tools" role="group" aria-labelledby="mission-tools-label">
+                    <label class="mission-tool"><input type="checkbox" name="mission-tool" value="cad" id="mission-tool-cad" checked /><span>CAD / OpenSCAD</span></label>
+                    <label class="mission-tool"><input type="checkbox" name="mission-tool" value="code" id="mission-tool-code" checked /><span>Code / Repo</span></label>
+                    <label class="mission-tool"><input type="checkbox" name="mission-tool" value="pptx" id="mission-tool-pptx" checked /><span>Slides / PPTX</span></label>
+                    <label class="mission-tool"><input type="checkbox" name="mission-tool" value="docs" id="mission-tool-docs" checked /><span>Docs</span></label>
+                    <label class="mission-tool"><input type="checkbox" name="mission-tool" value="web" id="mission-tool-web" checked /><span>Web</span></label>
+                  </div>
+                </div>
+              </div>
+              <div class="mission-actions">
+                <button type="button" class="btn btn-secondary btn-small mission-voice" id="mission-voice-button" aria-pressed="false" title="Speak a mission trigger or brief">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
+                  <span class="mission-voice-label">Speak brief</span>
+                </button>
+                <button type="submit" class="btn btn-primary btn-small mission-start" id="mission-start-button">Start mission</button>
+              </div>
+              <p class="inline-status mission-setup-status" id="mission-setup-status" role="status" aria-live="polite" hidden></p>
+            </form>
+            <div class="mission-run" id="mission-run" hidden>
+              <div class="mission-run-head">
+                <div class="mission-run-copy">
+                  <p class="mission-run-goal" id="mission-run-goal"></p>
+                  <p class="mission-ack" id="mission-persona-ack" hidden></p>
+                </div>
+                <div class="mission-run-meta">
+                  <span class="mission-badge" id="mission-status-badge">Running</span>
+                  <button type="button" class="btn btn-secondary btn-small" id="mission-stop-button">Stop &amp; package</button>
+                </div>
+              </div>
+              <div class="mission-time-row"><span id="mission-time-label">Time budget: 30:00 left · 0% used</span></div>
+              <div class="mission-progress" id="mission-progress" role="progressbar" aria-label="Mission time budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="mission-progress-bar" id="mission-progress-bar"></div>
+              </div>
+              <div class="mission-grid">
+                <div class="mission-col">
+                  <h3 class="mission-section-title">Stage loop</h3>
+                  <ol class="mission-stages" id="mission-stages"></ol>
+                  <h3 class="mission-section-title">Packaged artifacts</h3>
+                  <div class="mission-artifacts" id="mission-artifacts"></div>
+                </div>
+                <div class="mission-col">
+                  <h3 class="mission-section-title">Outputs</h3>
+                  <div class="mission-outputs" id="mission-outputs"></div>
+                  <h3 class="mission-section-title">Activity</h3>
+                  <ol class="mission-log" id="mission-log"></ol>
+                </div>
+              </div>
+              <section class="mission-review-gate" id="mission-review-gate" aria-labelledby="mission-review-title" hidden>
+                <div class="mission-review-copy">
+                  <p class="eyebrow">Autonomous Mission Mode</p>
+                  <h3 id="mission-review-title">Review Gate</h3>
+                  <p id="mission-review-summary"></p>
+                  <ul class="mission-review-issues" id="mission-review-issues" hidden></ul>
+                </div>
+                <div class="mission-review-actions">
+                  <button type="button" class="btn btn-primary btn-small" id="mission-approve-button">Approve &amp; finish</button>
+                  <button type="button" class="btn btn-secondary btn-small" id="mission-download-button">Download package</button>
+                  <button type="button" class="btn btn-secondary btn-small" id="mission-copy-button">Copy summary</button>
+                  <button type="button" class="btn btn-secondary btn-small" id="mission-new-button">Start another mission</button>
+                </div>
+              </section>
+            </div>
+            <div class="sr-only" id="mission-live" role="status" aria-live="polite" aria-atomic="true"></div>
+          </section>
           <form id="chat-form" class="chat-form">
             <div class="composer-header" id="composer-header">
               <div class="composer-header-copy">
@@ -770,6 +903,10 @@
                 <button type="button" class="btn btn-secondary site-gallery-btn" id="chat-site-gallery" aria-expanded="false" aria-controls="desktop-site-gallery" aria-label="Open Website Builder Template Gallery" title="Website Template Gallery">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
                   <span>Template Gallery</span>
+                </button>
+                <button type="button" class="btn btn-secondary mission-trigger-btn" id="mission-button" aria-controls="mission-panel" aria-expanded="false" title="Open Autonomous Mission Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg>
+                  <span>Mission</span>
                 </button>
                 <button type="button" class="btn btn-secondary paste-clipboard-btn" id="chat-paste" title="Paste an image or text from the clipboard (Ctrl+Shift+V)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M8.5 12h7M8.5 16h4.5"/></svg>

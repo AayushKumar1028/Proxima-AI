@@ -1,0 +1,2605 @@
+/*
+ * Proxima Autonomous Mission Mode + Persona Voice Responses core.
+ * Shared by the web app, the desktop app, and Node tests.
+ *
+ * The module owns:
+ * - Mission trigger parsing (goal/spec from a trigger, pasted brief, or recent transcript)
+ * - Time budget parsing and the 90% stop rule
+ * - Allowed tool selection (CAD / OpenSCAD, Code / Repo, Slides / PPTX, Docs, Web)
+ * - The autonomous stage loop and Review Gate packaging
+ * - Persona phrase rotation (Professional, Concise, FRIDAY-Style)
+ * - Persona preference persistence helpers
+ * - A DOM controller that both hosts mount with identical element IDs
+ */
+(function (root, factory) {
+  'use strict';
+  var api = factory(root);
+  if (root) root.ProximaMissionMode = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  'use strict';
+
+  var FORMAT = 'proxima-mission-package';
+  var FORMAT_VERSION = 1;
+  var STOP_RATIO = 0.9;
+  var DEFAULT_BUDGET_MINUTES = 30;
+  var MAX_BUDGET_MINUTES = 720;
+  var MAX_FIX_ATTEMPTS = 2;
+  var MAX_OUTPUT_TEXT = 6000;
+  var MAX_SPEC_CHARS = 8000;
+  var MAX_GOAL_CHARS = 1200;
+
+  var FRIDAY_FINISHED = "I'm finished, boss—ready for your review.";
+
+  var MISSION_TOOLS = [
+    {
+      id: 'cad',
+      label: 'CAD / OpenSCAD',
+      shortLabel: 'CAD',
+      command: '/cad',
+      keywords: ['cad', 'openscad', 'open scad', 'open-scad', '3d print', '3d-print', '3d model', '3d part', 'stl', 'scad', 'bracket', 'enclosure', 'phone stand', 'wall mount', 'cable clip', 'printable part', 'parametric model'],
+      buildInstruction: 'Design the requested 3D part as OpenSCAD source and compile it to an STL file when possible. Include the SCAD source, STL output, and short print notes.',
+      keywordsRegex: /\b(cad|openscad|open[\s-]?scad|3d|3d[\s-]?print(?:able|ed|ing)?|3d[\s-]?(?:model|part|design|object)|stl|scad|bracket|enclosure|phone stand|wall mount|cable clip|printable|parametric)\b/i
+    },
+    {
+      id: 'code',
+      label: 'Code / Repo',
+      shortLabel: 'Code',
+      command: '/chat',
+      keywords: ['code', 'repo', 'repository', 'github', 'script', 'function', 'refactor', 'bug', 'debug', 'pull request', 'commit'],
+      buildInstruction: 'Write the complete working code or repository changes. Name every file, include setup and run steps, and add a short self-test.',
+      keywordsRegex: /\b(code|coding|repo|repository|github|script|function|refactor|debug|bug|pull request|commit|api client|webhook|algorithm)\b/i
+    },
+    {
+      id: 'pptx',
+      label: 'Slides / PPTX',
+      shortLabel: 'Slides',
+      command: '/pptx',
+      keywords: ['pptx', 'powerpoint', 'slide', 'slides', 'deck', 'presentation'],
+      buildInstruction: 'Build the requested PowerPoint deck (.pptx) with clear slide titles, concise body copy, and a logical flow.',
+      keywordsRegex: /\b(pptx|powerpoint|ppt|slides?|slide deck|deck|presentation|keynote)\b/i
+    },
+    {
+      id: 'docs',
+      label: 'Docs',
+      shortLabel: 'Docs',
+      command: '/chat',
+      keywords: ['doc', 'docs', 'document', 'documentation', 'report', 'markdown', 'write-up', 'proposal', 'memo', 'guide'],
+      buildInstruction: 'Write the requested document in clean Markdown with headings, concrete details, and clear next steps.',
+      keywordsRegex: /\b(docs?|documents?|documentation|reports?|markdown|write[\s-]?up|proposal|memo|guide|manual|whitepaper)\b/i
+    },
+    {
+      id: 'web',
+      label: 'Web',
+      shortLabel: 'Web',
+      command: '/web',
+      keywords: ['web', 'website', 'site', 'landing page', 'html', 'web app'],
+      buildInstruction: 'Build the requested website as a self-contained HTML artifact with responsive styling, accessible markup, and polished copy.',
+      keywordsRegex: /\b(web|website|web[\s-]?app|site|landing page|html|homepage|microsite|portfolio page)\b/i
+    }
+  ];
+
+  var TOOL_IDS = MISSION_TOOLS.map(function (tool) { return tool.id; });
+
+  var MISSION_STAGES = [
+    { id: 'plan', label: 'Break down spec', detail: 'Turn the brief into clear deliverables and checks.' },
+    { id: 'build', label: 'Draft & build artifacts', detail: 'Create the deliverables with the allowed tools.' },
+    { id: 'test', label: 'Self-test/compile', detail: 'Check outputs and compile results.' },
+    { id: 'fix', label: 'Fix errors', detail: 'Repair failed checks and retest.' },
+    { id: 'review', label: 'Pause at Review Gate', detail: 'Package the outputs and wait for review.' }
+  ];
+
+  var STOP_LABELS = {
+    completed_early: 'Build finished early — outputs packaged for review.',
+    time_budget_90_percent: 'Stopped at 90% of the time budget — outputs packaged for review.',
+    build_failed: 'Build needs attention — packaged for review with open issues.',
+    manual_stop: 'Stopped by you — outputs packaged for review.'
+  };
+
+  var PERSONA_STORAGE_KEYS = {
+    web: 'proxima-persona',
+    desktop: 'proxima.desktop.persona'
+  };
+
+  var PERSONA_DEFAULTS = {
+    style: 'friday',
+    voiceEnabled: true
+  };
+
+  var PERSONA_STYLES = [
+    {
+      id: 'professional',
+      label: 'Professional',
+      description: 'Clear, calm status updates with a formal tone.',
+      sample: 'Understood. I will begin the mission and notify you when it is ready for review.'
+    },
+    {
+      id: 'concise',
+      label: 'Concise',
+      description: 'Brief, direct acknowledgments with no extra words.',
+      sample: 'On it.'
+    },
+    {
+      id: 'friday',
+      label: 'FRIDAY-Style',
+      description: 'Short, calm acknowledgments with a warm assistant voice.',
+      sample: 'Yes, boss.'
+    }
+  ];
+
+  var PERSONA_LABELS = {};
+  PERSONA_STYLES.forEach(function (item) { PERSONA_LABELS[item.id] = item.label; });
+
+  var PERSONA_PHRASES = {
+    professional: {
+      start: [
+        'Understood. I will begin the mission and notify you when it is ready for review.',
+        'Starting the mission now. You will get a notification at the Review Gate.',
+        'Mission accepted. I will work through the plan and pause for your review.'
+      ],
+      plan: [
+        'Breaking down the specification.',
+        'Building a structured plan.',
+        'Plan drafted. Starting the build.'
+      ],
+      build: [
+        'Building the requested artifacts.',
+        'Drafting the deliverables now.',
+        'Working through the build stage.'
+      ],
+      test: [
+        'Running self-tests and compile checks.',
+        'Validating the outputs.',
+        'Checking the artifacts for errors.'
+      ],
+      fix: [
+        'Correcting the reported errors.',
+        'Applying fixes and re-running checks.',
+        'Addressing the issues now.'
+      ],
+      review: [
+        'Mission complete. The outputs are ready for your review.',
+        'The mission has reached the Review Gate. Please review the outputs.',
+        'All steps are complete and packaged for review.'
+      ],
+      timeLimit: [
+        'The time budget is nearly spent. I am packaging the outputs for review.',
+        'I have reached the 90% time limit and will package the work now.',
+        'Time limit reached. Packaging everything for your review.'
+      ],
+      error: [
+        'The build reported an issue. I am packaging the outputs for review.',
+        'A step failed, so I am saving what is ready for your review.'
+      ],
+      approved: [
+        'Approved. The mission is complete.',
+        'Review recorded. The mission is closed.',
+        'Thank you. The mission is complete.'
+      ],
+      done: [
+        'Completed. Please review the outputs.',
+        'Finished. The package is ready.',
+        'All work is complete.'
+      ]
+    },
+    concise: {
+      start: [
+        'On it.',
+        'Started.',
+        'Got it.'
+      ],
+      plan: [
+        'Planning.',
+        'Plan ready.',
+        'Plan set.'
+      ],
+      build: [
+        'Building.',
+        'Drafting.',
+        'On it.'
+      ],
+      test: [
+        'Testing.',
+        'Checking.',
+        'Validating.'
+      ],
+      fix: [
+        'Fixing.',
+        'Patching.',
+        'Retesting.'
+      ],
+      review: [
+        'Done. Review ready.',
+        'Ready for review.',
+        'Finished. Take a look.'
+      ],
+      timeLimit: [
+        'Time nearly up. Packaging.',
+        'Wrapping up.',
+        '90% reached. Packaging.'
+      ],
+      error: [
+        'Issue found. Packaging.',
+        'Build needs attention. Packaged.'
+      ],
+      approved: [
+        'Approved. Done.',
+        'Closed.',
+        'Done.'
+      ],
+      done: [
+        'Done.',
+        'Finished.',
+        'Complete.'
+      ]
+    },
+    friday: {
+      start: [
+        'Yes, boss.',
+        "On it—I'll notify you when it's ready for review.",
+        "Got it, boss. I'll take it from here."
+      ],
+      plan: [
+        'Mapping out the plan.',
+        'Breaking it down now, boss.',
+        'I have the plan.'
+      ],
+      build: [
+        'Working on it.',
+        'Building it now, boss.',
+        'Drafting the outputs.'
+      ],
+      test: [
+        'Checking the work.',
+        'Running the self-test now.',
+        'Testing it before I hand it over.'
+      ],
+      fix: [
+        'Fixing that now.',
+        'On it—patching the errors.',
+        'I found a snag. Correcting it now.'
+      ],
+      review: [
+        FRIDAY_FINISHED,
+        'Ready for your review, boss.',
+        'All set, boss—take a look.'
+      ],
+      timeLimit: [
+        "Time's nearly up, boss—packaging what's ready.",
+        "I'm wrapping up and packing the outputs.",
+        "Time check—I'm packaging the results for you."
+      ],
+      error: [
+        "I hit a snag, boss—packaging what I have.",
+        "That did not finish cleanly. I saved what I have."
+      ],
+      approved: [
+        'Approved—closing the mission.',
+        'All wrapped up, boss.',
+        'Done—take a look next time you need me.'
+      ],
+      done: [
+        'Done—take a look.',
+        'All done, boss.',
+        'Ready when you are.'
+      ]
+    }
+  };
+
+  var PERSONA_COMPLETION_ALERTS = {
+    professional: 'Mission complete. The outputs are ready for your review.',
+    concise: 'Done. Review ready.',
+    friday: FRIDAY_FINISHED
+  };
+
+  /* ---- Small helpers ------------------------------------------------------ */
+
+  function cleanText(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  }
+
+  function clip(value, max) {
+    var text = String(value == null ? '' : value);
+    if (text.length <= max) return text;
+    return text.slice(0, Math.max(1, max - 1)).trimEnd() + '…';
+  }
+
+  function toInt(value, fallback) {
+    var number = typeof value === 'number' ? value : parseInt(String(value == null ? '' : value), 10);
+    return isFinite(number) ? Math.round(number) : fallback;
+  }
+
+  function unique(list) {
+    var seen = {};
+    var out = [];
+    (list || []).forEach(function (item) {
+      var key = String(item);
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(item);
+    });
+    return out;
+  }
+
+  function normalizeBudgetMinutes(value, fallback) {
+    var minutes = toInt(value, NaN);
+    if (!isFinite(minutes) || minutes <= 0) minutes = toInt(fallback, DEFAULT_BUDGET_MINUTES);
+    if (!isFinite(minutes) || minutes <= 0) minutes = DEFAULT_BUDGET_MINUTES;
+    return Math.min(MAX_BUDGET_MINUTES, Math.max(1, minutes));
+  }
+
+  function allToolIds() {
+    return TOOL_IDS.slice();
+  }
+
+  function getTool(id) {
+    for (var i = 0; i < MISSION_TOOLS.length; i += 1) {
+      if (MISSION_TOOLS[i].id === id) return MISSION_TOOLS[i];
+    }
+    return null;
+  }
+
+  function toolLabel(id) {
+    var tool = getTool(id);
+    return tool ? tool.label : String(id || '');
+  }
+
+  function sanitizeToolIds(list) {
+    if (!Array.isArray(list)) return [];
+    var wanted = {};
+    list.forEach(function (item) {
+      var value = String(item == null ? '' : item).trim().toLowerCase();
+      if (!value) return;
+      var tool = getTool(value);
+      if (tool) {
+        wanted[tool.id] = true;
+        return;
+      }
+      for (var i = 0; i < MISSION_TOOLS.length; i += 1) {
+        if (cleanText(MISSION_TOOLS[i].label).toLowerCase() === value) {
+          wanted[MISSION_TOOLS[i].id] = true;
+          return;
+        }
+      }
+      if (value === 'slides' || value === 'slide' || value === 'powerpoint' || value === 'deck') wanted.pptx = true;
+      else if (value === 'model' || value === 'openscad' || value === 'stl') wanted.cad = true;
+      else if (value === 'repository' || value === 'repo') wanted.code = true;
+      else if (value === 'document' || value === 'documentation') wanted.docs = true;
+      else if (value === 'website' || value === 'site') wanted.web = true;
+    });
+    return TOOL_IDS.filter(function (id) { return wanted[id]; });
+  }
+
+  function normalizeTranscript(transcript) {
+    var entries = [];
+    if (Array.isArray(transcript)) {
+      transcript.forEach(function (item) {
+        if (item == null) return;
+        if (typeof item === 'string') {
+          var textOnly = cleanText(item);
+          if (textOnly) entries.push({ role: '', text: textOnly });
+          return;
+        }
+        if (typeof item === 'object') {
+          var text = cleanText(item.text != null ? item.text : (item.content != null ? item.content : ''));
+          if (!text) return;
+          var role = cleanText(item.role || item.author || '').toLowerCase();
+          if (role && role !== 'user' && role !== 'assistant' && role !== 'system') role = '';
+          entries.push({ role: role, text: text });
+        }
+      });
+    } else if (typeof transcript === 'string') {
+      var raw = String(transcript).replace(/\r\n?/g, '\n').trim();
+      if (raw) {
+        entries.push({ role: '', text: cleanText(raw) });
+      }
+    }
+    if (!entries.length) return '';
+    var recent = entries.slice(-8).map(function (entry) {
+      var prefix = entry.role ? (entry.role.charAt(0).toUpperCase() + entry.role.slice(1) + ': ') : '';
+      return prefix + clip(entry.text, 900);
+    });
+    return clip(recent.join('\n'), 5000);
+  }
+
+  function goalFromTranscript(transcript) {
+    if (Array.isArray(transcript)) {
+      for (var i = transcript.length - 1; i >= 0; i -= 1) {
+        var item = transcript[i];
+        if (!item) continue;
+        var text = cleanText(typeof item === 'string' ? item : (item.text != null ? item.text : item.content));
+        if (!text) continue;
+        if (typeof item === 'object' && String(item.role || '').toLowerCase() === 'assistant') continue;
+        if (isMissionTrigger(text)) continue;
+        return clip(text, 260);
+      }
+      for (var j = transcript.length - 1; j >= 0; j -= 1) {
+        var fallbackItem = transcript[j];
+        if (!fallbackItem) continue;
+        var fallbackText = cleanText(typeof fallbackItem === 'string' ? fallbackItem : (fallbackItem.text != null ? fallbackItem.text : fallbackItem.content));
+        if (fallbackText) return clip(fallbackText, 260);
+      }
+      return '';
+    }
+    var normalized = normalizeTranscript(transcript);
+    if (!normalized) return '';
+    return clip(normalized.split('\n').pop() || normalized, 260);
+  }
+
+  /* ---- Time budget + trigger parsing -------------------------------------- */
+
+  var MINUTES_RE = /\b(\d{1,3})\s*[- ]?\s*(minutes?|mins?|min|m)\b/i;
+  var HOURS_RE = /\b(\d+(?:\.\d+)?)\s*[- ]?\s*(hours?|hrs?|hr|h)\b/i;
+
+  function timeBudgetInText(text) {
+    var raw = String(text == null ? '' : text);
+    var hours = HOURS_RE.exec(raw);
+    if (hours) return Math.round(parseFloat(hours[1]) * 60);
+    var minutes = MINUTES_RE.exec(raw);
+    if (minutes) return parseInt(minutes[1], 10);
+    return null;
+  }
+
+  function parseTimeBudget(text, fallback) {
+    var parsed = timeBudgetInText(text);
+    if (parsed != null && isFinite(parsed) && parsed > 0) return Math.min(MAX_BUDGET_MINUTES, Math.max(1, Math.round(parsed)));
+    if (fallback === undefined || fallback === null) return null;
+    return normalizeBudgetMinutes(fallback, DEFAULT_BUDGET_MINUTES);
+  }
+
+  function detectMissionTools(text) {
+    var raw = String(text == null ? '' : text);
+    var found = [];
+    MISSION_TOOLS.forEach(function (tool) {
+      if (tool.keywordsRegex.test(raw)) found.push(tool.id);
+    });
+    return found;
+  }
+
+  function isMissionTrigger(text) {
+    var raw = String(text == null ? '' : text).trim();
+    if (!raw) return false;
+    if (/^\/mission\b/i.test(raw)) return true;
+    if (/\bautonomous mission\b/i.test(raw)) return true;
+    var hasTime = timeBudgetInText(raw) != null;
+    var hasHeyProx = /\bhey,?\s+prox\b/i.test(raw);
+    var hasYouHave = /\byou have\b/i.test(raw) && hasTime;
+    var asksToBuild = /\b(build|make|create|finish|prepare|produce|assemble|complete|write|design|handle|work on)\b/i.test(raw);
+    var asksToNotify = /\b(let me know|notify me|report back|ping me)\b/i.test(raw) && /\b(when|once|after|done|ready|finished)\b/i.test(raw);
+    if (/^\/mission\b/i.test(raw)) return true;
+    if (hasHeyProx && hasTime && (asksToBuild || asksToNotify)) return true;
+    if (hasYouHave && (asksToBuild || asksToNotify || /\b(it|that|this)\b/i.test(raw))) return true;
+    if (asksToBuild && /\blet me know when\b/i.test(raw)) return true;
+    if (asksToBuild && asksToNotify && /\b(mission|autonomous)\b/i.test(raw)) return true;
+    return false;
+  }
+
+  function stripMissionTrigger(text) {
+    var raw = String(text == null ? '' : text);
+    var stripped = raw
+      .replace(/^\s*\/mission(?:\s+\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h))?\b/i, ' ')
+      .replace(/\bhey,?\s+prox\b[,.!?]?/gi, ' ')
+      .replace(/\byou\s+catch\s+that\??/gi, ' ')
+      .replace(/\b(?:you\s+have|you've\s+got)\s+\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h)\b/gi, ' ')
+      .replace(/\b(?:in|within|for|over|during)\s+(?:the\s+next\s+)?\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h)\b/gi, ' ')
+      .replace(/\b(?:and\s+)?(?:let\s+me\s+know|notify\s+me|report\s+back|ping\s+me)\s+when\s+(?:you(?:'re|\s+are)\s+(?:done|finished)|it(?:'s|\s+is)\s+(?:done|ready)|(?:you(?:'re|\s+are)\s+ready)|(?:it's|its)\s+ready)\b/gi, ' ')
+      .replace(/\b(?:and\s+)?(?:let\s+me\s+know|notify\s+me|report\s+back|ping\s+me)\b/gi, ' ')
+      .replace(/\bautonomous\s+mission(?:\s+mode)?\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s,;:.!?—–-]+|[\s,;:.!?—–-]+$/g, '')
+      .trim();
+    var previous = '';
+    while (stripped !== previous) {
+      previous = stripped;
+      stripped = stripped
+        .replace(/^(?:and|then|so|please|to)\b[\s,;:.!?—–-]*/i, '')
+        .replace(/^(?:can you|could you|would you)\b[\s,;:.!?—–-]*/i, '')
+        .replace(/^[\s,;:.!?—–-]+|[\s,;:.!?—–-]+$/g, '')
+        .trim();
+    }
+    return stripped;
+  }
+
+  function isReferentialGoal(text) {
+    var stripped = cleanText(text).replace(/^[\s,;:.!?—–-]+|[\s,;:.!?—–-]+$/g, '');
+    if (!stripped) return true;
+    if (/^(?:build|make|create|do|finish|handle|complete|prepare|work on|take care of)$/i.test(stripped)) return true;
+    if (/^(?:(?:please\s+)?(?:can you\s+|could you\s+)?(?:build|make|create|do|finish|handle|complete|prepare|work on|take care of)\s+)?(?:it|that|this|them|those|these)(?:\s+(?:for me|please|and[\s\S]*))?[\s.!?,]*$/i.test(stripped)) return true;
+    return false;
+  }
+
+  function extractGoalInfo(text, options) {
+    options = options || {};
+    var raw = String(text == null ? '' : text).trim();
+    var stripped = stripMissionTrigger(raw);
+    var passedBrief = cleanText(options.pastedBrief != null ? options.pastedBrief : (options.brief != null ? options.brief : ''));
+    if (passedBrief && stripped && cleanText(stripped).toLowerCase() === passedBrief.toLowerCase()) passedBrief = '';
+    var transcriptText = normalizeTranscript(options.transcript != null ? options.transcript : options.messages);
+    var transcriptGoal = goalFromTranscript(options.transcript != null ? options.transcript : options.messages);
+    var referential = isReferentialGoal(stripped);
+    var goal = '';
+    var spec = '';
+    var usedContext = false;
+    var usedTranscript = false;
+    var usedBrief = false;
+    var source = 'message';
+
+    if (referential) {
+      if (passedBrief) {
+        usedBrief = true;
+        usedContext = true;
+        goal = clip(passedBrief, MAX_GOAL_CHARS);
+        spec = clip(passedBrief, MAX_SPEC_CHARS);
+        source = 'pasted_brief';
+      } else if (transcriptText) {
+        usedTranscript = true;
+        usedContext = true;
+        goal = clip(transcriptGoal || transcriptText, MAX_GOAL_CHARS);
+        spec = clip(transcriptText, MAX_SPEC_CHARS);
+        source = 'recent_transcript';
+      } else {
+        goal = '';
+        spec = raw;
+        source = 'message';
+      }
+    } else {
+      goal = clip(stripped, MAX_GOAL_CHARS);
+      spec = goal;
+      if (passedBrief) {
+        usedBrief = true;
+        spec = clip(stripped + '\n\n' + passedBrief, MAX_SPEC_CHARS);
+      }
+    }
+
+    return {
+      goal: cleanText(goal),
+      spec: String(spec || '').trim(),
+      referential: referential,
+      usedContext: usedContext,
+      usedTranscript: usedTranscript,
+      usedBrief: usedBrief,
+      source: source,
+      triggerText: raw
+    };
+  }
+
+  function parseMissionBrief(text, options) {
+    options = options || {};
+    var raw = String(text == null ? '' : text).trim();
+    var transcriptInput = options.transcript != null ? options.transcript : options.messages;
+    var transcriptText = normalizeTranscript(transcriptInput);
+    var pastedBrief = cleanText(options.pastedBrief != null ? options.pastedBrief : (options.brief != null ? options.brief : ''));
+    var goalInfo = extractGoalInfo(raw, { transcript: transcriptInput, pastedBrief: pastedBrief });
+    var textBudget = parseTimeBudget(raw, null);
+    var budget;
+    if (options.budgetMinutes !== undefined && options.budgetMinutes !== null && options.budgetMinutes !== '') {
+      budget = normalizeBudgetMinutes(options.budgetMinutes, textBudget || DEFAULT_BUDGET_MINUTES);
+    } else if (textBudget != null) {
+      budget = textBudget;
+    } else {
+      budget = DEFAULT_BUDGET_MINUTES;
+    }
+    var explicitOptionTools = options.allowedTools !== undefined && options.allowedTools !== null
+      ? sanitizeToolIds(options.allowedTools)
+      : null;
+    var toolDetectionText = [raw, goalInfo.goal, goalInfo.spec].join(' ');
+    var detected = detectMissionTools(toolDetectionText);
+    var allowed;
+    var toolsSource;
+    if (explicitOptionTools && explicitOptionTools.length) {
+      allowed = explicitOptionTools;
+      toolsSource = 'explicit';
+    } else if (options.allowedTools !== undefined && Array.isArray(options.allowedTools) && options.allowedTools.length === 0) {
+      allowed = [];
+      toolsSource = 'none';
+    } else if (detected.length) {
+      allowed = detected;
+      toolsSource = 'parsed';
+    } else {
+      allowed = allToolIds();
+      toolsSource = 'default';
+    }
+    var goal = goalInfo.goal;
+    var spec = goalInfo.spec || raw || transcriptText || pastedBrief;
+    return {
+      trigger: isMissionTrigger(raw),
+      command: /^\/mission\b/i.test(raw),
+      brief: raw,
+      goal: goal,
+      spec: spec,
+      budgetMinutes: budget,
+      allowedTools: allowed,
+      explicitTools: toolsSource === 'explicit' || toolsSource === 'parsed',
+      detectedTools: detected,
+      toolsSource: toolsSource,
+      usedTranscript: goalInfo.usedTranscript,
+      usedBrief: goalInfo.usedBrief,
+      usedContext: goalInfo.usedContext,
+      source: goalInfo.source,
+      hasGoal: goal.length >= 2 && !/^(it|that|this|them|those|these)\.?$/i.test(goal)
+    };
+  }
+
+  /* ---- Persona ------------------------------------------------------------ */
+
+  function normalizePersonaStyle(style) {
+    var value = String(style == null ? '' : style).trim().toLowerCase();
+    if (value === 'friday-style' || value === 'friday style' || value === 'friday_style') value = 'friday';
+    if (PERSONA_PHRASES[value]) return value;
+    return PERSONA_DEFAULTS.style;
+  }
+
+  function getPersonaStyle(style) {
+    return normalizePersonaStyle(style);
+  }
+
+  function getPersonaOption(style) {
+    var id = normalizePersonaStyle(style);
+    for (var i = 0; i < PERSONA_STYLES.length; i += 1) {
+      if (PERSONA_STYLES[i].id === id) return PERSONA_STYLES[i];
+    }
+    return PERSONA_STYLES[PERSONA_STYLES.length - 1];
+  }
+
+  function normalizePersonaSettings(value) {
+    var settings = { style: PERSONA_DEFAULTS.style, voiceEnabled: PERSONA_DEFAULTS.voiceEnabled };
+    if (typeof value === 'string') {
+      settings.style = normalizePersonaStyle(value);
+      return settings;
+    }
+    if (!value || typeof value !== 'object') return settings;
+    settings.style = normalizePersonaStyle(value.style || value.persona || value.personaStyle);
+    if (typeof value.voiceEnabled === 'boolean') settings.voiceEnabled = value.voiceEnabled;
+    else if (typeof value.voice === 'boolean') settings.voiceEnabled = value.voice;
+    else if (typeof value.voiceEnabled === 'string') settings.voiceEnabled = value.voiceEnabled !== '0' && value.voiceEnabled !== 'false';
+    return settings;
+  }
+
+  function loadPersonaSettings(storage, key) {
+    var target = storage;
+    if (!target) {
+      try {
+        target = root && root.localStorage ? root.localStorage : null;
+      } catch (error) {
+        target = null;
+      }
+    }
+    if (!target) return normalizePersonaSettings(null);
+    try {
+      var raw = target.getItem(key || PERSONA_STORAGE_KEYS.web);
+      if (!raw) return normalizePersonaSettings(null);
+      var parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (error) {
+        parsed = raw;
+      }
+      return normalizePersonaSettings(parsed);
+    } catch (error) {
+      return normalizePersonaSettings(null);
+    }
+  }
+
+  function savePersonaSettings(storage, key, value) {
+    var target = storage;
+    if (!target) {
+      try {
+        target = root && root.localStorage ? root.localStorage : null;
+      } catch (error) {
+        target = null;
+      }
+    }
+    var settings = normalizePersonaSettings(value);
+    if (!target) return settings;
+    try {
+      target.setItem(key || PERSONA_STORAGE_KEYS.web, JSON.stringify(settings));
+    } catch (error) {
+      /* storage is optional */
+    }
+    return settings;
+  }
+
+  function normalizePersonaEvent(event) {
+    var value = String(event == null ? '' : event).trim();
+    var aliases = {
+      time_limit: 'timeLimit',
+      timeLimit: 'timeLimit',
+      timelimit: 'timeLimit',
+      finish: 'review',
+      finished: 'review',
+      complete: 'review',
+      done: 'done',
+      working: 'build',
+      error: 'error',
+      blocked: 'error',
+      approved: 'approved'
+    };
+    return aliases[value] || value;
+  }
+
+  function createPersonaState() {
+    return { lastByEvent: {}, lastAny: '', cursor: {} };
+  }
+
+  function pickPersonaPhrase(style, event, state) {
+    var id = normalizePersonaStyle(style);
+    var key = normalizePersonaEvent(event);
+    var bankRoot = PERSONA_PHRASES[id] || PERSONA_PHRASES.friday;
+    var bank = bankRoot[key] || bankRoot.done || bankRoot.build;
+    if (!Array.isArray(bank) || !bank.length) return '';
+    if (!state || typeof state !== 'object') return bank[0];
+    if (!state.lastByEvent) state.lastByEvent = {};
+    if (!state.cursor) state.cursor = {};
+    var cursor = typeof state.cursor[key] === 'number' ? state.cursor[key] : 0;
+    var phrase = bank[cursor % bank.length];
+    var attempts = 0;
+    while (bank.length > 1 && (phrase === state.lastByEvent[key] || phrase === state.lastAny) && attempts < bank.length) {
+      cursor += 1;
+      phrase = bank[cursor % bank.length];
+      attempts += 1;
+    }
+    if (bank.length > 1 && (phrase === state.lastByEvent[key] || phrase === state.lastAny)) {
+      cursor += 1;
+      phrase = bank[cursor % bank.length];
+    }
+    state.lastByEvent[key] = phrase;
+    state.lastAny = phrase;
+    state.cursor[key] = (cursor + 1) % bank.length;
+    return phrase;
+  }
+
+  function completionAlert(style, state) {
+    var id = normalizePersonaStyle(style);
+    return PERSONA_COMPLETION_ALERTS[id] || FRIDAY_FINISHED;
+  }
+
+  function personaSample(style) {
+    return getPersonaOption(style).sample;
+  }
+
+  /* ---- Time budget status ------------------------------------------------- */
+
+  function formatDuration(ms) {
+    var totalSeconds = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+    var hours = Math.floor(totalSeconds / 3600);
+    var minutes = Math.floor((totalSeconds % 3600) / 60);
+    var seconds = totalSeconds % 60;
+    function pad(value) { return value < 10 ? '0' + value : String(value); }
+    if (hours > 0) return hours + ':' + pad(minutes) + ':' + pad(seconds);
+    return pad(minutes) + ':' + pad(seconds);
+  }
+
+  function getBudgetStatus(startedAt, now, budgetMinutes) {
+    var budget = normalizeBudgetMinutes(budgetMinutes, DEFAULT_BUDGET_MINUTES);
+    var budgetMs = budget * 60 * 1000;
+    var start = Number(startedAt);
+    var current = Number(now);
+    if (!isFinite(start)) start = isFinite(current) ? current : Date.now();
+    if (!isFinite(current)) current = Date.now();
+    var elapsedMs = Math.max(0, current - start);
+    var ratio = budgetMs > 0 ? elapsedMs / budgetMs : 1;
+    var shouldStop = ratio + 1e-9 >= STOP_RATIO;
+    return {
+      budgetMinutes: budget,
+      budgetMs: budgetMs,
+      elapsedMs: elapsedMs,
+      remainingMs: Math.max(0, budgetMs - elapsedMs),
+      ratio: ratio,
+      percent: Math.min(100, Math.max(0, ratio * 100)),
+      stopRatio: STOP_RATIO,
+      shouldStop: shouldStop,
+      expired: ratio >= 1
+    };
+  }
+
+  function shouldStopForBudget(startedAt, now, budgetMinutes) {
+    return getBudgetStatus(startedAt, now, budgetMinutes).shouldStop;
+  }
+
+  /* ---- Mission model, plan, self-tests, packaging ------------------------- */
+
+  function makeMissionId(now) {
+    var stamp = Number(now || Date.now()).toString(36);
+    var suffix = Math.random().toString(36).slice(2, 7);
+    return 'mission-' + stamp + '-' + suffix;
+  }
+
+  function selectBuildTargets(goal, allowedTools) {
+    var allowed = sanitizeToolIds(allowedTools);
+    if (!allowed.length) allowed = allToolIds();
+    var hits = detectMissionTools(goal).filter(function (id) { return allowed.indexOf(id) !== -1; });
+    if (hits.length) return hits;
+    if (allowed.length <= 2) return allowed.slice();
+    if (allowed.indexOf('docs') !== -1) return ['docs'];
+    return [allowed[0]];
+  }
+
+  function createMissionPlan(mission) {
+    var targets = selectBuildTargets(mission.goal, mission.allowedTools);
+    var deliverables = targets.map(function (toolId) {
+      var tool = getTool(toolId);
+      return {
+        tool: toolId,
+        label: tool ? tool.label : toolId,
+        command: tool ? tool.command : '/chat',
+        title: 'Build ' + (tool ? tool.label : toolId) + ' deliverable',
+        instruction: tool ? tool.buildInstruction : 'Complete the requested deliverable.'
+      };
+    });
+    var steps = MISSION_STAGES.map(function (stage) {
+      var detail = stage.detail;
+      if (stage.id === 'plan') {
+        detail = 'Break "' + clip(mission.goal, 140) + '" into ' + deliverables.length + ' deliverable' + (deliverables.length === 1 ? '' : 's') + '.';
+      } else if (stage.id === 'build') {
+        detail = 'Create with: ' + deliverables.map(function (item) { return item.label; }).join(', ') + '.';
+      } else if (stage.id === 'review') {
+        detail = 'Pause, package all outputs, and wait for approval.';
+      }
+      return { id: stage.id, label: stage.label, detail: detail };
+    });
+    return {
+      goal: mission.goal,
+      targets: targets,
+      deliverables: deliverables,
+      allowedTools: mission.allowedTools.slice(),
+      checks: targets.map(function (toolId) {
+        return { id: toolId + '-self-test', tool: toolId, name: toolLabel(toolId) + ' self-test / compile' };
+      }),
+      steps: steps,
+      summary: 'Plan: ' + deliverables.map(function (item) { return item.title; }).join('; ') + '.'
+    };
+  }
+
+  function createMission(input, options) {
+    input = input || {};
+    options = options || {};
+    var now = typeof options.now === 'function' ? Number(options.now()) : (Number.isFinite(options.now) ? Number(options.now) : (Number.isFinite(input.startedAt) ? Number(input.startedAt) : Date.now()));
+    if (!isFinite(now)) now = Date.now();
+    var allowed = sanitizeToolIds(input.allowedTools);
+    if (!allowed.length) allowed = allToolIds();
+    var rawGoal = cleanText(input.goal || input.brief || input.spec || '') || 'Untitled mission';
+    var goal = clip(rawGoal, MAX_GOAL_CHARS);
+    var spec = String(input.spec || input.goal || input.brief || goal).trim();
+    if (!spec) spec = goal;
+    spec = clip(spec, MAX_SPEC_CHARS);
+    var budget = normalizeBudgetMinutes(input.budgetMinutes != null ? input.budgetMinutes : input.budget, DEFAULT_BUDGET_MINUTES);
+    var personaStyle = normalizePersonaStyle(input.personaStyle || input.persona);
+    var stages = MISSION_STAGES.map(function (stage) {
+      return { id: stage.id, label: stage.label, status: 'pending', detail: '', startedAt: null, finishedAt: null };
+    });
+    stages[0].status = 'active';
+    stages[0].startedAt = now;
+    var mission = {
+      format: FORMAT,
+      id: input.id || options.id || makeMissionId(now),
+      goal: goal,
+      spec: spec,
+      triggerText: String(input.triggerText || input.brief || input.text || '').trim(),
+      budgetMinutes: budget,
+      allowedTools: allowed,
+      personaStyle: personaStyle,
+      status: 'running',
+      stopReason: null,
+      createdAt: new Date(now).toISOString(),
+      startedAt: now,
+      finishedAt: null,
+      elapsedMs: 0,
+      currentStage: 'plan',
+      stages: stages,
+      plan: null,
+      outputs: [],
+      artifacts: [],
+      logs: [],
+      testResults: [],
+      testHistory: [],
+      fixAttempts: 0,
+      unresolvedIssues: [],
+      review: { ready: false, reason: null, packagedAt: null, approvedAt: null, summary: '' },
+      package: null,
+      notification: null,
+      lastAck: ''
+    };
+    mission.plan = createMissionPlan(mission);
+    addMissionLog(mission, 'Mission accepted: ' + goal, { kind: 'mission', at: now });
+    return mission;
+  }
+
+  function findStage(mission, stageId) {
+    if (!mission || !Array.isArray(mission.stages)) return null;
+    for (var i = 0; i < mission.stages.length; i += 1) {
+      if (mission.stages[i].id === stageId) return mission.stages[i];
+    }
+    return null;
+  }
+
+  function updateStage(mission, stageId, status, detail, now) {
+    var stage = findStage(mission, stageId);
+    if (!stage) return null;
+    var at = now != null ? now : Date.now();
+    stage.status = status;
+    if (detail !== undefined && detail !== null) stage.detail = String(detail);
+    if (status === 'active') {
+      if (!stage.startedAt) stage.startedAt = at;
+      mission.currentStage = stageId;
+    } else if (status === 'done' || status === 'error' || status === 'skipped') {
+      stage.finishedAt = at;
+      if (stage.status !== 'active' && stage.status !== 'skipped') stage.startedAt = stage.startedAt || at;
+    }
+    return stage;
+  }
+
+  function addMissionLog(mission, message, meta) {
+    if (!mission || !Array.isArray(mission.logs)) return;
+    meta = meta || {};
+    var text = clip(cleanText(message), 500);
+    if (!text) return;
+    mission.logs.push({
+      at: meta.at != null ? meta.at : Date.now(),
+      kind: meta.kind || 'info',
+      text: text
+    });
+    if (mission.logs.length > 80) mission.logs = mission.logs.slice(-80);
+  }
+
+  function normalizeArtifact(item, fallbackTool, fallbackStage) {
+    if (!item) return null;
+    if (typeof item === 'string') {
+      var nameOnly = cleanText(item);
+      if (!nameOnly) return null;
+      return { name: nameOnly, mime: '', size: 0, url: '', tool: fallbackTool || '', stage: fallbackStage || '' };
+    }
+    if (typeof item !== 'object') return null;
+    var name = cleanText(item.name || item.filename || item.fileName || 'artifact');
+    if (!name) return null;
+    var url = typeof item.url === 'string' && item.url.trim() ? item.url.trim() : '';
+    var mime = cleanText(item.mime || item.type || '');
+    var size = Number(item.size || 0);
+    if (!isFinite(size) || size < 0) size = 0;
+    return {
+      name: name,
+      mime: mime,
+      size: size,
+      url: url,
+      tool: item.tool || fallbackTool || '',
+      stage: item.stage || fallbackStage || ''
+    };
+  }
+
+  function extractJobText(job) {
+    if (!job) return '';
+    if (typeof job === 'string') return job;
+    if (typeof job.text === 'string' && job.text.trim()) return job.text;
+    var result = job.result;
+    if (typeof result === 'string' && result.trim()) return result;
+    if (result && typeof result === 'object') {
+      var keys = ['markdown', 'reply', 'final', 'message', 'summary', 'text', 'output', 'answer'];
+      for (var i = 0; i < keys.length; i += 1) {
+        if (typeof result[keys[i]] === 'string' && result[keys[i]].trim()) return result[keys[i]];
+      }
+      if (typeof result.filename === 'string' && result.filename.trim()) return 'Generated ' + result.filename.trim() + '.';
+      if (typeof result.title === 'string' && result.title.trim()) return result.title.trim();
+    }
+    var artifacts = Array.isArray(job.artifacts) ? job.artifacts : [];
+    if (artifacts.length) {
+      return 'Generated ' + artifacts.map(function (item) { return (item && (item.name || item.filename)) || 'artifact'; }).join(', ') + '.';
+    }
+    return '';
+  }
+
+  function normalizeBackendJob(job, toolId) {
+    if (!job || typeof job !== 'object') return { text: '', artifacts: [], provider: '', jobId: '', error: '' };
+    var text = extractJobText(job);
+    var rawArtifacts = Array.isArray(job.artifacts) ? job.artifacts : [];
+    var artifacts = rawArtifacts.map(function (item) { return normalizeArtifact(item, toolId, 'build'); }).filter(Boolean);
+    return {
+      text: String(text || '').trim(),
+      artifacts: artifacts,
+      provider: job.provider || '',
+      jobId: job.job_id || job.id || '',
+      error: job.error || ''
+    };
+  }
+
+  function normalizeGenerateResult(result, toolId, stage) {
+    if (result == null) return { text: '', artifacts: [], provider: '', jobId: '', error: '' };
+    if (typeof result === 'string') return { text: result.trim(), artifacts: [], provider: '', jobId: '', error: '' };
+    var source = result.job && typeof result.job === 'object' ? result.job : result;
+    var text = result.text != null ? String(result.text) : extractJobText(source);
+    if (!text && source !== result) text = extractJobText(result);
+    var rawArtifacts = Array.isArray(result.artifacts) ? result.artifacts : (Array.isArray(source.artifacts) ? source.artifacts : []);
+    var artifacts = rawArtifacts.map(function (item) { return normalizeArtifact(item, toolId, stage || 'build'); }).filter(Boolean);
+    return {
+      text: String(text || '').trim(),
+      artifacts: artifacts,
+      provider: result.provider || source.provider || '',
+      jobId: result.jobId || result.job_id || source.job_id || source.id || '',
+      error: result.error || source.error || ''
+    };
+  }
+
+  function recordOutput(mission, output) {
+    if (!mission || !output) return null;
+    output = output || {};
+    var toolId = output.tool || '';
+    var stage = output.stage || 'build';
+    var normalizedArtifacts = (Array.isArray(output.artifacts) ? output.artifacts : [])
+      .map(function (item) { return normalizeArtifact(item, toolId, stage); })
+      .filter(Boolean);
+    var entry = {
+      id: 'out-' + (mission.outputs.length + 1),
+      tool: toolId,
+      stage: stage,
+      text: clip(String(output.text == null ? '' : output.text), MAX_OUTPUT_TEXT),
+      artifacts: normalizedArtifacts,
+      provider: output.provider || '',
+      jobId: output.jobId || '',
+      error: cleanText(output.error || ''),
+      createdAt: output.createdAt != null ? output.createdAt : Date.now()
+    };
+    mission.outputs.push(entry);
+    normalizedArtifacts.forEach(function (artifact) {
+      var key = (artifact.url || '') + '|' + artifact.name;
+      var exists = mission.artifacts.some(function (item) {
+        return ((item.url || '') + '|' + item.name) === key;
+      });
+      if (!exists) mission.artifacts.push(artifact);
+    });
+    return entry;
+  }
+
+  function latestOutputForTool(mission, toolId, stage) {
+    if (!mission || !Array.isArray(mission.outputs)) return null;
+    for (var i = mission.outputs.length - 1; i >= 0; i -= 1) {
+      var item = mission.outputs[i];
+      if (item.tool !== toolId) continue;
+      if (stage && item.stage !== stage) continue;
+      return item;
+    }
+    return null;
+  }
+
+  function hasExtension(artifacts, extensions) {
+    if (!Array.isArray(artifacts)) return false;
+    return artifacts.some(function (artifact) {
+      var name = String((artifact && artifact.name) || '').toLowerCase();
+      return extensions.some(function (ext) { return name.slice(-ext.length) === ext; });
+    });
+  }
+
+  function runMissionSelfTest(mission) {
+    var checks = [];
+    var targets = mission && mission.plan && Array.isArray(mission.plan.targets) && mission.plan.targets.length
+      ? mission.plan.targets
+      : selectBuildTargets(mission ? mission.goal : '', mission ? mission.allowedTools : []);
+    var anyOutput = mission && Array.isArray(mission.outputs) && mission.outputs.length > 0;
+    checks.push({
+      id: 'output-present',
+      tool: 'mission',
+      name: 'Artifacts present',
+      passed: anyOutput,
+      detail: anyOutput ? 'Build output captured for review.' : 'No build output was returned.'
+    });
+    targets.forEach(function (toolId) {
+      var tool = getTool(toolId);
+      var label = tool ? tool.label : toolId;
+      var output = latestOutputForTool(mission, toolId);
+      if (!output) {
+        checks.push({
+          id: toolId + '-self-test',
+          tool: toolId,
+          name: label + ' self-test / compile',
+          passed: false,
+          detail: 'No output was produced for ' + label + '.'
+        });
+        return;
+      }
+      if (output.error) {
+        checks.push({
+          id: toolId + '-self-test',
+          tool: toolId,
+          name: label + ' self-test / compile',
+          passed: false,
+          detail: output.error
+        });
+        return;
+      }
+      var text = String(output.text || '');
+      var lower = text.toLowerCase();
+      var artifacts = output.artifacts || [];
+      var substantial = cleanText(text).length >= 20;
+      var passed = false;
+      var detail = '';
+      if (toolId === 'cad') {
+        var cadArtifact = hasExtension(artifacts, ['.stl', '.scad']);
+        var cadText = /openscad|\bscad\b|\.stl\b|\bcompiled\b|\bmodule\s+[a-z_]\w*|\bcube\s*\(|\bcylinder\s*\(|\blinear_extrude\s*\(|\bdifference\s*\(/.test(lower);
+        passed = cadArtifact || cadText || substantial;
+        detail = passed
+          ? (cadArtifact ? 'STL or SCAD artifact is ready.' : 'CAD source or compile summary is ready.')
+          : 'No compile-ready CAD output yet.';
+      } else if (toolId === 'pptx') {
+        var pptxArtifact = hasExtension(artifacts, ['.pptx']);
+        var pptxText = /\.pptx\b|\bslide deck\b|\bpresentation\b|\bslides?\b/.test(lower);
+        passed = pptxArtifact || pptxText || (substantial && text.trim().length >= 40);
+        detail = passed
+          ? (pptxArtifact ? 'PPTX artifact is ready.' : 'Slide deck content is ready.')
+          : 'No slide deck output yet.';
+      } else if (toolId === 'web') {
+        var webArtifact = hasExtension(artifacts, ['.html', '.zip']);
+        var webText = /<!doctype html|<html[\s>]|<\/html>/.test(lower);
+        passed = webArtifact || webText || substantial;
+        detail = passed
+          ? (webArtifact ? 'Website artifact is ready.' : 'Website draft is ready.')
+          : 'No website output yet.';
+      } else if (toolId === 'code') {
+        var codeArtifact = hasExtension(artifacts, ['.py', '.js', '.mjs', '.ts', '.tsx', '.json', '.zip', '.md']);
+        var codeText = /```/.test(text);
+        passed = codeArtifact || codeText || substantial;
+        detail = passed ? 'Code output is ready.' : 'No code output yet.';
+      } else {
+        var docsArtifact = hasExtension(artifacts, ['.md', '.txt', '.pdf', '.docx', '.pptx']);
+        passed = docsArtifact || substantial;
+        detail = passed ? 'Document output is ready.' : 'No document output yet.';
+      }
+      checks.push({
+        id: toolId + '-self-test',
+        tool: toolId,
+        name: label + ' self-test / compile',
+        passed: passed,
+        detail: detail
+      });
+    });
+    return checks;
+  }
+
+  function buildMissionPrompt(mission, stage, toolId, options) {
+    options = options || {};
+    var tool = getTool(toolId);
+    if (!tool) tool = MISSION_TOOLS[MISSION_TOOLS.length - 1];
+    var goal = clip(cleanText(mission.goal), 600);
+    var specText = String(mission.spec || mission.goal || '').trim();
+    if (specText.length > 1800) specText = specText.slice(0, 1800) + '…';
+    var issues = Array.isArray(options.issues) ? options.issues : [];
+    var priorText = options.priorText ? String(options.priorText).slice(0, 800) : '';
+    var header = stage === 'fix' ? 'Fix and complete: ' + goal : goal;
+    var lines = [];
+    lines.push(header + '.');
+    lines.push('Autonomous Mission Mode — ' + (stage === 'fix' ? 'repair step' : 'build step') + '.');
+    if (stage === 'fix' && issues.length) {
+      lines.push('Self-test failures to fix:');
+      issues.slice(0, 6).forEach(function (issue) { lines.push('- ' + clip(issue, 260)); });
+      if (priorText) lines.push('Previous output excerpt: ' + clip(priorText, 800));
+    }
+    lines.push('Deliverable (' + tool.label + '): ' + tool.buildInstruction);
+    if (stage !== 'fix') {
+      lines.push('Allowed tools: ' + (mission.allowedTools || []).map(toolLabel).join(', ') + '.');
+    }
+    if (specText && cleanText(specText) !== goal) lines.push('Brief context: ' + specText);
+    lines.push('Complete the deliverable now and self-check it before replying.');
+    return tool.command + ' ' + clip(lines.join('\n'), 3700);
+  }
+
+  function packageMissionOutputs(mission, options) {
+    options = options || {};
+    var now = options.now != null ? options.now : Date.now();
+    var reason = options.reason || mission.stopReason || 'completed_early';
+    var stopLabel = STOP_LABELS[reason] || STOP_LABELS.completed_early;
+    var styleId = normalizePersonaStyle(mission.personaStyle);
+    var styleLabel = PERSONA_LABELS[styleId] || styleId;
+    var elapsedMs = Math.max(0, now - mission.startedAt);
+    var stageSummary = (mission.stages || []).map(function (stage) {
+      return { id: stage.id, label: stage.label, status: stage.status, detail: stage.detail || '' };
+    });
+    var outputs = (mission.outputs || []).map(function (output) {
+      return {
+        id: output.id,
+        tool: output.tool,
+        toolLabel: toolLabel(output.tool),
+        stage: output.stage,
+        text: output.text,
+        error: output.error || '',
+        provider: output.provider || '',
+        jobId: output.jobId || '',
+        artifacts: (output.artifacts || []).map(function (artifact) {
+          return { name: artifact.name, mime: artifact.mime, size: artifact.size, url: artifact.url, tool: artifact.tool };
+        })
+      };
+    });
+    var artifacts = (mission.artifacts || []).map(function (artifact) {
+      return { name: artifact.name, mime: artifact.mime, size: artifact.size, url: artifact.url, tool: artifact.tool, stage: artifact.stage };
+    });
+    var tests = (mission.testResults || []).map(function (check) {
+      return { id: check.id, tool: check.tool, name: check.name, passed: Boolean(check.passed), detail: check.detail || '' };
+    });
+    var lines = [];
+    lines.push('# Autonomous Mission Package');
+    lines.push('');
+    lines.push('**Goal:** ' + mission.goal);
+    lines.push('**Status:** ' + (mission.status === 'completed' ? 'Approved' : 'Awaiting review'));
+    lines.push('**Stop reason:** ' + stopLabel);
+    lines.push('**Time budget:** ' + mission.budgetMinutes + ' minutes · elapsed ' + formatDuration(elapsedMs));
+    lines.push('**Allowed tools:** ' + (mission.allowedTools || []).map(toolLabel).join(', '));
+    lines.push('**Persona:** ' + styleLabel);
+    lines.push('**Mission ID:** ' + mission.id);
+    lines.push('');
+    lines.push('## Plan');
+    ((mission.plan && mission.plan.deliverables) || []).forEach(function (item) {
+      lines.push('- ' + item.title + ' (' + item.label + ')');
+    });
+    if (!mission.plan || !mission.plan.deliverables || !mission.plan.deliverables.length) lines.push('- No deliverables were planned.');
+    lines.push('');
+    lines.push('## Stages');
+    stageSummary.forEach(function (stage) {
+      lines.push('- [' + stage.status + '] ' + stage.label + (stage.detail ? ' — ' + stage.detail : ''));
+    });
+    lines.push('');
+    lines.push('## Outputs');
+    if (!outputs.length) {
+      lines.push('No outputs were returned before the Review Gate.');
+    } else {
+      outputs.forEach(function (output) {
+        lines.push('### ' + output.toolLabel + ' · ' + output.stage);
+        if (output.error) lines.push('**Error:** ' + output.error);
+        if (output.text) {
+          lines.push('');
+          lines.push(clip(output.text, 1800));
+        }
+        output.artifacts.forEach(function (artifact) {
+          lines.push('- Artifact: `' + artifact.name + '`' + (artifact.url ? ' — ' + artifact.url : ''));
+        });
+        lines.push('');
+      });
+    }
+    lines.push('## Self-tests / compile checks');
+    if (!tests.length) {
+      lines.push('- Not run before the Review Gate.');
+    } else {
+      tests.forEach(function (check) {
+        lines.push('- [' + (check.passed ? 'PASS' : 'FAIL') + '] ' + check.name + ' — ' + check.detail);
+      });
+    }
+    if (mission.unresolvedIssues && mission.unresolvedIssues.length) {
+      lines.push('');
+      lines.push('## Open issues');
+      mission.unresolvedIssues.forEach(function (issue) { lines.push('- ' + issue); });
+    }
+    lines.push('');
+    lines.push('## Review Gate');
+    lines.push(mission.status === 'completed'
+      ? 'Approved by the reviewer at ' + new Date(mission.review && mission.review.approvedAt ? mission.review.approvedAt : now).toISOString() + '.'
+      : 'Paused at the Review Gate. Approve the package or start another mission with changes.');
+    lines.push('');
+    lines.push('_Packaged by Proxima Autonomous Mission Mode._');
+    var summary = lines.join('\n');
+    var pkg = {
+      format: FORMAT,
+      version: FORMAT_VERSION,
+      missionId: mission.id,
+      goal: mission.goal,
+      spec: mission.spec,
+      status: mission.status === 'completed' ? 'approved' : 'awaiting_review',
+      createdAt: mission.createdAt,
+      packagedAt: new Date(now).toISOString(),
+      elapsedMs: elapsedMs,
+      budgetMinutes: mission.budgetMinutes,
+      allowedTools: mission.allowedTools.slice(),
+      personaStyle: styleId,
+      stopReason: reason,
+      stopLabel: stopLabel,
+      stages: stageSummary,
+      plan: mission.plan ? { targets: mission.plan.targets.slice(), deliverables: mission.plan.deliverables.slice(), summary: mission.plan.summary } : null,
+      outputs: outputs,
+      artifacts: artifacts,
+      tests: tests,
+      fixAttempts: mission.fixAttempts || 0,
+      unresolvedIssues: (mission.unresolvedIssues || []).slice(),
+      reviewGate: {
+        requiresReview: true,
+        status: mission.status === 'completed' ? 'approved' : 'awaiting_review',
+        reason: reason,
+        label: stopLabel
+      },
+      summary: summary
+    };
+    mission.package = pkg;
+    mission.review = {
+      ready: true,
+      reason: reason,
+      packagedAt: now,
+      approvedAt: mission.review && mission.review.approvedAt ? mission.review.approvedAt : null,
+      summary: summary
+    };
+    return pkg;
+  }
+
+  function finalizeMissionAtReview(mission, options) {
+    options = options || {};
+    var now = options.now != null ? options.now : Date.now();
+    var reason = options.reason || mission.stopReason || 'completed_early';
+    var stopLabel = STOP_LABELS[reason] || STOP_LABELS.completed_early;
+    mission.stages.forEach(function (stage) {
+      if (stage.id === 'review') return;
+      if (stage.status === 'active') {
+        stage.status = 'skipped';
+        stage.detail = stopLabel;
+        stage.finishedAt = now;
+      }
+    });
+    var reviewStage = findStage(mission, 'review');
+    if (reviewStage) {
+      reviewStage.status = 'active';
+      reviewStage.startedAt = reviewStage.startedAt || now;
+      reviewStage.detail = stopLabel;
+    }
+    mission.stopReason = reason;
+    mission.status = 'awaiting_review';
+    mission.finishedAt = now;
+    mission.elapsedMs = Math.max(0, now - mission.startedAt);
+    mission.currentStage = 'review';
+    var pkg = packageMissionOutputs(mission, { now: now, reason: reason });
+    var alert = completionAlert(mission.personaStyle, options.personaState);
+    var notification = {
+      title: 'Proxima · Mission ready for review',
+      body: alert,
+      spoken: alert,
+      goal: mission.goal,
+      missionId: mission.id,
+      reason: reason
+    };
+    mission.notification = notification;
+    mission.lastAck = alert;
+    addMissionLog(mission, 'Review Gate open — ' + stopLabel, { kind: 'review', at: now });
+    return { mission: mission, package: pkg, alert: alert, notification: notification };
+  }
+
+  function approveMission(mission, options) {
+    options = options || {};
+    if (!mission || mission.status !== 'awaiting_review') {
+      return { mission: mission, phrase: '', alert: '' };
+    }
+    var now = options.now != null ? options.now : Date.now();
+    mission.status = 'completed';
+    mission.finishedAt = now;
+    mission.elapsedMs = Math.max(0, now - mission.startedAt);
+    var stage = findStage(mission, 'review');
+    if (stage) {
+      stage.status = 'done';
+      stage.detail = 'Approved at the Review Gate.';
+      stage.finishedAt = now;
+    }
+    mission.review = mission.review || {};
+    mission.review.approvedAt = now;
+    mission.review.ready = true;
+    var pkg = packageMissionOutputs(mission, { now: now, reason: mission.stopReason || 'completed_early' });
+    pkg.status = 'approved';
+    pkg.reviewGate.status = 'approved';
+    mission.package = pkg;
+    mission.review.summary = pkg.summary;
+    var phrase = pickPersonaPhrase(mission.personaStyle, 'approved', options.personaState);
+    mission.lastAck = phrase;
+    addMissionLog(mission, 'Approved at the Review Gate.', { kind: 'review', at: now });
+    addMissionLog(mission, 'Proxima: ' + phrase, { kind: 'persona', at: now });
+    return { mission: mission, phrase: phrase, alert: phrase };
+  }
+
+  function missionPackageFilename(mission, extension) {
+    var slug = cleanText(mission && mission.goal ? mission.goal : 'mission').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'mission';
+    return 'proxima-mission-' + slug + (extension || '.md');
+  }
+
+  function missionPackageMarkdown(mission) {
+    if (!mission) return '';
+    if (!mission.package || mission.package.status !== (mission.status === 'completed' ? 'approved' : 'awaiting_review')) {
+      packageMissionOutputs(mission);
+    }
+    return mission.package.summary;
+  }
+
+  function missionPackageJson(mission) {
+    if (!mission) return '';
+    if (!mission.package) packageMissionOutputs(mission);
+    return JSON.stringify(mission.package, null, 2);
+  }
+
+  /* ---- Browser speech helpers --------------------------------------------- */
+
+  function speakWithBrowser(win, text) {
+    var target = win || root;
+    if (!target || !text) return false;
+    try {
+      var synth = target.speechSynthesis;
+      if (!synth || typeof target.SpeechSynthesisUtterance === 'undefined') return false;
+      try { synth.cancel(); } catch (error) { /* ignore */ }
+      var utterance = new target.SpeechSynthesisUtterance(String(text));
+      utterance.lang = 'en-US';
+      utterance.rate = 1.02;
+      utterance.pitch = 1;
+      synth.speak(utterance);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function defaultNotify(win, payload) {
+    try {
+      var NotificationCtor = win && win.Notification;
+      if (!NotificationCtor) return false;
+      if (NotificationCtor.permission === 'granted') {
+        new NotificationCtor(payload.title || 'Proxima', { body: payload.body || '', icon: '/icon-192.png' });
+        return true;
+      }
+    } catch (error) {
+      /* notifications are optional */
+    }
+    return false;
+  }
+
+  function safeStorage(options, win) {
+    if (options && options.storage) return options.storage;
+    try {
+      return win && win.localStorage ? win.localStorage : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /* ---- DOM controller ----------------------------------------------------- */
+
+  function initMissionPanel(options) {
+    options = options || {};
+    var win = options.window || (typeof window !== 'undefined' ? window : root);
+    var doc = options.document || (typeof document !== 'undefined' ? document : null);
+    if (!doc) return null;
+    function byId(id) { return doc.getElementById(id); }
+    var els = {
+      panel: byId('mission-panel'),
+      trigger: byId('mission-button'),
+      close: byId('mission-close'),
+      setup: byId('mission-setup'),
+      brief: byId('mission-brief'),
+      budget: byId('mission-budget'),
+      voice: byId('mission-voice-button'),
+      start: byId('mission-start-button'),
+      setupStatus: byId('mission-setup-status'),
+      run: byId('mission-run'),
+      runGoal: byId('mission-run-goal'),
+      timeLabel: byId('mission-time-label'),
+      progress: byId('mission-progress'),
+      progressBar: byId('mission-progress-bar'),
+      statusBadge: byId('mission-status-badge'),
+      ack: byId('mission-persona-ack'),
+      stages: byId('mission-stages'),
+      outputs: byId('mission-outputs'),
+      log: byId('mission-log'),
+      artifacts: byId('mission-artifacts'),
+      reviewGate: byId('mission-review-gate'),
+      reviewTitle: byId('mission-review-title'),
+      reviewSummary: byId('mission-review-summary'),
+      reviewIssues: byId('mission-review-issues'),
+      approve: byId('mission-approve-button'),
+      download: byId('mission-download-button'),
+      copy: byId('mission-copy-button'),
+      newButton: byId('mission-new-button'),
+      stop: byId('mission-stop-button'),
+      live: byId('mission-live')
+    };
+    if (!els.panel) return null;
+    var toolInputs = Array.prototype.slice.call(els.panel.querySelectorAll('input[name="mission-tool"]'));
+    if (els.budget && !els.budget.querySelector('option[value="30"]')) {
+      // The static markup carries 15, 30, and 60; keep a safe fallback.
+      var option = doc.createElement('option');
+      option.value = '30';
+      option.textContent = '30 minutes';
+      els.budget.appendChild(option);
+    }
+
+    var nowFn = typeof options.now === 'function' ? options.now : function () { return Date.now(); };
+    var personaStorageKey = options.personaStorageKey || PERSONA_STORAGE_KEYS.web;
+    var storage = safeStorage(options, win);
+    var personaState = createPersonaState();
+    var activeMission = null;
+    var runToken = 0;
+    var runAbort = null;
+    var timerId = null;
+    var timerEvery = options.tickIntervalMs || 1000;
+    var touched = { budget: false, tools: false };
+    var voiceActive = false;
+    var recognition = null;
+    var finalizedForToken = -1;
+    var setupStatusTimer = null;
+
+    function getPersona() {
+      if (typeof options.getPersonaSettings === 'function') {
+        try { return normalizePersonaSettings(options.getPersonaSettings()); } catch (error) { /* fall through */ }
+      }
+      var fallback = loadPersonaSettings(storage, personaStorageKey);
+      if (options.defaultPersonaStyle) fallback.style = normalizePersonaStyle(options.defaultPersonaStyle);
+      return fallback;
+    }
+
+    function getTranscript() {
+      if (typeof options.getTranscript !== 'function') return '';
+      try { return options.getTranscript(); } catch (error) { return ''; }
+    }
+
+    function speak(text, force) {
+      if (!text) return false;
+      var persona = getPersona();
+      if (!force && !persona.voiceEnabled) return false;
+      if (typeof options.speak === 'function') {
+        try { options.speak(text); return true; } catch (error) { /* fall through */ }
+      }
+      return speakWithBrowser(win, text);
+    }
+
+    function notify(payload) {
+      if (typeof options.notify === 'function') {
+        try {
+          var maybe = options.notify(payload);
+          if (maybe && typeof maybe.catch === 'function') maybe.catch(function () {});
+          return;
+        } catch (error) { /* fall through */ }
+      }
+      defaultNotify(win, payload);
+    }
+
+    function announce(text) {
+      if (els.live) {
+        els.live.textContent = '';
+        var value = String(text || '');
+        win.setTimeout(function () { if (els.live) els.live.textContent = value; }, 20);
+      }
+      if (typeof options.announce === 'function') {
+        try { options.announce(text); } catch (error) { /* ignore */ }
+      }
+    }
+
+    function setSetupStatus(message, tone) {
+      if (!els.setupStatus) return;
+      if (setupStatusTimer) { win.clearTimeout(setupStatusTimer); setupStatusTimer = null; }
+      els.setupStatus.textContent = message || '';
+      els.setupStatus.hidden = !message;
+      if (tone) els.setupStatus.dataset.tone = tone;
+      else delete els.setupStatus.dataset.tone;
+    }
+
+    function setComposerStatus(message, tone) {
+      if (typeof options.onStatus === 'function') {
+        try { options.onStatus(message, tone || 'info'); } catch (error) { /* ignore */ }
+      }
+    }
+
+    function getSelectedTools() {
+      return toolInputs.filter(function (input) { return input.checked; }).map(function (input) { return input.value; });
+    }
+
+    function setSelectedTools(toolIds) {
+      var ids = sanitizeToolIds(toolIds);
+      if (!ids.length) ids = allToolIds();
+      toolInputs.forEach(function (input) { input.checked = ids.indexOf(input.value) !== -1; });
+    }
+
+    function setBudgetSelect(minutes) {
+      if (!els.budget) return;
+      var budget = normalizeBudgetMinutes(minutes, DEFAULT_BUDGET_MINUTES);
+      var value = String(budget);
+      if (!els.budget.querySelector('option[value="' + value + '"]')) {
+        var option = doc.createElement('option');
+        option.value = value;
+        option.textContent = budget + ' minutes';
+        els.budget.appendChild(option);
+      }
+      els.budget.value = value;
+    }
+
+    function selectedBudget() {
+      return normalizeBudgetMinutes(els.budget ? els.budget.value : DEFAULT_BUDGET_MINUTES, DEFAULT_BUDGET_MINUTES);
+    }
+
+    function clear(element) {
+      if (!element) return;
+      while (element.firstChild) element.removeChild(element.firstChild);
+    }
+
+    function el(tag, className, text) {
+      var node = doc.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function stageStatusLabel(status) {
+      if (status === 'active') return 'Active';
+      if (status === 'done') return 'Done';
+      if (status === 'error') return 'Needs attention';
+      if (status === 'skipped') return 'Skipped';
+      return 'Pending';
+    }
+
+    function statusBadgeText(status) {
+      if (status === 'running') return 'Running';
+      if (status === 'awaiting_review') return 'Review Gate';
+      if (status === 'completed') return 'Approved';
+      return 'Idle';
+    }
+
+    function renderSetupVisibility() {
+      var hasMission = Boolean(activeMission);
+      if (els.setup) els.setup.hidden = hasMission;
+      if (els.run) els.run.hidden = !hasMission;
+    }
+
+    function renderTimer() {
+      if (!activeMission) return;
+      var mission = activeMission;
+      var status = getBudgetStatus(mission.startedAt, nowFn(), mission.budgetMinutes);
+      var label = 'Time budget: ' + formatDuration(status.remainingMs) + ' left · ' + Math.round(status.percent) + '% used';
+      if (els.timeLabel) els.timeLabel.textContent = label;
+      if (els.progressBar) els.progressBar.style.width = Math.min(100, Math.max(0, status.percent)) + '%';
+      if (els.progress) {
+        els.progress.setAttribute('aria-valuenow', String(Math.round(status.percent)));
+        els.progress.classList.toggle('is-warning', mission.status === 'running' && status.shouldStop);
+        els.progress.classList.toggle('is-review', mission.status !== 'running');
+      }
+      if (mission.status === 'running' && status.shouldStop) {
+        finalizeCurrent('time_budget_90_percent');
+      }
+    }
+
+    function renderStages(mission) {
+      if (!els.stages) return;
+      clear(els.stages);
+      (mission.stages || []).forEach(function (stage, index) {
+        var item = el('li', 'mission-stage is-' + stage.status);
+        item.dataset.stage = stage.id;
+        item.dataset.status = stage.status;
+        var marker = el('span', 'mission-stage-marker', String(index + 1));
+        marker.setAttribute('aria-hidden', 'true');
+        var copy = el('div', 'mission-stage-copy');
+        copy.appendChild(el('strong', 'mission-stage-title', stage.label));
+        if (stage.detail) copy.appendChild(el('span', 'mission-stage-detail', stage.detail));
+        item.appendChild(marker);
+        item.appendChild(copy);
+        item.appendChild(el('span', 'mission-stage-status', stageStatusLabel(stage.status)));
+        els.stages.appendChild(item);
+      });
+    }
+
+    function renderOutputs(mission) {
+      if (!els.outputs) return;
+      clear(els.outputs);
+      if (!mission.outputs.length) {
+        els.outputs.appendChild(el('p', 'mission-empty', mission.status === 'running' ? 'Outputs appear here as each stage finishes.' : 'No outputs were returned before the Review Gate.'));
+        return;
+      }
+      mission.outputs.forEach(function (output) {
+        var details = el('details', 'mission-output' + (output.error ? ' is-error' : ''));
+        details.open = mission.outputs.length <= 2;
+        var summary = el('summary', 'mission-output-summary');
+        summary.appendChild(el('span', 'mission-output-tool', toolLabel(output.tool)));
+        summary.appendChild(el('span', 'mission-output-stage', output.stage === 'fix' ? 'Fix' : 'Build'));
+        if (output.error) summary.appendChild(el('span', 'mission-output-badge', 'Error'));
+        else if (output.artifacts.length) summary.appendChild(el('span', 'mission-output-badge', output.artifacts.length + ' file' + (output.artifacts.length === 1 ? '' : 's')));
+        details.appendChild(summary);
+        var body = el('div', 'mission-output-body');
+        if (output.error) body.appendChild(el('pre', 'mission-output-text', output.error));
+        else if (output.text) body.appendChild(el('pre', 'mission-output-text', output.text));
+        if (output.artifacts.length) {
+          var list = el('ul', 'mission-output-files');
+          output.artifacts.forEach(function (artifact) {
+            list.appendChild(el('li', '', artifact.name + (artifact.mime ? ' · ' + artifact.mime : '')));
+          });
+          body.appendChild(list);
+        }
+        details.appendChild(body);
+        els.outputs.appendChild(details);
+      });
+    }
+
+    function renderArtifacts(mission) {
+      if (!els.artifacts) return;
+      clear(els.artifacts);
+      if (!mission.artifacts.length) {
+        els.artifacts.appendChild(el('p', 'mission-empty', mission.status === 'running' ? 'Artifacts will be packaged here.' : 'No downloadable artifacts were returned.'));
+        return;
+      }
+      var list = el('ul', 'mission-artifact-list');
+      mission.artifacts.forEach(function (artifact) {
+        var item = el('li', 'mission-artifact');
+        var copy = el('div', 'mission-artifact-copy');
+        copy.appendChild(el('strong', '', artifact.name));
+        var meta = [];
+        if (artifact.tool) meta.push(toolLabel(artifact.tool));
+        if (artifact.mime) meta.push(artifact.mime);
+        if (artifact.size) meta.push(formatBytes(artifact.size));
+        copy.appendChild(el('small', '', meta.join(' · ') || 'Artifact'));
+        item.appendChild(copy);
+        if (artifact.url) {
+          var button = el('button', 'btn btn-secondary btn-small mission-artifact-save', 'Save');
+          button.type = 'button';
+          button.addEventListener('click', function () {
+            if (typeof options.saveArtifact === 'function') {
+              try {
+                var result = options.saveArtifact(artifact, button);
+                if (result && typeof result.catch === 'function') result.catch(function () {});
+              } catch (error) {
+                button.textContent = 'Save failed';
+              }
+            } else {
+              try {
+                win.open(artifact.url, '_blank', 'noopener');
+              } catch (error) { /* ignore */ }
+            }
+          });
+          item.appendChild(button);
+        }
+        list.appendChild(item);
+      });
+      els.artifacts.appendChild(list);
+    }
+
+    function renderLog(mission) {
+      if (!els.log) return;
+      clear(els.log);
+      var logs = mission.logs.slice(-30);
+      if (!logs.length) {
+        els.log.appendChild(el('li', 'mission-log-empty', 'No activity yet.'));
+        return;
+      }
+      logs.forEach(function (entry) {
+        var item = el('li', 'mission-log-item is-' + (entry.kind || 'info'));
+        item.appendChild(el('span', 'mission-log-text', entry.text));
+        els.log.appendChild(item);
+      });
+      els.log.scrollTop = els.log.scrollHeight;
+    }
+
+    function renderReview(mission) {
+      if (!els.reviewGate) return;
+      var ready = mission.status === 'awaiting_review' || mission.status === 'completed';
+      els.reviewGate.hidden = !ready;
+      if (!ready) return;
+      var approved = mission.status === 'completed';
+      if (els.reviewTitle) els.reviewTitle.textContent = approved ? 'Review Gate · Approved' : 'Review Gate';
+      var pkg = mission.package;
+      var summary = pkg ? pkg.stopLabel : (STOP_LABELS[mission.stopReason] || '');
+      if (els.reviewSummary) {
+        els.reviewSummary.textContent = summary + ' ' + (mission.artifacts.length ? mission.artifacts.length + ' artifact' + (mission.artifacts.length === 1 ? '' : 's') + ' packaged.' : 'Summary package ready to download.');
+      }
+      if (els.reviewIssues) {
+        clear(els.reviewIssues);
+        var issues = mission.unresolvedIssues || [];
+        els.reviewIssues.hidden = !issues.length;
+        issues.forEach(function (issue) {
+          els.reviewIssues.appendChild(el('li', '', issue));
+        });
+      }
+      if (els.approve) {
+        els.approve.disabled = approved;
+        els.approve.textContent = approved ? 'Approved' : 'Approve & finish';
+      }
+      if (els.stop) els.stop.hidden = true;
+    }
+
+    function renderRun() {
+      var mission = activeMission;
+      if (!mission) return;
+      if (els.runGoal) els.runGoal.textContent = mission.goal;
+      if (els.statusBadge) {
+        els.statusBadge.textContent = statusBadgeText(mission.status);
+        els.statusBadge.dataset.status = mission.status;
+      }
+      if (els.ack) {
+        var persona = getPersona();
+        var style = normalizePersonaStyle(mission.personaStyle || persona.style);
+        els.ack.textContent = (PERSONA_LABELS[style] || style) + ' · ' + (mission.lastAck || '');
+        els.ack.hidden = !mission.lastAck;
+      }
+      if (els.stop) els.stop.hidden = mission.status !== 'running';
+      renderStages(mission);
+      renderOutputs(mission);
+      renderArtifacts(mission);
+      renderLog(mission);
+      renderReview(mission);
+      renderTimer();
+    }
+
+    function renderAll() {
+      renderSetupVisibility();
+      if (activeMission) renderRun();
+    }
+
+    function openPanel(focusTarget) {
+      var wasHidden = els.panel.hidden;
+      els.panel.hidden = false;
+      if (wasHidden) els.panel.scrollTop = 0;
+      if (els.trigger) els.trigger.setAttribute('aria-expanded', 'true');
+      renderAll();
+      var target = focusTarget || (activeMission ? null : els.brief);
+      if (target && typeof target.focus === 'function') {
+        win.setTimeout(function () { try { target.focus(); } catch (error) { /* ignore */ } }, 20);
+      }
+    }
+
+    function revealReviewGate() {
+      if (els.panel.hidden) return;
+      var schedule = typeof win.requestAnimationFrame === 'function'
+        ? win.requestAnimationFrame.bind(win)
+        : function (fn) { return win.setTimeout(fn, 0); };
+      schedule(function () {
+        if (els.panel.hidden) return;
+        if (els.panel.scrollHeight > els.panel.clientHeight + 2) {
+          els.panel.scrollTop = els.panel.scrollHeight;
+        }
+        if (els.reviewGate && typeof els.reviewGate.scrollIntoView === 'function') {
+          try { els.reviewGate.scrollIntoView({ block: 'nearest' }); } catch (error) { /* ignore */ }
+        }
+      });
+    }
+
+    function closePanel() {
+      els.panel.hidden = true;
+      if (els.trigger) els.trigger.setAttribute('aria-expanded', 'false');
+      if (els.trigger && typeof els.trigger.focus === 'function') {
+        try { els.trigger.focus(); } catch (error) { /* ignore */ }
+      }
+    }
+
+    function stopTimer() {
+      if (timerId != null) {
+        win.clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      if (options.disableTimer) return;
+      timerId = win.setInterval(function () {
+        if (!activeMission) return;
+        renderTimer();
+      }, timerEvery);
+    }
+
+    function fillSetupFromParsed(rawText, parsed) {
+      if (els.brief) els.brief.value = rawText != null ? rawText : (parsed.brief || '');
+      if (!touched.budget) setBudgetSelect(parsed.budgetMinutes);
+      if (!touched.tools) setSelectedTools(parsed.allowedTools);
+    }
+
+    function syncControlsFromText(showMessage) {
+      if (!els.brief) return;
+      var raw = els.brief.value.trim();
+      if (!raw) return;
+      var parsed = parseMissionBrief(raw, { transcript: getTranscript() });
+      if (!touched.budget && timeBudgetInText(raw) != null) setBudgetSelect(parsed.budgetMinutes);
+      if (!touched.tools && parsed.detectedTools.length) setSelectedTools(parsed.detectedTools);
+      if (showMessage) {
+        var hints = [];
+        if (parsed.budgetMinutes) hints.push(parsed.budgetMinutes + ' minute budget');
+        if (parsed.detectedTools.length) hints.push(parsed.detectedTools.map(toolLabel).join(', '));
+        if (parsed.usedTranscript) hints.push('recent chat used as the brief');
+        if (hints.length) setSetupStatus('Parsed: ' + hints.join(' · ') + '.', 'info');
+      }
+    }
+
+    function startMission(parsed) {
+      if (activeMission && activeMission.status === 'running') {
+        setSetupStatus('A mission is already running. Wait for the Review Gate or stop it first.', 'error');
+        return false;
+      }
+      var persona = getPersona();
+      var mission = createMission({
+        goal: parsed.goal,
+        spec: parsed.spec,
+        budgetMinutes: parsed.budgetMinutes,
+        allowedTools: parsed.allowedTools,
+        triggerText: parsed.brief || parsed.goal,
+        personaStyle: persona.style
+      }, { now: nowFn() });
+      activeMission = mission;
+      runToken += 1;
+      var token = runToken;
+      finalizedForToken = -1;
+      if (runAbort) { try { runAbort.abort(); } catch (error) { /* ignore */ } }
+      runAbort = typeof AbortController !== 'undefined' ? new AbortController() : { aborted: false, abort: function () { this.aborted = true; } };
+      if (typeof options.prepareNotifications === 'function') {
+        try {
+          var prep = options.prepareNotifications();
+          if (prep && typeof prep.catch === 'function') prep.catch(function () {});
+        } catch (error) { /* ignore */ }
+      }
+      var ack = pickPersonaPhrase(mission.personaStyle, 'start', personaState);
+      mission.lastAck = ack;
+      addMissionLog(mission, 'Proxima: ' + ack, { kind: 'persona', at: nowFn() });
+      setSetupStatus('', 'info');
+      renderAll();
+      announce(mission.goal + '. ' + ack);
+      if (persona.voiceEnabled) speak(ack, true);
+      setComposerStatus(ack, 'info');
+      startTimer();
+      runMission(mission, token, runAbort).catch(function (error) {
+        if (activeMission !== mission || mission.status !== 'running') return;
+        addMissionLog(mission, 'Mission loop stopped unexpectedly: ' + errorMessage(error), { kind: 'error', at: nowFn() });
+        mission.unresolvedIssues = ['Mission loop stopped: ' + errorMessage(error)];
+        finalizeCurrent('build_failed', token);
+      });
+      return true;
+    }
+
+    function finalizeCurrent(reason, token) {
+      if (!activeMission || activeMission.status !== 'running') return null;
+      if (token != null && token !== runToken) return null;
+      if (finalizedForToken === runToken) return null;
+      finalizedForToken = runToken;
+      var mission = activeMission;
+      stopTimer();
+      if (runAbort) {
+        try { runAbort.abort(); } catch (error) { /* ignore */ }
+      }
+      var persona = getPersona();
+      var result = finalizeMissionAtReview(mission, { now: nowFn(), reason: reason, personaState: personaState });
+      mission.lastAck = result.alert;
+      mission.personaStyle = normalizePersonaStyle(mission.personaStyle);
+      addMissionLog(mission, 'Proxima: ' + result.alert, { kind: 'persona', at: nowFn() });
+      renderAll();
+      revealReviewGate();
+      announce(result.alert);
+      notify(result.notification);
+      if (persona.voiceEnabled) speak(result.alert, true);
+      setComposerStatus(result.alert, mission.unresolvedIssues.length ? 'error' : 'ok');
+      if (typeof options.onMissionFinished === 'function') {
+        try { options.onMissionFinished(mission, result.package); } catch (error) { /* ignore */ }
+      }
+      return result;
+    }
+
+    function errorMessage(error) {
+      return error && error.message ? error.message : String(error || 'Unknown error');
+    }
+
+    function isAbortError(error) {
+      return Boolean(error && (error.name === 'AbortError' || /aborted|abort/i.test(String(error.message || ''))));
+    }
+
+    function delay(ms) {
+      return new Promise(function (resolve) {
+        var settled = false;
+        var timer = win.setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          resolve();
+        }, ms);
+        if (runAbort && runAbort.signal) {
+          if (runAbort.signal.aborted) {
+            win.clearTimeout(timer);
+            settled = true;
+            resolve();
+            return;
+          }
+          try {
+            runAbort.signal.addEventListener('abort', function () {
+              if (settled) return;
+              settled = true;
+              win.clearTimeout(timer);
+              resolve();
+            }, { once: true });
+          } catch (error) { /* old event target */ }
+        }
+      });
+    }
+
+    async function httpDetail(response) {
+      try {
+        var contentType = String((response.headers && response.headers.get && response.headers.get('content-type')) || '').toLowerCase();
+        if (contentType.indexOf('json') !== -1) {
+          var data = await response.json();
+          var detail = data && (data.detail || data.error || data.message);
+          if (typeof detail === 'string' && detail.trim()) return detail.trim();
+        } else if (typeof response.text === 'function') {
+          var text = String(await response.text()).trim();
+          if (text && text.length <= 300) return text;
+        }
+      } catch (error) { /* ignore */ }
+      return response && response.status ? 'The backend answered HTTP ' + response.status + '.' : 'The backend request failed.';
+    }
+
+    async function postChatAndPoll(prompt, token, mission) {
+      if (typeof options.apiFetch !== 'function') throw new Error('Mission Mode needs a backend connection.');
+      var signal = runAbort ? runAbort.signal : null;
+      function alive() {
+        return token === runToken && activeMission === mission && mission.status === 'running';
+      }
+      function checkAborted() {
+        if (!alive() || (signal && signal.aborted)) {
+          var abortError = new Error('Mission step stopped.');
+          abortError.name = 'AbortError';
+          throw abortError;
+        }
+      }
+      checkAborted();
+      var response = await options.apiFetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ message: prompt }),
+        signal: signal
+      });
+      if (response && response.ok === false) throw new Error(await httpDetail(response));
+      var job = await response.json();
+      var jobId = job && (job.job_id || job.id);
+      if (!jobId) throw new Error('The backend did not return a job id.');
+      var deadline = mission.startedAt + mission.budgetMinutes * 60 * 1000 + 60 * 1000;
+      var failures = 0;
+      while (true) {
+        if (job && job.status === 'done') return job;
+        if (job && job.status === 'error') throw new Error(job.error || 'The mission step failed on the backend.');
+        if (job && job.status === 'cancelled') throw new Error('The mission step was cancelled.');
+        if (Date.now() > deadline) throw new Error('The mission step took too long.');
+        await delay(700);
+        checkAborted();
+        try {
+          var poll = await options.apiFetch('/api/chat/' + encodeURIComponent(jobId), { cache: 'no-store', signal: signal });
+          if (poll && poll.ok === false) throw new Error('The backend answered HTTP ' + poll.status + '.');
+          job = await poll.json();
+          failures = 0;
+        } catch (error) {
+          checkAborted();
+          failures += 1;
+          if (failures >= 3) throw error;
+        }
+      }
+    }
+
+    async function produce(mission, stage, tool, token) {
+      var prompt = buildMissionPrompt(mission, stage, tool.id, {
+        issues: stage === 'fix' ? mission._pendingIssues || [] : [],
+        priorText: stage === 'fix' && mission._pendingPriorText ? mission._pendingPriorText : ''
+      });
+      addMissionLog(mission, (stage === 'fix' ? 'Fix request' : 'Build request') + ' sent for ' + tool.label + '.', { kind: stage });
+      renderRun();
+      function alive() {
+        return token === runToken && activeMission === mission && mission.status === 'running';
+      }
+      try {
+        var result;
+        if (typeof options.generate === 'function') {
+          result = await options.generate({
+            mission: mission,
+            stage: stage,
+            tool: tool,
+            prompt: prompt,
+            signal: runAbort ? runAbort.signal : null,
+            isActive: alive
+          });
+        } else {
+          result = await postChatAndPoll(prompt, token, mission);
+        }
+        if (!alive()) return null;
+        var normalized = normalizeGenerateResult(result, tool.id, stage);
+        if (normalized.error) throw new Error(normalized.error);
+        recordOutput(mission, {
+          stage: stage,
+          tool: tool.id,
+          text: normalized.text,
+          artifacts: normalized.artifacts,
+          provider: normalized.provider,
+          jobId: normalized.jobId,
+          createdAt: nowFn()
+        });
+        addMissionLog(mission, (stage === 'fix' ? 'Fix' : 'Build') + ' returned for ' + tool.label + (normalized.artifacts.length ? ' with ' + normalized.artifacts.length + ' artifact' + (normalized.artifacts.length === 1 ? '' : 's') : '') + '.', { kind: stage });
+        return normalized;
+      } catch (error) {
+        if (!alive() || isAbortError(error)) return null;
+        var message = errorMessage(error);
+        addMissionLog(mission, tool.label + ' ' + stage + ' failed: ' + message, { kind: 'error' });
+        recordOutput(mission, {
+          stage: stage,
+          tool: tool.id,
+          text: '',
+          artifacts: [],
+          error: message,
+          createdAt: nowFn()
+        });
+        return null;
+      } finally {
+        if (activeMission === mission) renderRun();
+      }
+    }
+
+    function setAck(mission, event, shouldSpeak) {
+      var persona = getPersona();
+      var style = normalizePersonaStyle(mission.personaStyle || persona.style);
+      var phrase = pickPersonaPhrase(style, event, personaState);
+      mission.lastAck = phrase;
+      addMissionLog(mission, 'Proxima: ' + phrase, { kind: 'persona', at: nowFn() });
+      if (shouldSpeak && getPersona().voiceEnabled) speak(phrase, true);
+      return phrase;
+    }
+
+    async function runMission(mission, token, abortRef) {
+      function alive() {
+        return token === runToken && activeMission === mission && mission.status === 'running';
+      }
+      function budgetHit() {
+        if (!alive()) return true;
+        var status = getBudgetStatus(mission.startedAt, nowFn(), mission.budgetMinutes);
+        if (status.shouldStop) {
+          finalizeCurrent('time_budget_90_percent', token);
+          return true;
+        }
+        return false;
+      }
+
+      // 1) Plan
+      addMissionLog(mission, 'Planning: ' + mission.plan.deliverables.map(function (item) { return item.label; }).join(', ') + '.', { kind: 'plan' });
+      updateStage(mission, 'plan', 'done', 'Plan ready: ' + mission.plan.deliverables.length + ' deliverable' + (mission.plan.deliverables.length === 1 ? '' : 's') + '.', nowFn());
+      setAck(mission, 'plan', false);
+      renderRun();
+      if (!alive() || budgetHit()) return;
+
+      // 2) Build
+      updateStage(mission, 'build', 'active', 'Drafting: ' + mission.plan.deliverables.map(function (item) { return item.label; }).join(', ') + '.', nowFn());
+      setAck(mission, 'build', false);
+      renderRun();
+      var deliverables = mission.plan.deliverables.slice();
+      for (var i = 0; i < deliverables.length; i += 1) {
+        if (!alive() || budgetHit()) return;
+        var tool = getTool(deliverables[i].tool);
+        if (!tool) continue;
+        addMissionLog(mission, 'Building ' + tool.label + ' deliverable.', { kind: 'build' });
+        renderRun();
+        await produce(mission, 'build', tool, token);
+        if (!alive() || budgetHit()) return;
+      }
+      var anyBuild = mission.outputs.some(function (output) { return output.stage === 'build' && !output.error; });
+      updateStage(mission, 'build', anyBuild ? 'done' : 'error', anyBuild ? 'Build drafted.' : 'Build did not return an output.', nowFn());
+      if (!alive() || budgetHit()) return;
+      renderRun();
+
+      // 3) Self-test / compile
+      updateStage(mission, 'test', 'active', 'Running self-tests and compile checks.', nowFn());
+      setAck(mission, 'test', false);
+      renderRun();
+      var checks = runMissionSelfTest(mission);
+      mission.testResults = checks;
+      mission.testHistory.push({ at: nowFn(), round: 0, checks: checks.map(function (item) { return { id: item.id, tool: item.tool, name: item.name, passed: item.passed, detail: item.detail }; }) });
+      checks.forEach(function (check) {
+        addMissionLog(mission, (check.passed ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail, { kind: 'test' });
+      });
+      var failures = checks.filter(function (check) { return !check.passed; });
+      updateStage(mission, 'test', 'done', failures.length ? failures.length + ' check' + (failures.length === 1 ? '' : 's') + ' failed.' : 'All self-tests passed.', nowFn());
+      if (!alive() || budgetHit()) return;
+      renderRun();
+
+      // 4) Fix errors
+      if (!failures.length) {
+        updateStage(mission, 'fix', 'skipped', 'No errors to fix.', nowFn());
+      } else {
+        mission.fixAttempts = 0;
+        while (failures.length && mission.fixAttempts < MAX_FIX_ATTEMPTS && alive()) {
+          if (budgetHit()) return;
+          mission.fixAttempts += 1;
+          var attempt = mission.fixAttempts;
+          updateStage(mission, 'fix', 'active', 'Fixing ' + failures.length + ' issue' + (failures.length === 1 ? '' : 's') + ' — attempt ' + attempt + ' of ' + MAX_FIX_ATTEMPTS + '.', nowFn());
+          setAck(mission, 'fix', attempt === 1);
+          renderRun();
+          var failingTools = unique(failures.map(function (check) { return check.tool; })).filter(function (id) { return id && id !== 'mission'; });
+          var targetsToFix = failingTools.length ? failingTools : mission.plan.deliverables.map(function (item) { return item.tool; });
+          for (var j = 0; j < targetsToFix.length; j += 1) {
+            if (!alive() || budgetHit()) return;
+            var fixTool = getTool(targetsToFix[j]);
+            if (!fixTool) continue;
+            var specificIssues = failures.filter(function (check) { return check.tool === fixTool.id || check.tool === 'mission'; }).map(function (check) { return check.name + ': ' + check.detail; });
+            if (!specificIssues.length) specificIssues = failures.map(function (check) { return check.name + ': ' + check.detail; });
+            var prior = latestOutputForTool(mission, fixTool.id);
+            mission._pendingIssues = specificIssues;
+            mission._pendingPriorText = prior && prior.text ? prior.text : '';
+            addMissionLog(mission, 'Repairing ' + fixTool.label + ' (attempt ' + attempt + ' of ' + MAX_FIX_ATTEMPTS + ').', { kind: 'fix' });
+            renderRun();
+            await produce(mission, 'fix', fixTool, token);
+            mission._pendingIssues = [];
+            mission._pendingPriorText = '';
+            if (!alive() || budgetHit()) return;
+          }
+          checks = runMissionSelfTest(mission);
+          mission.testResults = checks;
+          mission.testHistory.push({ at: nowFn(), round: attempt, checks: checks.map(function (item) { return { id: item.id, tool: item.tool, name: item.name, passed: item.passed, detail: item.detail }; }) });
+          failures = checks.filter(function (check) { return !check.passed; });
+          checks.forEach(function (check) {
+            addMissionLog(mission, (check.passed ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail, { kind: 'test' });
+          });
+          renderRun();
+        }
+        if (failures.length) {
+          mission.unresolvedIssues = failures.map(function (check) { return check.name + ': ' + check.detail; });
+          updateStage(mission, 'fix', 'error', 'Still failing after ' + mission.fixAttempts + ' fix attempt' + (mission.fixAttempts === 1 ? '' : 's') + '.', nowFn());
+        } else {
+          updateStage(mission, 'fix', 'done', 'Errors fixed; checks now pass.', nowFn());
+        }
+      }
+      if (!alive() || budgetHit()) return;
+      renderRun();
+
+      // 5) Pause at Review Gate (early build completion)
+      finalizeCurrent(failures.length ? 'build_failed' : 'completed_early', token);
+    }
+
+    function startFromForm() {
+      if (activeMission && activeMission.status === 'running') {
+        setSetupStatus('A mission is already running. Wait for the Review Gate or stop it first.', 'error');
+        openPanel();
+        return;
+      }
+      var raw = els.brief ? els.brief.value.trim() : '';
+      var selectedTools = getSelectedTools();
+      if (touched.tools && !selectedTools.length) {
+        setSetupStatus('Pick at least one allowed tool.', 'error');
+        if (els.brief) els.brief.focus();
+        return;
+      }
+      var parseOptions = { transcript: getTranscript() };
+      if (touched.tools) parseOptions.allowedTools = selectedTools;
+      if (touched.budget) parseOptions.budgetMinutes = selectedBudget();
+      var parsed = parseMissionBrief(raw, parseOptions);
+      if (!parsed.allowedTools.length) {
+        setSetupStatus('Pick at least one allowed tool.', 'error');
+        return;
+      }
+      if (!parsed.goal || !parsed.hasGoal) {
+        setSetupStatus(raw ? 'Describe the goal or paste a brief before starting.' : 'Type, paste, or speak a brief to start the mission.', 'error');
+        if (els.brief) els.brief.focus();
+        return;
+      }
+      if (!touched.budget) setBudgetSelect(parsed.budgetMinutes);
+      if (!touched.tools) setSelectedTools(parsed.allowedTools);
+      activeMission = null;
+      startMission(parsed);
+    }
+
+    function handleVoiceBrief(transcriptText) {
+      var text = cleanText(transcriptText);
+      if (!text) {
+        setSetupStatus('I did not catch a mission brief. Try again or type it.', 'error');
+        return;
+      }
+      if (els.brief) els.brief.value = text;
+      touched = { budget: false, tools: false };
+      var parsed = parseMissionBrief(text, { transcript: getTranscript() });
+      setBudgetSelect(parsed.budgetMinutes);
+      setSelectedTools(parsed.allowedTools);
+      if (!parsed.hasGoal) {
+        openPanel(els.brief);
+        setSetupStatus('I heard "' + clip(text, 140) + '". Add a goal or paste a brief, then start.', 'info');
+        return;
+      }
+      if (activeMission && activeMission.status === 'running') {
+        openPanel();
+        setSetupStatus('A mission is already running. Wait for the Review Gate or stop it first.', 'error');
+        return;
+      }
+      activeMission = null;
+      startMission(parsed);
+    }
+
+    function resetVoiceButton() {
+      voiceActive = false;
+      recognition = null;
+      if (!els.voice) return;
+      els.voice.classList.remove('is-listening');
+      els.voice.setAttribute('aria-pressed', 'false');
+      var label = els.voice.querySelector('.mission-voice-label');
+      if (label) label.textContent = 'Speak brief';
+    }
+
+    function startVoiceBrief() {
+      if (voiceActive && recognition) {
+        try { recognition.stop(); } catch (error) { /* ignore */ }
+        resetVoiceButton();
+        return;
+      }
+      var Recognition = win && (win.SpeechRecognition || win.webkitSpeechRecognition);
+      if (!Recognition) {
+        setSetupStatus('Voice input is not available in this window. Type the mission brief instead.', 'error');
+        return;
+      }
+      var recognizer;
+      try {
+        recognizer = new Recognition();
+      } catch (error) {
+        setSetupStatus('Voice input could not start. Type the mission brief instead.', 'error');
+        return;
+      }
+      recognition = recognizer;
+      voiceActive = true;
+      if (els.voice) {
+        els.voice.classList.add('is-listening');
+        els.voice.setAttribute('aria-pressed', 'true');
+        var label = els.voice.querySelector('.mission-voice-label');
+        if (label) label.textContent = 'Listening…';
+      }
+      try {
+        recognizer.lang = (win.navigator && win.navigator.language) || 'en-US';
+        recognizer.continuous = false;
+        recognizer.interimResults = false;
+        recognizer.maxAlternatives = 1;
+      } catch (error) { /* ignore */ }
+      recognizer.onresult = function (event) {
+        var pieces = [];
+        try {
+          var results = event.results || [];
+          for (var i = event.resultIndex || 0; i < results.length; i += 1) {
+            var alternative = results[i] && results[i][0];
+            if (alternative && alternative.transcript) pieces.push(alternative.transcript);
+          }
+        } catch (error) { /* ignore */ }
+        var transcript = cleanText(pieces.join(' '));
+        resetVoiceButton();
+        handleVoiceBrief(transcript);
+      };
+      recognizer.onerror = function (event) {
+        var code = event && event.error ? String(event.error) : '';
+        var message = 'Voice input did not work. Type the mission brief instead.';
+        if (code === 'not-allowed' || code === 'service-not-allowed') message = 'Microphone access is blocked. Allow it or type the mission brief instead.';
+        else if (code === 'no-speech') message = 'I did not hear anything. Press Speak brief and try again.';
+        else if (code === 'audio-capture') message = 'No microphone was found. Type the mission brief instead.';
+        resetVoiceButton();
+        setSetupStatus(message, 'error');
+      };
+      recognizer.onend = function () {
+        if (voiceActive) resetVoiceButton();
+      };
+      setSetupStatus('Listening for your mission brief…', 'info');
+      try {
+        recognizer.start();
+      } catch (error) {
+        resetVoiceButton();
+        setSetupStatus('Voice input could not start. Type the mission brief instead.', 'error');
+      }
+    }
+
+    function launchFromTrigger(text, extra) {
+      var raw = String(text == null ? '' : text).trim();
+      if (!raw) return false;
+      extra = extra || {};
+      if (activeMission && activeMission.status === 'running') {
+        openPanel();
+        setSetupStatus('A mission is already running. Wait for the Review Gate or stop it first.', 'error');
+        return true;
+      }
+      var parsed = parseMissionBrief(raw, { transcript: getTranscript(), pastedBrief: extra.pastedBrief });
+      touched = { budget: false, tools: false };
+      fillSetupFromParsed(raw, parsed);
+      activeMission = null;
+      renderAll();
+      openPanel();
+      if (parsed.hasGoal) {
+        startMission(parsed);
+      } else {
+        setSetupStatus('Add a goal or paste a brief, then start the mission.', 'info');
+        if (els.brief) els.brief.value = raw;
+        if (els.brief) els.brief.focus();
+      }
+      return true;
+    }
+
+    function stopActiveMission() {
+      if (!activeMission || activeMission.status !== 'running') return;
+      finalizeCurrent('manual_stop', runToken);
+    }
+
+    function approveActiveMission() {
+      if (!activeMission || activeMission.status !== 'awaiting_review') return;
+      var result = approveMission(activeMission, { now: nowFn(), personaState: personaState });
+      renderAll();
+      if (result.phrase) {
+        announce(result.phrase);
+        if (getPersona().voiceEnabled) speak(result.phrase, true);
+        setComposerStatus(result.phrase, 'ok');
+      }
+    }
+
+    function downloadPackage() {
+      if (!activeMission) return;
+      var markdown = missionPackageMarkdown(activeMission);
+      var filename = missionPackageFilename(activeMission, '.md');
+      if (typeof options.download === 'function') {
+        try {
+          var maybe = options.download(filename, markdown, 'text/markdown');
+          if (maybe && typeof maybe.catch === 'function') maybe.catch(function () {});
+          return;
+        } catch (error) { /* fall through */ }
+      }
+      try {
+        var blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+        var url = win.URL.createObjectURL(blob);
+        var link = doc.createElement('a');
+        link.href = url;
+        link.download = filename;
+        doc.body.appendChild(link);
+        link.click();
+        link.remove();
+        win.setTimeout(function () { try { win.URL.revokeObjectURL(url); } catch (error) { /* ignore */ } }, 1200);
+      } catch (error) { /* ignore */ }
+    }
+
+    function copySummary() {
+      if (!activeMission) return;
+      var markdown = missionPackageMarkdown(activeMission);
+      function done(ok) {
+        var message = ok ? 'Package summary copied.' : 'Could not copy the package summary.';
+        announce(message);
+        setComposerStatus(message, ok ? 'ok' : 'error');
+        if (els.copy) {
+          var original = 'Copy summary';
+          els.copy.textContent = ok ? 'Copied' : 'Copy failed';
+          win.setTimeout(function () { if (els.copy) els.copy.textContent = original; }, 1600);
+        }
+      }
+      try {
+        if (win.navigator && win.navigator.clipboard && typeof win.navigator.clipboard.writeText === 'function') {
+          win.navigator.clipboard.writeText(markdown).then(function () { done(true); }, function () { done(false); });
+        } else {
+          done(false);
+        }
+      } catch (error) {
+        done(false);
+      }
+    }
+
+    function startAnotherMission() {
+      if (activeMission && activeMission.status === 'running') return;
+      if (runAbort) { try { runAbort.abort(); } catch (error) { /* ignore */ } }
+      runToken += 1;
+      stopTimer();
+      activeMission = null;
+      touched = { budget: false, tools: false };
+      if (els.brief) els.brief.value = '';
+      setSetupStatus('', 'info');
+      renderAll();
+      openPanel(els.brief);
+      els.panel.scrollTop = 0;
+    }
+
+    // Events
+    if (els.trigger) {
+      els.trigger.addEventListener('click', function () {
+        if (els.panel.hidden) openPanel();
+        else closePanel();
+      });
+    }
+    if (els.close) els.close.addEventListener('click', closePanel);
+    if (els.setup) {
+      els.setup.addEventListener('submit', function (event) {
+        event.preventDefault();
+        startFromForm();
+      });
+    }
+    if (els.brief) {
+      // Keep the setup layout stable while the Start button is clicked; the
+      // parsed budget/tools still sync live as the brief changes.
+      els.brief.addEventListener('blur', function () { syncControlsFromText(false); });
+      els.brief.addEventListener('input', function () { syncControlsFromText(false); });
+    }
+    if (els.budget) {
+      els.budget.addEventListener('change', function () { touched.budget = true; });
+    }
+    toolInputs.forEach(function (input) {
+      input.addEventListener('change', function () { touched.tools = true; });
+    });
+    if (els.voice) els.voice.addEventListener('click', startVoiceBrief);
+    if (els.stop) els.stop.addEventListener('click', stopActiveMission);
+    if (els.approve) els.approve.addEventListener('click', approveActiveMission);
+    if (els.download) els.download.addEventListener('click', downloadPackage);
+    if (els.copy) els.copy.addEventListener('click', copySummary);
+    if (els.newButton) els.newButton.addEventListener('click', startAnotherMission);
+    els.panel.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (doc.activeElement && doc.activeElement.tagName === 'TEXTAREA' && activeMission && activeMission.status === 'running') return;
+        event.preventDefault();
+        closePanel();
+      }
+    });
+    if (els.trigger) els.trigger.setAttribute('aria-expanded', 'false');
+
+    renderAll();
+
+    return {
+      open: openPanel,
+      close: closePanel,
+      launchFromTrigger: launchFromTrigger,
+      startFromForm: startFromForm,
+      voiceBrief: startVoiceBrief,
+      stop: stopActiveMission,
+      approve: approveActiveMission,
+      downloadPackage: downloadPackage,
+      copySummary: copySummary,
+      newMission: startAnotherMission,
+      getState: function () { return activeMission; },
+      isOpen: function () { return !els.panel.hidden; },
+      elements: els
+    };
+  }
+
+  function formatBytes(bytes) {
+    var size = Number(bytes || 0);
+    if (!isFinite(size) || size <= 0) return '';
+    if (size < 1024) return size + ' B';
+    if (size < 1024 * 1024) return (size / 1024).toFixed(size < 10 * 1024 ? 1 : 0) + ' KB';
+    return (size / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  /* ---- Public API --------------------------------------------------------- */
+
+  return {
+    FORMAT: FORMAT,
+    VERSION: FORMAT_VERSION,
+    STOP_RATIO: STOP_RATIO,
+    DEFAULT_BUDGET_MINUTES: DEFAULT_BUDGET_MINUTES,
+    MAX_FIX_ATTEMPTS: MAX_FIX_ATTEMPTS,
+    FRIDAY_FINISHED: FRIDAY_FINISHED,
+    MISSION_TOOLS: MISSION_TOOLS,
+    TOOL_IDS: TOOL_IDS,
+    MISSION_STAGES: MISSION_STAGES,
+    STOP_LABELS: STOP_LABELS,
+    PERSONA_STYLES: PERSONA_STYLES,
+    PERSONA_LABELS: PERSONA_LABELS,
+    PERSONA_PHRASES: PERSONA_PHRASES,
+    PERSONA_COMPLETION_ALERTS: PERSONA_COMPLETION_ALERTS,
+    PERSONA_STORAGE_KEYS: PERSONA_STORAGE_KEYS,
+    PERSONA_DEFAULTS: PERSONA_DEFAULTS,
+    parseTimeBudget: parseTimeBudget,
+    timeBudgetInText: timeBudgetInText,
+    detectMissionTools: detectMissionTools,
+    sanitizeToolIds: sanitizeToolIds,
+    isMissionTrigger: isMissionTrigger,
+    stripMissionTrigger: stripMissionTrigger,
+    normalizeTranscript: normalizeTranscript,
+    goalFromTranscript: goalFromTranscript,
+    MISSION_TOOL_OPTIONS: MISSION_TOOLS,
+    parseMissionBrief: parseMissionBrief,
+    parseMissionTrigger: parseMissionBrief,
+    parseMissionInput: parseMissionBrief,
+    parseBudgetMinutes: parseTimeBudget,
+    normalizePersonaStyle: normalizePersonaStyle,
+    getPersonaStyle: getPersonaStyle,
+    getPersonaOption: getPersonaOption,
+    normalizePersonaSettings: normalizePersonaSettings,
+    loadPersonaSettings: loadPersonaSettings,
+    savePersonaSettings: savePersonaSettings,
+    createPersonaState: createPersonaState,
+    pickPersonaPhrase: pickPersonaPhrase,
+    nextPersonaPhrase: pickPersonaPhrase,
+    getPersonaPhrase: pickPersonaPhrase,
+    completionAlert: completionAlert,
+    personaSample: personaSample,
+    formatDuration: formatDuration,
+    getBudgetStatus: getBudgetStatus,
+    getTimeBudgetStatus: getBudgetStatus,
+    shouldStopForBudget: shouldStopForBudget,
+    selectBuildTargets: selectBuildTargets,
+    createMissionPlan: createMissionPlan,
+    buildMissionPlan: createMissionPlan,
+    createMission: createMission,
+    findStage: findStage,
+    updateStage: updateStage,
+    addMissionLog: addMissionLog,
+    normalizeArtifact: normalizeArtifact,
+    extractJobText: extractJobText,
+    normalizeBackendJob: normalizeBackendJob,
+    normalizeGenerateResult: normalizeGenerateResult,
+    recordOutput: recordOutput,
+    latestOutputForTool: latestOutputForTool,
+    runMissionSelfTest: runMissionSelfTest,
+    selfTestMission: runMissionSelfTest,
+    buildMissionPrompt: buildMissionPrompt,
+    packageMissionOutputs: packageMissionOutputs,
+    finalizeMissionAtReview: finalizeMissionAtReview,
+    approveMission: approveMission,
+    missionPackageFilename: missionPackageFilename,
+    missionPackageMarkdown: missionPackageMarkdown,
+    missionPackageJson: missionPackageJson,
+    speakWithBrowser: speakWithBrowser,
+    initMissionPanel: initMissionPanel,
+    createMissionController: initMissionPanel
+  };
+});

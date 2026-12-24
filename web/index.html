@@ -2054,6 +2054,109 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
 @media (max-width:1023px){.artifact-close{font-size:calc(10px * var(--font-scale,1))}}
 @media (max-width:640px){.artifact-seg-btn{font-size:calc(9px * var(--font-scale,1))}}
 @media (max-width:560px){.code-preview{font-size:calc(11px * var(--font-scale,1))}}
+
+/* ---- Autonomous Mission Mode + Voice & Persona ---- */
+.persona-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.persona-option em.persona-sample{display:block;margin-top:5px;font-style:normal;font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.persona-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.persona-actions .inline-status{margin:0}
+.appearance-panel code{font-family:var(--mono);font-size:calc(11px * var(--font-scale,1));color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.mission-trigger-btn[aria-expanded="true"]{border-color:var(--accent-border);background:var(--accent-soft);color:var(--ink)}
+.mission-panel{display:flex;flex-direction:column;gap:12px;width:100%;margin:0 0 10px;padding:14px;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);max-height:min(52vh,560px);overflow-y:auto;scrollbar-width:thin;font-size:calc(12px * var(--font-scale,1));line-height:1.5;min-width:0}
+.mission-panel[hidden]{display:none!important}
+.mission-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.mission-head-copy{display:grid;gap:2px;min-width:0}
+.mission-head-copy .eyebrow{margin:0}
+.mission-head h2{font-size:calc(18px * var(--font-scale,1));line-height:1.25;color:var(--ink)}
+.mission-close{flex:none}
+.mission-setup{display:grid;gap:9px;min-width:0}
+.mission-label,.mission-field>label{font-family:var(--mono);font-size:calc(10px * var(--font-scale,1));font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.mission-brief,.mission-select{width:100%;min-width:0;border:1px solid var(--line-strong);border-radius:10px;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:calc(12.5px * var(--font-scale,1));line-height:1.5}
+.mission-brief{padding:9px 10px;resize:vertical;min-height:76px}
+.mission-select{min-height:36px;padding:6px 8px}
+.mission-brief:focus-visible,.mission-select:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.mission-hint{margin:0;font-size:calc(11px * var(--font-scale,1));color:var(--muted)}
+.mission-setup-row{display:grid;grid-template-columns:minmax(130px,170px) minmax(0,1fr);gap:12px;align-items:start}
+.mission-field{display:grid;gap:6px;min-width:0}
+.mission-tools{display:flex;flex-wrap:wrap;gap:6px}
+.mission-tool{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:calc(11px * var(--font-scale,1));cursor:pointer}
+.mission-tool input{width:14px;height:14px;margin:0;accent-color:var(--accent-solid);cursor:pointer}
+.mission-tool:has(input:checked){border-color:var(--accent-border);background:var(--accent-soft)}
+.mission-actions,.mission-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.mission-voice{display:inline-flex;align-items:center;gap:7px}
+.mission-voice svg{width:14px;height:14px;flex:none}
+.mission-voice.is-listening{border-color:var(--accent-border);background:var(--accent-soft);color:var(--ink)}
+.mission-setup-status{min-height:1.35em}
+.mission-setup-status[hidden]{display:block;visibility:hidden}
+.mission-setup-status[data-tone="error"]{color:var(--danger)}
+.mission-setup-status[data-tone="ok"]{color:var(--ok)}
+.mission-run{display:grid;gap:10px;min-width:0}
+.mission-run-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mission-run-copy{display:grid;gap:6px;min-width:0;flex:1 1 220px}
+.mission-run-goal{margin:0;font-size:calc(13px * var(--font-scale,1));font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+.mission-ack{margin:0;padding:6px 9px;border:1px solid var(--accent-border);border-radius:9px;background:var(--accent-soft);color:var(--ink);font-size:calc(11.5px * var(--font-scale,1));overflow-wrap:anywhere;width:fit-content;max-width:100%}
+.mission-run-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.mission-badge{display:inline-flex;align-items:center;min-height:26px;padding:3px 9px;border:1px solid var(--line-strong);border-radius:999px;font-family:var(--mono);font-size:calc(9.5px * var(--font-scale,1));font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--surface-2);white-space:nowrap}
+.mission-badge[data-status="awaiting_review"]{border-color:var(--accent-border);background:var(--accent-soft)}
+.mission-badge[data-status="completed"]{border-color:var(--ok-border);background:var(--ok-soft);color:var(--ok)}
+.mission-time-row{font-family:var(--mono);font-size:calc(10.5px * var(--font-scale,1));color:var(--muted)}
+.mission-progress{height:7px;overflow:hidden;border:1px solid var(--line);border-radius:999px;background:var(--surface-2)}
+.mission-progress-bar{width:0%;height:100%;background:var(--accent-solid);transition:width .25s ease}
+.mission-progress.is-warning .mission-progress-bar{background:var(--warn,#e0b15a)}
+.mission-progress.is-review .mission-progress-bar{background:var(--ok)}
+.mission-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;min-width:0}
+.mission-col{display:grid;align-content:start;gap:8px;min-width:0}
+.mission-section-title{margin:2px 0 0;font-family:var(--mono);font-size:calc(9.5px * var(--font-scale,1));font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.mission-stages,.mission-log,.mission-artifact-list,.mission-output-files{list-style:none;margin:0;padding:0}
+.mission-stages{display:grid;gap:6px}
+.mission-stage{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.mission-stage.is-active{border-color:var(--accent-border);background:var(--accent-soft)}
+.mission-stage-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line-strong);border-radius:50%;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.mission-stage.is-active .mission-stage-marker{border-color:var(--accent-solid);background:var(--accent-solid);color:var(--on-accent)}
+.mission-stage.is-done .mission-stage-marker{border-color:var(--ok-border);background:var(--ok-soft);color:var(--ok)}
+.mission-stage.is-error .mission-stage-marker{border-color:var(--danger-border);background:var(--danger-soft);color:var(--danger)}
+.mission-stage-copy{display:grid;gap:2px;min-width:0}
+.mission-stage-title{font-size:calc(11.5px * var(--font-scale,1));font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+.mission-stage-detail{font-size:calc(10.5px * var(--font-scale,1));color:var(--muted);overflow-wrap:anywhere}
+.mission-stage-status{padding-top:2px;font-family:var(--mono);font-size:calc(9px * var(--font-scale,1));font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.mission-stage.is-active .mission-stage-status{color:var(--ink)}
+.mission-stage.is-done .mission-stage-status{color:var(--ok)}
+.mission-stage.is-error .mission-stage-status{color:var(--danger)}
+.mission-outputs{display:grid;gap:6px;min-width:0}
+.mission-output{border:1px solid var(--line);border-radius:9px;background:var(--surface-2);min-width:0}
+.mission-output.is-error{border-color:var(--danger-border)}
+.mission-output-summary{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:8px 9px;cursor:pointer;font-size:calc(11px * var(--font-scale,1));color:var(--ink)}
+.mission-output-tool{font-weight:650}
+.mission-output-stage,.mission-output-badge{font-family:var(--mono);font-size:calc(9px * var(--font-scale,1));letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.mission-output-badge{padding:2px 6px;border:1px solid var(--line);border-radius:999px}
+.mission-output-body{display:grid;gap:6px;padding:0 9px 9px}
+.mission-output-text{margin:0;padding:8px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:7px;background:var(--code-bg);color:var(--code-ink);font-family:var(--mono);font-size:calc(10.5px * var(--font-scale,1));line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.mission-output-files{display:grid;gap:3px;font-size:calc(10.5px * var(--font-scale,1));color:var(--muted);overflow-wrap:anywhere}
+.mission-artifacts{display:grid;gap:6px;min-width:0}
+.mission-artifact-list{display:grid;gap:6px}
+.mission-artifact{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);min-width:0}
+.mission-artifact-copy{display:grid;gap:2px;min-width:0}
+.mission-artifact-copy strong{font-size:calc(11px * var(--font-scale,1));color:var(--ink);overflow-wrap:anywhere}
+.mission-artifact-copy small{font-size:calc(10px * var(--font-scale,1));color:var(--muted);overflow-wrap:anywhere}
+.mission-artifact-save{flex:none}
+.mission-empty{margin:0;font-size:calc(11px * var(--font-scale,1));color:var(--muted)}
+.mission-log{display:grid;gap:4px;max-height:150px;overflow-y:auto;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);scrollbar-width:thin}
+.mission-log-item{font-size:calc(10.5px * var(--font-scale,1));color:var(--muted);overflow-wrap:anywhere}
+.mission-log-item.is-persona{color:var(--ink)}
+.mission-log-item.is-error{color:var(--danger)}
+.mission-log-item.is-review{color:var(--ink);font-weight:600}
+.mission-log-empty{font-size:calc(10.5px * var(--font-scale,1));color:var(--muted)}
+.mission-review-gate{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--accent-border);border-radius:11px;background:var(--accent-soft)}
+.mission-review-copy{display:grid;gap:5px;min-width:0}
+.mission-review-copy .eyebrow{margin:0}
+.mission-review-copy h3{font-size:calc(15px * var(--font-scale,1));color:var(--ink)}
+.mission-review-copy p{margin:0;font-size:calc(11.5px * var(--font-scale,1));color:var(--ink);overflow-wrap:anywhere}
+.mission-review-issues{margin:0;padding-left:18px;display:grid;gap:3px;font-size:calc(11px * var(--font-scale,1));color:var(--danger)}
+.mission-review-actions .btn:disabled{opacity:.7;cursor:default}
+[data-theme="high-contrast"] .mission-panel,[data-theme="high-contrast"] .mission-log,[data-theme="high-contrast"] .mission-stage,[data-theme="high-contrast"] .mission-output,[data-theme="high-contrast"] .mission-artifact{border-color:var(--line-strong)}
+@media (max-width:720px){.mission-grid{grid-template-columns:minmax(0,1fr)}.persona-options{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.mission-setup-row{grid-template-columns:minmax(0,1fr)}.mission-panel{max-height:56vh;padding:12px}.composer-tools{flex-wrap:wrap;row-gap:6px}}
+@media (prefers-reduced-motion:reduce){.mission-progress-bar{transition:none}}
 </style>
 </head>
 <body>
@@ -2295,6 +2398,95 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
         </div>
         <div class="template-menu" id="template-menu" role="menu" aria-label="Prompt Library picker" hidden></div>
         <div class="site-gallery-host" id="site-template-gallery" aria-label="Website Template Gallery: Portfolio, SaaS Landing Page, Interactive Resume, 3D Product Showcase, Event Microsite" hidden></div>
+        <section class="mission-panel" id="mission-panel" aria-labelledby="mission-title" hidden>
+          <header class="mission-head">
+            <div class="mission-head-copy">
+              <p class="eyebrow">Autonomous Mission Mode</p>
+              <h2 id="mission-title">Mission control</h2>
+            </div>
+            <button type="button" class="icon-btn mission-close" id="mission-close" aria-label="Close mission panel" title="Close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </header>
+          <form class="mission-setup" id="mission-setup" novalidate>
+            <label class="mission-label" for="mission-brief">Goal or brief</label>
+            <textarea id="mission-brief" class="mission-brief" rows="3" maxlength="4000" placeholder="Hey Prox, you have 30 minutes—build it and let me know when you're done."></textarea>
+            <p class="mission-hint" id="mission-brief-hint">Say or paste a goal, or say “build it” to use the recent chat. Time budgets and tools are parsed automatically.</p>
+            <div class="mission-setup-row">
+              <div class="mission-field mission-budget-field">
+                <label for="mission-budget">Time budget</label>
+                <select id="mission-budget" class="mission-select">
+                  <option value="15">15 minutes</option>
+                  <option value="30" selected>30 minutes</option>
+                  <option value="60">60 minutes</option>
+                </select>
+              </div>
+              <div class="mission-field mission-tools-field">
+                <span class="mission-label" id="mission-tools-label">Allowed tools</span>
+                <div class="mission-tools" role="group" aria-labelledby="mission-tools-label">
+                  <label class="mission-tool"><input type="checkbox" name="mission-tool" value="cad" id="mission-tool-cad" checked /><span>CAD / OpenSCAD</span></label>
+                  <label class="mission-tool"><input type="checkbox" name="mission-tool" value="code" id="mission-tool-code" checked /><span>Code / Repo</span></label>
+                  <label class="mission-tool"><input type="checkbox" name="mission-tool" value="pptx" id="mission-tool-pptx" checked /><span>Slides / PPTX</span></label>
+                  <label class="mission-tool"><input type="checkbox" name="mission-tool" value="docs" id="mission-tool-docs" checked /><span>Docs</span></label>
+                  <label class="mission-tool"><input type="checkbox" name="mission-tool" value="web" id="mission-tool-web" checked /><span>Web</span></label>
+                </div>
+              </div>
+            </div>
+            <div class="mission-actions">
+              <button type="button" class="btn btn-secondary btn-small mission-voice" id="mission-voice-button" aria-pressed="false" title="Speak a mission trigger or brief">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>
+                <span class="mission-voice-label">Speak brief</span>
+              </button>
+              <button type="submit" class="btn btn-primary btn-small mission-start" id="mission-start-button">Start mission</button>
+            </div>
+            <p class="inline-status mission-setup-status" id="mission-setup-status" role="status" aria-live="polite" hidden></p>
+          </form>
+          <div class="mission-run" id="mission-run" hidden>
+            <div class="mission-run-head">
+              <div class="mission-run-copy">
+                <p class="mission-run-goal" id="mission-run-goal"></p>
+                <p class="mission-ack" id="mission-persona-ack" hidden></p>
+              </div>
+              <div class="mission-run-meta">
+                <span class="mission-badge" id="mission-status-badge">Running</span>
+                <button type="button" class="btn btn-secondary btn-small" id="mission-stop-button">Stop &amp; package</button>
+              </div>
+            </div>
+            <div class="mission-time-row"><span id="mission-time-label">Time budget: 30:00 left · 0% used</span></div>
+            <div class="mission-progress" id="mission-progress" role="progressbar" aria-label="Mission time budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="mission-progress-bar" id="mission-progress-bar"></div>
+            </div>
+            <div class="mission-grid">
+              <div class="mission-col">
+                <h3 class="mission-section-title">Stage loop</h3>
+                <ol class="mission-stages" id="mission-stages"></ol>
+                <h3 class="mission-section-title">Packaged artifacts</h3>
+                <div class="mission-artifacts" id="mission-artifacts"></div>
+              </div>
+              <div class="mission-col">
+                <h3 class="mission-section-title">Outputs</h3>
+                <div class="mission-outputs" id="mission-outputs"></div>
+                <h3 class="mission-section-title">Activity</h3>
+                <ol class="mission-log" id="mission-log"></ol>
+              </div>
+            </div>
+            <section class="mission-review-gate" id="mission-review-gate" aria-labelledby="mission-review-title" hidden>
+              <div class="mission-review-copy">
+                <p class="eyebrow">Autonomous Mission Mode</p>
+                <h3 id="mission-review-title">Review Gate</h3>
+                <p id="mission-review-summary"></p>
+                <ul class="mission-review-issues" id="mission-review-issues" hidden></ul>
+              </div>
+              <div class="mission-review-actions">
+                <button type="button" class="btn btn-primary btn-small" id="mission-approve-button">Approve &amp; finish</button>
+                <button type="button" class="btn btn-secondary btn-small" id="mission-download-button">Download package</button>
+                <button type="button" class="btn btn-secondary btn-small" id="mission-copy-button">Copy summary</button>
+                <button type="button" class="btn btn-secondary btn-small" id="mission-new-button">Start another mission</button>
+              </div>
+            </section>
+          </div>
+          <div class="sr-only" id="mission-live" role="status" aria-live="polite" aria-atomic="true"></div>
+        </section>
         <form class="form composer" id="chat-form">
           <div class="composer-box" id="composer-box">
             <div class="attachment-chips" id="attachment-chips" aria-label="Attached files" aria-live="polite" hidden></div>
@@ -2307,6 +2499,10 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
                   <span id="mode-label">Auto</span>
                   <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <button class="attach-btn mission-trigger-btn" id="mission-button" type="button" aria-controls="mission-panel" aria-expanded="false" aria-label="Open Autonomous Mission Mode" title="Open Autonomous Mission Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg>
+                  <span>Mission</span>
                 </button>
                 <button class="attach-btn template-btn" id="template-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="template-menu" aria-label="Open Prompt Library" title="Prompt Library & slash command manager">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -2561,6 +2757,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   <div class="dialog-tabs" role="tablist" aria-label="Settings sections">
     <button class="dialog-tab" role="tab" id="settings-tab-general" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general" type="button">General</button>
     <button class="dialog-tab" role="tab" id="settings-tab-appearance" aria-selected="false" aria-controls="settings-panel-appearance" data-settings-tab="appearance" type="button" tabindex="-1">Appearance</button>
+    <button class="dialog-tab" role="tab" id="settings-tab-persona" aria-selected="false" aria-controls="settings-panel-persona" data-settings-tab="persona" type="button" tabindex="-1">Voice &amp; Persona</button>
     <button class="dialog-tab" role="tab" id="settings-tab-templates" aria-selected="false" aria-controls="settings-panel-templates" data-settings-tab="templates" type="button" tabindex="-1">Prompt Library</button>
     <button class="dialog-tab" role="tab" id="settings-tab-memory" aria-selected="false" aria-controls="settings-panel-memory" data-settings-tab="memory" type="button" tabindex="-1">Memory</button>
     <button class="dialog-tab" role="tab" id="settings-tab-local" aria-selected="false" aria-controls="settings-panel-local" data-settings-tab="local" type="button" tabindex="-1">Local AI</button>
@@ -2638,6 +2835,45 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       </datalist>
       <div class="appearance-scale-labels" aria-hidden="true"><span>Small</span><span>Default</span><span>Large</span><span>XL</span></div>
       <p class="field-hint">Use the arrow keys to move between Small, Default, Large, and XL. Text across the app scales with your choice.</p>
+    </section>
+  </div>
+  <div class="dialog-body appearance-panel" id="settings-panel-persona" role="tabpanel" aria-labelledby="settings-tab-persona" hidden>
+    <section class="appearance-section" aria-labelledby="persona-style-title">
+      <h3 class="appearance-title" id="persona-style-title">Settings → Voice &amp; Persona</h3>
+      <p class="field-hint" id="persona-style-help">Choose how Proxima acknowledges Autonomous Mission Mode work. Acknowledgments rotate so they stay crisp and non-repetitive; the completion alert tells you when outputs are ready for review.</p>
+      <div class="appearance-theme-options persona-options" role="radiogroup" aria-labelledby="persona-style-title" aria-describedby="persona-style-help">
+        <label class="appearance-option persona-option" for="persona-style-professional">
+          <input id="persona-style-professional" type="radio" name="persona-style" value="professional">
+          <span><strong>Professional</strong><small>Clear, calm status updates with a formal tone.</small><em class="persona-sample">“Understood. I will begin the mission…”</em></span>
+        </label>
+        <label class="appearance-option persona-option" for="persona-style-concise">
+          <input id="persona-style-concise" type="radio" name="persona-style" value="concise">
+          <span><strong>Concise</strong><small>Brief, direct acknowledgments with no extra words.</small><em class="persona-sample">“On it.”</em></span>
+        </label>
+        <label class="appearance-option persona-option" for="persona-style-friday">
+          <input id="persona-style-friday" type="radio" name="persona-style" value="friday" checked>
+          <span><strong>FRIDAY-Style</strong><small>Short, calm acknowledgments with a warm assistant voice.</small><em class="persona-sample">“Yes, boss.”</em></span>
+        </label>
+      </div>
+    </section>
+    <section class="appearance-section" aria-labelledby="persona-voice-title">
+      <div class="appearance-switch-row">
+        <div>
+          <h3 class="appearance-title" id="persona-voice-title"><label for="persona-voice-enabled">Voice responses</label></h3>
+          <p class="field-hint" id="persona-voice-help">Speak mission acknowledgments and the completion alert aloud with the system voice. In-app and browser notifications still appear when voice is off.</p>
+        </div>
+        <label class="appearance-switch" for="persona-voice-enabled">
+          <input id="persona-voice-enabled" type="checkbox" role="switch" checked aria-describedby="persona-voice-help">
+          <span class="appearance-switch-track" aria-hidden="true"></span>
+        </label>
+      </div>
+    </section>
+    <section class="appearance-section">
+      <div class="persona-actions">
+        <button class="btn btn-secondary btn-small" id="persona-preview-button" type="button">Preview voice</button>
+        <p class="inline-status" id="persona-status" role="status" aria-live="polite">Saved on this device.</p>
+      </div>
+      <p class="field-hint">Use <strong>Mission</strong> in the composer or type <code>/mission 30m …</code>. Proxima breaks down the brief, builds with the allowed tools, self-tests, fixes errors, and pauses at the Review Gate.</p>
     </section>
   </div>
   <div class="dialog-body" id="settings-panel-templates" role="tabpanel" aria-labelledby="settings-tab-templates" hidden>
@@ -2765,9 +3001,11 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
 <script src="/vendor/pptxgen/pptxgen.bundle.js"></script>
 <script src="/js/prompt-library.js"></script>
 <script src="/js/project-spaces.js"></script>
+<script src="/js/mission-mode.js"></script>
 <script>
 (function () {
   'use strict';
+  var MissionLib = window.ProximaMissionMode || null;
   /* ---- Shared helpers ---- */
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
@@ -4052,7 +4290,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   var settingsOpen = $('settings-toggle');
   var settingsClose = $('settings-close');
   var settingsTabs = $$('.dialog-tab');
-  var settingsPanels = ['general', 'appearance', 'templates', 'memory', 'local', 'system'];
+  var settingsPanels = ['general', 'appearance', 'persona', 'templates', 'memory', 'local', 'system'];
   var settingsReturnFocus = null;
   function setSettingsTab(name) {
     var tab = settingsPanels.indexOf(name) === -1 ? 'general' : name;
@@ -4066,6 +4304,7 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
       if (panel) panel.hidden = tab !== key;
     });
     if (tab === 'appearance' && typeof syncAppearanceUI === 'function') syncAppearanceUI();
+    if (tab === 'persona' && typeof syncPersonaSettings === 'function') syncPersonaSettings();
     if (tab === 'templates' && typeof loadTemplates === 'function') loadTemplates(true);
     if (tab === 'memory' && typeof loadMemory === 'function') loadMemory(false);
     if (tab === 'local' && typeof loadOllama === 'function') loadOllama(false);
@@ -11762,8 +12001,16 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
   }
 
   /* ---- Send, retry, clear, init ---- */
+  var missionController = null;
   function submitRaw(rawText, overrideMode, options) {
     var text = String(rawText == null ? '' : rawText).trim();
+    if (missionController && MissionLib && text && MissionLib.isMissionTrigger(text)) {
+      if (chatInput) { chatInput.value = ''; autoGrow(); }
+      closeSlashMenu(false);
+      if (typeof closeModeMenu === 'function') closeModeMenu(false);
+      missionController.launchFromTrigger(text);
+      return null;
+    }
     var readyAttachments = pendingAttachments.filter(function (item) { return item.status === 'ready' && item.id && !item.removed; });
     var stillUploading = pendingAttachments.some(function (item) { return item.status === 'uploading' && !item.removed; });
     if (!text && !readyAttachments.length) {
@@ -18477,6 +18724,126 @@ html[data-reduced-motion="true"] .ambient-layer,html[data-reduced-motion="true"]
     if (artOpenStudioBtn) artOpenStudioBtn.addEventListener('click', function () { openArtifactInSiteStudio('desktop'); });
   }
 
+  /* ---- Voice & Persona settings + Autonomous Mission Mode ---- */
+  function webPersonaStorage() {
+    try { return window.localStorage; } catch (error) { return null; }
+  }
+  function syncPersonaSettings() {
+    if (!MissionLib) return;
+    var settings = MissionLib.loadPersonaSettings(webPersonaStorage(), MissionLib.PERSONA_STORAGE_KEYS.web);
+    $$('input[name="persona-style"]').forEach(function (radio) {
+      radio.checked = radio.value === settings.style;
+    });
+    var voiceToggle = $('persona-voice-enabled');
+    if (voiceToggle) voiceToggle.checked = settings.voiceEnabled;
+  }
+  function webPersonaSelectedStyle() {
+    var radios = $$('input[name="persona-style"]');
+    for (var i = 0; i < radios.length; i += 1) {
+      if (radios[i].checked) return radios[i].value;
+    }
+    return 'friday';
+  }
+  function initPersonaSettings() {
+    if (!MissionLib) return;
+    var radios = $$('input[name="persona-style"]');
+    var voiceToggle = $('persona-voice-enabled');
+    var preview = $('persona-preview-button');
+    var status = $('persona-status');
+    function persist(message) {
+      var saved = MissionLib.savePersonaSettings(webPersonaStorage(), MissionLib.PERSONA_STORAGE_KEYS.web, {
+        style: webPersonaSelectedStyle(),
+        voiceEnabled: voiceToggle ? voiceToggle.checked : true
+      });
+      syncPersonaSettings();
+      var label = MissionLib.getPersonaOption(saved.style).label;
+      if (status) status.textContent = message || ('Saved · ' + label + (saved.voiceEnabled ? ' · voice on' : ' · voice off'));
+      announce(status ? status.textContent : 'Persona saved.');
+    }
+    radios.forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!radio.checked) return;
+        persist('Saved · ' + MissionLib.getPersonaOption(radio.value).label + ' acknowledgments.');
+      });
+    });
+    if (voiceToggle) voiceToggle.addEventListener('change', function () { persist(); });
+    if (preview) {
+      preview.addEventListener('click', function () {
+        var sample = MissionLib.personaSample(webPersonaSelectedStyle());
+        if (speakMissionText(sample)) {
+          if (status) status.textContent = 'Preview: “' + sample + '”';
+        } else if (status) {
+          status.textContent = 'Voice preview is not available in this window. The style is still saved.';
+        }
+      });
+    }
+    syncPersonaSettings();
+  }
+  function speakMissionText(text) {
+    if (!MissionLib || !text) return false;
+    return MissionLib.speakWithBrowser(window, text);
+  }
+  function notifyMissionReady(payload) {
+    try {
+      var Native = window.Notification;
+      if (!Native) return;
+      if (Native.permission === 'granted') {
+        new Native(payload.title || 'Proxima', { body: payload.body || '', icon: '/icon-192.png' });
+      }
+    } catch (error) { /* notifications are optional */ }
+  }
+  function prepareMissionNotifications() {
+    try {
+      var Native = window.Notification;
+      if (!Native || Native.permission !== 'default' || typeof Native.requestPermission !== 'function') return;
+      var request = Native.requestPermission();
+      if (request && typeof request.catch === 'function') request.catch(function () {});
+    } catch (error) { /* ignore */ }
+  }
+  function getRecentMissionTranscript() {
+    var chat = getActiveChat();
+    if (!chat || !Array.isArray(chat.messages)) return [];
+    return chat.messages.filter(function (msg) {
+      return msg && (msg.role === 'user' || msg.role === 'assistant') && typeof msg.text === 'string' && msg.text.trim() && !msg.pending && msg.status !== 'pending';
+    }).map(function (msg) { return { role: msg.role, text: msg.text }; }).slice(-8);
+  }
+  function initMissionMode() {
+    if (!MissionLib) return;
+    var storage = webPersonaStorage();
+    missionController = MissionLib.initMissionPanel({
+      window: window,
+      document: document,
+      apiFetch: apiFetch,
+      getTranscript: getRecentMissionTranscript,
+      getPersonaSettings: function () { return MissionLib.loadPersonaSettings(storage, MissionLib.PERSONA_STORAGE_KEYS.web); },
+      personaStorageKey: MissionLib.PERSONA_STORAGE_KEYS.web,
+      storage: storage,
+      notify: notifyMissionReady,
+      prepareNotifications: prepareMissionNotifications,
+      speak: speakMissionText,
+      saveArtifact: function (artifact, button) { return downloadArtifact(artifact, button, 'Save'); },
+      download: function (filename, text, mime) {
+        var bytes = new TextEncoder().encode(String(text || ''));
+        saveBlob(new Blob([bytes], { type: mime || 'text/markdown;charset=utf-8' }), filename);
+      },
+      onStatus: function (message, tone) {
+        if (composerError) {
+          composerError.textContent = message || '';
+          composerError.dataset.tone = tone || 'info';
+          composerError.hidden = !message;
+          if (message) {
+            window.setTimeout(function () {
+              if (composerError.textContent === message) composerError.hidden = true;
+            }, 5000);
+          }
+        }
+        if (message) announce(message);
+      }
+    });
+  }
+
+  initPersonaSettings();
+  initMissionMode();
   initFirstRunChecklist();
 
   /* ---- Service worker ---- */

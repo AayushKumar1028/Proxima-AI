@@ -56,6 +56,7 @@ import {
 import "../../web/js/prompt-library.js";
 import "../../web/js/project-spaces.js";
 import "../../web/js/local-rag.js";
+import "../../web/js/mission-mode.js";
 import { createKnowledgeShelf } from "./knowledge-shelf.js";
 import { createArenaMode } from "./arena-mode.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
@@ -68,6 +69,7 @@ import {
 const PromptLib = globalThis.ProximaPromptLibrary;
 const SpacesLib = globalThis.ProximaProjectSpaces;
 const RagLib = globalThis.ProximaLocalRag;
+const MissionLib = globalThis.ProximaMissionMode;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.4.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
@@ -80,6 +82,7 @@ const chatPptxControllers = new Map();
 const chatPptxDrafts = new Map();
 let knowledgeShelf = null;
 let arenaMode = null;
+let missionController = null;
 function chatPptxStudioKey(message) {
   if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
     message.pptxStudioKey = `pptx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -375,6 +378,7 @@ const DOM_IDS = {
   settingsStatus: "settings-status",
   settingsPaneConnection: "settings-pane-connection",
   settingsPaneAppearance: "settings-pane-appearance",
+  settingsPanePersona: "settings-pane-persona",
   settingsPaneProviders: "settings-pane-providers",
   settingsPaneRouting: "settings-pane-routing",
   settingsPaneOnboarding: "settings-pane-onboarding",
@@ -3513,6 +3517,7 @@ async function loadProviders(force = false) {
 function activateSettingsTab(name) {
   const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "privacy", "about"]);
   targets.add("appearance");
+  targets.add("persona");
   const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
@@ -3521,6 +3526,7 @@ function activateSettingsTab(name) {
   });
   if (dom.settingsPaneConnection) dom.settingsPaneConnection.hidden = target !== "connection";
   if (dom.settingsPaneAppearance) dom.settingsPaneAppearance.hidden = target !== "appearance";
+  if (dom.settingsPanePersona) dom.settingsPanePersona.hidden = target !== "persona";
   if (dom.settingsPaneDesktop) dom.settingsPaneDesktop.hidden = target !== "desktop";
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
@@ -7822,6 +7828,11 @@ async function handleChatSubmit(event) {
     return;
   }
   const message = dom.chatInput ? dom.chatInput.value.trim() : "";
+  if (missionController && MissionLib && message && MissionLib.isMissionTrigger(message)) {
+    if (dom.chatInput) dom.chatInput.value = "";
+    missionController.launchFromTrigger(message);
+    return;
+  }
   const ready = state.chat.attachments.filter((item) => item.status === "ready" && item.id && !item.removed);
   const uploading = state.chat.attachments.some((item) => item.status === "uploading" && !item.removed);
   if (uploading) {
@@ -12819,9 +12830,177 @@ function cacheDom() {
   dom.modelModes = [...document.querySelectorAll('input[name="model-mode"]')];
 }
 
+/* ---- Voice & Persona settings + Autonomous Mission Mode ----------------- */
+
+function missionPersonaStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function getDesktopPersonaSettings() {
+  if (!MissionLib) return { style: "friday", voiceEnabled: true };
+  return MissionLib.loadPersonaSettings(missionPersonaStorage(), MissionLib.PERSONA_STORAGE_KEYS.desktop);
+}
+
+function speakPersonaText(text) {
+  if (!MissionLib || !text) return false;
+  return MissionLib.speakWithBrowser(window, text);
+}
+
+async function prepareMissionNotifications() {
+  try {
+    if (isTauriRuntime()) {
+      let granted = await isPermissionGranted();
+      if (!granted) {
+        const permission = await requestPermission();
+        granted = permission === "granted";
+      }
+      return;
+    }
+    if (window.Notification && window.Notification.permission === "default" && typeof window.Notification.requestPermission === "function") {
+      const request = window.Notification.requestPermission();
+      if (request && typeof request.catch === "function") request.catch(() => {});
+    }
+  } catch {
+    /* notifications are optional */
+  }
+}
+
+async function notifyMissionFinished(payload) {
+  const title = (payload && payload.title) || "Proxima · Mission ready for review";
+  const body = (payload && payload.body) || "Ready for your review.";
+  if (isTauriRuntime()) {
+    try {
+      let granted = await isPermissionGranted();
+      if (!granted) {
+        const permission = await requestPermission();
+        granted = permission === "granted";
+      }
+      if (granted) sendNotification({ title, body });
+    } catch {
+      /* Notifications must never break a finished mission. */
+    }
+    return;
+  }
+  try {
+    if (window.Notification && window.Notification.permission === "granted") {
+      new window.Notification(title, { body, icon: "/icon-192.png" });
+    }
+  } catch {
+    /* browser preview fallback only */
+  }
+}
+
+function getRecentMissionTranscript() {
+  const messages = state.chat && Array.isArray(state.chat.messages) ? state.chat.messages : [];
+  return messages
+    .filter((msg) => msg && (msg.role === "user" || msg.role === "assistant") && typeof msg.text === "string" && msg.text.trim() && !msg.pending)
+    .map((msg) => ({ role: msg.role, text: msg.text }))
+    .slice(-8);
+}
+
+async function saveMissionArtifact(artifact, button) {
+  if (!artifact || !artifact.url) return;
+  if (isTauriRuntime()) return saveChatArtifact(artifact, button);
+  const response = await apiFetch(artifact.url, { cache: "no-store" }, 120000);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  downloadBytesInBrowser(artifact.name || "artifact", bytes, artifact.mime || "application/octet-stream");
+  if (button) {
+    button.textContent = "Saved";
+    button.disabled = true;
+  }
+}
+
+async function downloadMissionPackage(filename, text, mime) {
+  const bytes = new TextEncoder().encode(String(text || ""));
+  if (window.__TAURI_INTERNALS__) {
+    const target = await saveBytesWithDialog(filename, bytes, "Mission package");
+    if (target) chatComposerStatus("Mission package saved.", "ok", 4000);
+    return;
+  }
+  downloadBytesInBrowser(filename, bytes, mime || "text/markdown;charset=utf-8");
+  chatComposerStatus("Mission package downloaded.", "ok", 4000);
+}
+
+function initPersonaSettings() {
+  if (!MissionLib) return;
+  const radios = [...document.querySelectorAll('input[name="persona-style"]')];
+  const voiceToggle = document.getElementById("persona-voice-enabled");
+  const preview = document.getElementById("persona-preview-button");
+  const status = document.getElementById("persona-status");
+  function currentStyle() {
+    const checked = radios.find((radio) => radio.checked);
+    return checked ? checked.value : "friday";
+  }
+  function applySettings(settings) {
+    radios.forEach((radio) => {
+      radio.checked = radio.value === settings.style;
+    });
+    if (voiceToggle) voiceToggle.checked = settings.voiceEnabled;
+  }
+  function readSettings() {
+    return MissionLib.loadPersonaSettings(missionPersonaStorage(), MissionLib.PERSONA_STORAGE_KEYS.desktop);
+  }
+  function persist(message) {
+    const saved = MissionLib.savePersonaSettings(missionPersonaStorage(), MissionLib.PERSONA_STORAGE_KEYS.desktop, {
+      style: currentStyle(),
+      voiceEnabled: voiceToggle ? voiceToggle.checked : true,
+    });
+    applySettings(saved);
+    const label = MissionLib.getPersonaOption(saved.style).label;
+    setStatus(status, message || `Saved · ${label}${saved.voiceEnabled ? " · voice on" : " · voice off"}`, "ok");
+  }
+  radios.forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (!radio.checked) return;
+      const label = MissionLib.getPersonaOption(radio.value).label;
+      persist(`Saved · ${label} acknowledgments.`);
+    });
+  });
+  if (voiceToggle) {
+    voiceToggle.addEventListener("change", () => persist());
+  }
+  if (preview) {
+    preview.addEventListener("click", () => {
+      const style = currentStyle();
+      const sample = MissionLib.personaSample(style);
+      if (speakPersonaText(sample)) {
+        setStatus(status, `Preview: “${sample}”`, "ok");
+      } else {
+        setStatus(status, "Voice preview is not available in this window. The style is still saved.", "info");
+      }
+    });
+  }
+  applySettings(readSettings());
+}
+
+function initMissionMode() {
+  if (!MissionLib) return;
+  const storage = missionPersonaStorage();
+  missionController = MissionLib.initMissionPanel({
+    window,
+    document,
+    apiFetch: (path, options) => apiFetch(path, options, 30000),
+    getTranscript: getRecentMissionTranscript,
+    getPersonaSettings: () => MissionLib.loadPersonaSettings(storage, MissionLib.PERSONA_STORAGE_KEYS.desktop),
+    personaStorageKey: MissionLib.PERSONA_STORAGE_KEYS.desktop,
+    storage,
+    notify: notifyMissionFinished,
+    prepareNotifications: prepareMissionNotifications,
+    speak: speakPersonaText,
+    saveArtifact: saveMissionArtifact,
+    download: downloadMissionPackage,
+    onStatus: (message, tone) => chatComposerStatus(message, tone || "info", 4500),
+  });
+}
+
 function init() {
   cacheDom();
   initAppearance();
+  initPersonaSettings();
   const savedUrls = loadBackendUrls();
   applyBackendUrls(savedUrls.primary, savedUrls.fallback);
   setStatus(
@@ -12837,6 +13016,7 @@ function init() {
   initTabs();
   initArenaMode();
   initChat();
+  initMissionMode();
   initProjectSpaces();
   initLocalKnowledge();
   initPromptLibrary();

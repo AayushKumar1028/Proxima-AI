@@ -10,6 +10,7 @@ var SHELL = [
   '/vendor/STLLoader.js',
   '/vendor/pptxgen/pptxgen.bundle.js',
   '/js/local-pptx.js',
+  '/js/pptx-studio.js',
   '/js/local-stl.js',
   '/js/stl-inspector.js',
   '/js/openscad-worker.js',

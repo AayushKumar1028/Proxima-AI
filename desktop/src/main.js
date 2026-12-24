@@ -23,6 +23,7 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 import { buildPptxBlob, pptxFileName, resolvePptxThemeKey } from "../../web/js/local-pptx.js";
+import { createPptxStudio } from "../../web/js/pptx-studio.js";
 import {
   compileLocalStl,
   generateLocalPromptScad,
@@ -52,6 +53,14 @@ const FALLBACK_STORAGE_KEY = "proxima.desktop.fallbackUrl";
 const ONBOARDING_STORAGE_KEY = "proxima.desktop.onboarding";
 const MINIMIZE_TRAY_STORAGE_KEY = "proxima.desktop.minimizeToTray";
 const CHAT_CACHE_STORAGE_KEY = "proxima.desktop.chatCache.v1";
+const chatPptxControllers = new Map();
+const chatPptxDrafts = new Map();
+function chatPptxStudioKey(message) {
+  if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
+    message.pptxStudioKey = `pptx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+  return message.pptxStudioKey;
+}
 const BACKEND_PROBE_TIMEOUT_MS = 2500;
 const OFFLINE_MESSAGE = "Offline · Host unreachable";
 const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -3546,6 +3555,7 @@ async function notifyBackgroundJobFinished(message, job) {
 
 function startNewChat() {
   state.chat.messages = [];
+  chatPptxDrafts.clear();
   state.chat.attachments.forEach(releaseChatAttachment);
   state.chat.attachments = [];
   renderChatAttachments();
@@ -4075,11 +4085,29 @@ async function loadPptxGenJS() {
   return pptxGenPromise;
 }
 
+const HOST_PPTX_THEME_KEYS = {
+  minimal_dark: "",
+  academic_light: "warm_academic",
+  editorial_warm: "editorial_light",
+  tech_indigo: "midnight_tech",
+  forest_clean: "editorial_light",
+  high_contrast_pitch: "minimal_bold",
+  proxima: "",
+  editorial_light: "editorial_light",
+  midnight_tech: "midnight_tech",
+  warm_academic: "warm_academic",
+  minimal_bold: "minimal_bold",
+};
+
 async function fetchHostPptxOutline(topic, slides, theme) {
   if (!isHostConnected()) return null;
   try {
     const body = { topic, slide_count: slides };
-    if (theme && theme !== "proxima") body.theme = theme;
+    const resolved = resolvePptxThemeKey(theme || "minimal_dark", topic);
+    const hostTheme = Object.prototype.hasOwnProperty.call(HOST_PPTX_THEME_KEYS, resolved)
+      ? HOST_PPTX_THEME_KEYS[resolved]
+      : "";
+    if (hostTheme) body.theme = hostTheme;
     const response = await apiFetch(
       "/api/pptx/outline",
       {
@@ -4120,7 +4148,15 @@ async function buildLocalPptxDeck({ topic, slides, theme, outline = "" }) {
 }
 
 function renderPptxLocalResult(result) {
-  const { blob, fileName, deck, theme, slideCount, source } = result;
+  const { deck, theme, slideCount, source } = result;
+  if (state.pptx.studio && typeof state.pptx.studio.destroy === "function") {
+    try {
+      state.pptx.studio.destroy();
+    } catch (error) {
+      /* already gone */
+    }
+    state.pptx.studio = null;
+  }
   dom.pptxResult.replaceChildren();
   dom.pptxResult.hidden = false;
 
@@ -4129,21 +4165,36 @@ function renderPptxLocalResult(result) {
   copy.appendChild(htmlEl("p", "saved-kicker", "LOCAL · PptxGenJS"));
   copy.appendChild(htmlEl("h3", "local-result-title", deck?.title || "PowerPoint deck"));
   const meta = htmlEl("div", "saved-meta");
-  [
-    `${slideCount} slide${slideCount === 1 ? "" : "s"}`,
-    theme?.name || deck?.theme || "Proxima",
-    formatBytes(blob.size),
-    source,
-  ].forEach((text) => meta.appendChild(htmlEl("span", "", text)));
+  const metaSlides = htmlEl("span", "", `Slide count · ${slideCount} slide${slideCount === 1 ? "" : "s"}`);
+  const metaTheme = htmlEl("span", "", `Theme · ${theme?.name || deck?.theme || "Minimal Dark"}`);
+  const metaSource = htmlEl("span", "", source || "Local outline");
+  meta.append(metaSlides, metaTheme, metaSource);
   copy.appendChild(meta);
   head.append(htmlEl("span", "saved-icon", "P"), copy);
   dom.pptxResult.appendChild(head);
 
+  const host = htmlEl("div", "pptx-studio-host");
+  dom.pptxResult.appendChild(host);
+  const studio = createPptxStudio(host, {
+    input: deck || result.source,
+    topic: deck?.topic || deck?.title || "Proxima deck",
+    slideCount,
+    theme: theme?.key || deck?.theme || "minimal_dark",
+    showHeader: false,
+    showExport: false,
+    getPptxGenJS: loadPptxGenJS,
+    onChange(summary) {
+      metaSlides.textContent = `Slide count · ${summary.slideCount} slide${summary.slideCount === 1 ? "" : "s"}`;
+      metaTheme.textContent = `Theme · ${summary.themeName}`;
+    },
+  });
+  state.pptx.studio = studio;
+
   const actions = htmlEl("div", "local-result-actions");
-  let bytesPromise = null;
-  const getBytes = () => {
-    if (!bytesPromise) bytesPromise = blob.arrayBuffer().then((buffer) => new Uint8Array(buffer));
-    return bytesPromise;
+  const buildCurrent = async () => {
+    const built = await studio.buildBlob();
+    const bytes = new Uint8Array(await built.blob.arrayBuffer());
+    return { ...built, bytes };
   };
 
   const downloads = htmlEl("button", "btn btn-primary", "Save to Downloads");
@@ -4151,12 +4202,12 @@ function renderPptxLocalResult(result) {
   downloads.addEventListener("click", async () => {
     setActionBusy(downloads, true, "Saving to Downloads…");
     try {
-      const bytes = await getBytes();
-      await saveBytesToDownloads(fileName, bytes);
+      const built = await buildCurrent();
+      await saveBytesToDownloads(built.fileName, built.bytes);
       showLocalToast("Saved to Downloads · Open File", {
-        open: () => invoke("desktop_open_download", { filename: fileName }),
+        open: () => invoke("desktop_open_download", { filename: built.fileName }),
       });
-      setStatus(dom.pptxStatus, `Saved ${fileName} to Downloads.`, "ok");
+      setStatus(dom.pptxStatus, `Saved ${built.fileName} · ${built.slideCount} slides · ${formatBytes(built.blob.size)}.`, "ok");
     } catch (error) {
       setStatus(dom.pptxStatus, errorText(error), "error");
     } finally {
@@ -4170,19 +4221,25 @@ function renderPptxLocalResult(result) {
   saveAs.addEventListener("click", async () => {
     setActionBusy(saveAs, true, "Saving…");
     try {
-      const bytes = await getBytes();
-      const target = await saveBytesWithDialog(fileName, bytes, "PowerPoint deck");
+      const built = await buildCurrent();
+      const target = await saveBytesWithDialog(built.fileName, built.bytes, "PowerPoint deck");
       if (!target) {
         setStatus(dom.pptxStatus, "Save cancelled. The deck is still ready above.", "info");
         return;
       }
       setStatus(dom.pptxStatus, `Saved ${baseName(target)}.`, "ok");
+      if (studio && typeof studio.destroy === "function") studio.destroy();
       renderSavedCard(dom.pptxResult, {
         icon: "doc",
         kicker: "Saved to disk · via writeFile",
         path: target,
-        meta: [`${slideCount} slides`, formatBytes(blob.size), theme?.name || "Proxima", source],
-        note: "Built locally with PptxGenJS. No Python or LibreOffice was needed.",
+        meta: [
+          `${built.slideCount} slides`,
+          formatBytes(built.blob.size),
+          built.theme?.name || theme?.name || "Minimal Dark",
+          source,
+        ],
+        note: "Built locally with PptxGenJS from the edited slides and theme. No Python or LibreOffice was needed.",
       });
     } catch (error) {
       setStatus(dom.pptxStatus, errorText(error), "error");
@@ -4195,13 +4252,17 @@ function renderPptxLocalResult(result) {
   const download = htmlEl("button", "btn btn-secondary", "Download .pptx");
   download.type = "button";
   download.addEventListener("click", async () => {
-    const bytes = await getBytes();
-    downloadBytesInBrowser(
-      fileName,
-      bytes,
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    );
-    setStatus(dom.pptxStatus, `Downloaded ${fileName}.`, "ok");
+    try {
+      const built = await buildCurrent();
+      downloadBytesInBrowser(
+        built.fileName,
+        built.bytes,
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      );
+      setStatus(dom.pptxStatus, `Downloaded ${built.fileName} · ${built.slideCount} slides.`, "ok");
+    } catch (error) {
+      setStatus(dom.pptxStatus, errorText(error), "error");
+    }
   });
   actions.appendChild(download);
   dom.pptxResult.appendChild(actions);
@@ -4210,7 +4271,7 @@ function renderPptxLocalResult(result) {
     htmlEl(
       "p",
       "local-result-note",
-      "Built on this computer with PptxGenJS. Works offline with no Python, LibreOffice, or host backend.",
+      "Preview, edit, reorder, or restyle above. Every save button exports the exact edited slides and theme with PptxGenJS on this computer.",
     ),
   );
 }
@@ -4248,7 +4309,11 @@ async function handlePptxSubmit(event) {
   try {
     const result = await buildLocalPptxDeck({ topic, slides, theme, outline });
     state.pptx.last = result;
-    setStatus(dom.pptxStatus, `Deck ready (${formatBytes(result.blob.size)}). Save it to Downloads or choose a folder.`, "ok");
+    setStatus(
+      dom.pptxStatus,
+      `Preview ready (${result.slideCount} slides). Edit, restyle, or reorder, then save the exact edited deck.`,
+      "ok",
+    );
     renderPptxLocalResult(result);
     notifyBackgroundJobFinished("/pptx", { route: "pptx" }).catch(() => {});
   } catch (error) {
@@ -5899,6 +5964,14 @@ function persistChatCache() {
 
 function renderChat() {
   if (!dom.chatThread) return;
+  chatPptxControllers.forEach((studio) => {
+    try {
+      studio.destroy();
+    } catch (error) {
+      /* already gone */
+    }
+  });
+  chatPptxControllers.clear();
   dom.chatThread.replaceChildren();
   if (!state.chat.messages.length) {
     if (dom.chatEmpty) dom.chatThread.appendChild(dom.chatEmpty);
@@ -5942,6 +6015,7 @@ function renderChat() {
         const row = htmlEl("div", "chat-artifact-row");
         artifacts.forEach((artifact) => {
           if (!artifact || !artifact.name || !artifact.url) return;
+          if (/\.pptx$/i.test(artifact.name)) return;
           const button = htmlEl("button", "chat-artifact", `Save ${artifact.name}`);
           button.type = "button";
           button.addEventListener("click", () => saveChatArtifact(artifact, button));
@@ -6221,80 +6295,47 @@ function buildChatScadCard(message, artifact) {
 }
 
 function buildChatPptxCard(message, artifact) {
+  const pptxStudioKey = chatPptxStudioKey(message);
+  const previousStudio = chatPptxControllers.get(pptxStudioKey);
+  if (previousStudio) {
+    try {
+      previousStudio.destroy();
+    } catch (error) {
+      /* already gone */
+    }
+    chatPptxControllers.delete(pptxStudioKey);
+  }
+  const savedModel = chatPptxDrafts.get(pptxStudioKey) || null;
   const deck = message.deck && typeof message.deck === "object" ? message.deck : null;
+  const topic =
+    (deck && typeof deck.title === "string" && deck.title.trim()) ||
+    (artifact && artifact.name ? artifact.name.replace(/\.pptx$/i, "") : "") ||
+    (message.text || "").trim().split(/\n/)[0].slice(0, 80) ||
+    "Proxima deck";
+  const startSlides = Math.min(12, Math.max(1, deck && Array.isArray(deck.slides) ? deck.slides.length + 1 : 6));
+  const startTheme = resolvePptxThemeKey((deck && deck.theme) || "minimal_dark", topic);
+
   const card = htmlEl("div", "chat-local-card chat-pptx-card");
   const head = htmlEl("div", "chat-local-head");
   head.appendChild(htmlEl("span", "chat-local-kicker", "LOCAL · PptxGenJS"));
-  head.appendChild(htmlEl("span", "chat-local-title", ".pptx export on this computer"));
+  head.appendChild(htmlEl("span", "chat-local-title", ".pptx studio on this computer · Slide count and Theme live below"));
   card.appendChild(head);
 
-  const controls = htmlEl("div", "chat-local-controls");
-  const slidesLabel = htmlEl("label", "field chat-mini-field");
-  slidesLabel.appendChild(htmlEl("span", "", "Slides"));
-  const slidesInput = htmlEl("input");
-  slidesInput.type = "number";
-  slidesInput.min = "1";
-  slidesInput.max = "12";
-  slidesInput.step = "1";
-  slidesInput.value = String(Math.min(12, Math.max(2, deck && Array.isArray(deck.slides) ? deck.slides.length + 1 : 6)));
-  slidesInput.inputMode = "numeric";
-  slidesInput.setAttribute("aria-label", "Slide count");
-  slidesLabel.appendChild(slidesInput);
-
-  const themeLabel = htmlEl("label", "field chat-mini-field");
-  themeLabel.appendChild(htmlEl("span", "", "Theme"));
-  const themeSelect = htmlEl("select");
-  themeSelect.setAttribute("aria-label", "Deck theme");
-  [
-    ["proxima", "Proxima Dark"],
-    ["editorial_light", "Editorial Light"],
-    ["midnight_tech", "Midnight Tech"],
-    ["warm_academic", "Warm Academic"],
-    ["minimal_bold", "Minimal Bold"],
-  ].forEach(([value, label]) => {
-    const option = htmlEl("option", "", label);
-    option.value = value;
-    if (deck && deck.theme === value) option.selected = true;
-    themeSelect.appendChild(option);
-  });
-  themeLabel.appendChild(themeSelect);
-  controls.append(slidesLabel, themeLabel);
-  card.appendChild(controls);
-
-  const actions = htmlEl("div", "chat-local-actions");
-  const exportButton = htmlEl("button", "btn btn-primary btn-small", "Export .pptx locally");
-  exportButton.type = "button";
-  actions.appendChild(exportButton);
-  card.appendChild(actions);
-  const status = htmlEl("p", "inline-status chat-local-status");
-  status.hidden = true;
-  card.appendChild(status);
-
-  exportButton.addEventListener("click", async () => {
-    if (exportButton.disabled) return;
-    const slides = Number(slidesInput.value);
-    if (!Number.isInteger(slides) || slides < 1 || slides > 12) {
-      setStatus(status, "Slide count must be a whole number from 1 to 12.", "error");
-      slidesInput.focus();
-      return;
-    }
-    const theme = resolvePptxThemeKey(themeSelect.value);
-    setActionBusy(exportButton, true, "Building .pptx locally…");
-    setStatus(status, "Rendering the deck locally with PptxGenJS…", "loading", { spinner: true });
-    try {
+  const host = htmlEl("div", "pptx-studio-host");
+  card.appendChild(host);
+  const chatStudioOptions = {
+    input: deck || message.text || topic,
+    topic,
+    slideCount: startSlides,
+    showHeader: false,
+    exportLabel: "Export .pptx locally",
+    getPptxGenJS: loadPptxGenJS,
+    onModelChange(model) {
+      chatPptxDrafts.set(pptxStudioKey, model);
+    },
+    onExport: async (model, opts) => {
       const PptxGenJS = await loadPptxGenJS();
-      const topic =
-        (deck && typeof deck.title === "string" && deck.title.trim()) ||
-        (artifact && artifact.name ? artifact.name.replace(/\.pptx$/i, "") : "") ||
-        (message.text || "").trim().split(/\n/)[0].slice(0, 80) ||
-        "Proxima deck";
-      const input = deck || message.text || topic;
-      const result = await buildPptxBlob(PptxGenJS, input, {
-        topic,
-        slideCount: slides,
-        theme,
-        fileName: pptxFileName(topic),
-      });
+      const result = await buildPptxBlob(PptxGenJS, model, { fileName: opts.fileName, topic });
       const bytes = new Uint8Array(await result.blob.arrayBuffer());
       if (isTauriRuntime()) {
         let target = "";
@@ -6305,34 +6346,40 @@ function buildChatPptxCard(message, artifact) {
           usedDownloads = false;
           target = await saveBytesWithDialog(result.fileName, bytes, "PowerPoint deck");
           if (!target) {
-            setStatus(status, "Save cancelled. The deck was built but not written to disk.", "info");
-            return;
+            return {
+              fileName: result.fileName,
+              slideCount: result.slideCount,
+              message: "Save cancelled. The deck was built but not written to disk.",
+            };
           }
         }
-        setStatus(
-          status,
-          `Saved ${result.fileName} · ${result.slideCount} slides · ${formatBytes(result.blob.size)}.`,
-          "ok",
-        );
         if (usedDownloads) {
           showLocalToast("Saved to Downloads · Open File", {
             open: () => invoke("desktop_open_download", { filename: result.fileName }),
           });
         }
-      } else {
-        downloadBytesInBrowser(
-          result.fileName,
-          bytes,
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        );
-        setStatus(status, `Downloaded ${result.fileName} · ${result.slideCount} slides.`, "ok");
+        return {
+          fileName: result.fileName,
+          slideCount: result.slideCount,
+          message: `Saved ${result.fileName} · ${result.slideCount} slides · ${formatBytes(result.blob.size)}.`,
+        };
       }
-    } catch (error) {
-      setStatus(status, errorText(error), "error");
-    } finally {
-      setActionBusy(exportButton, false);
-    }
-  });
+      downloadBytesInBrowser(
+        result.fileName,
+        bytes,
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      );
+      return {
+        fileName: result.fileName,
+        slideCount: result.slideCount,
+        message: `Downloaded ${result.fileName} · ${result.slideCount} slides.`,
+      };
+    },
+  };
+  if (savedModel) chatStudioOptions.model = savedModel;
+  else chatStudioOptions.theme = startTheme;
+  const studio = createPptxStudio(host, chatStudioOptions);
+  if (studio && studio.root) chatPptxControllers.set(pptxStudioKey, studio);
   return card;
 }
 

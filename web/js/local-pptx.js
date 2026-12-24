@@ -8,9 +8,9 @@
  */
 
 export const PPTX_THEMES = {
-  proxima: {
-    key: "proxima",
-    name: "Proxima Dark",
+  minimal_dark: {
+    key: "minimal_dark",
+    name: "Minimal Dark",
     description: "Matte charcoal, warm off-white ink, terracotta accent.",
     background: "#090909",
     surface: "#161616",
@@ -23,65 +23,80 @@ export const PPTX_THEMES = {
     bodyFont: "Segoe UI",
     chartColors: ["#D97757", "#E8B18F", "#8E8A83", "#5F5B55"],
   },
-  editorial_light: {
-    key: "editorial_light",
-    name: "Editorial Light",
+  academic_light: {
+    key: "academic_light",
+    name: "Academic Light",
+    description: "Ivory paper, navy ink, oxblood accent, calm scholarly serif.",
+    background: "#F6F4EE",
+    surface: "#EAE6DC",
+    ink: "#16213A",
+    muted: "#5D6474",
+    accent: "#8C2F39",
+    onAccent: "#FFF9F2",
+    line: "#D7D0C2",
+    displayFont: "Palatino Linotype",
+    bodyFont: "Calibri",
+    chartColors: ["#8C2F39", "#1E3A5F", "#B8893B", "#4F6B57"],
+  },
+  editorial_warm: {
+    key: "editorial_warm",
+    name: "Editorial Warm",
     description: "Warm paper, sharp vermilion, serif display type.",
-    background: "#F7F3EC",
-    surface: "#EFE7DA",
-    ink: "#171614",
-    muted: "#6F665B",
+    background: "#F9F2E7",
+    surface: "#EFE3D1",
+    ink: "#1B1512",
+    muted: "#756456",
     accent: "#D6431F",
     onAccent: "#FFF9F0",
-    line: "#D9CFBF",
+    line: "#DCCDB8",
     displayFont: "Georgia",
     bodyFont: "Arial",
     chartColors: ["#D6431F", "#1E4B43", "#C98B3A", "#6B4E71"],
   },
-  midnight_tech: {
-    key: "midnight_tech",
-    name: "Midnight Tech",
-    description: "Deep navy, electric cyan, luminous geometry.",
-    background: "#070B14",
-    surface: "#10192B",
-    ink: "#F2F7FF",
-    muted: "#8FA3BF",
-    accent: "#39E6D0",
-    onAccent: "#041016",
-    line: "#22314B",
+  tech_indigo: {
+    key: "tech_indigo",
+    name: "Tech Indigo",
+    description: "Deep navy, indigo panels, electric cyan signals.",
+    background: "#070B1A",
+    surface: "#111A36",
+    ink: "#F2F5FF",
+    muted: "#98A6CC",
+    accent: "#7C8CFF",
+    onAccent: "#06091A",
+    line: "#26335C",
     displayFont: "Trebuchet MS",
     bodyFont: "Verdana",
-    chartColors: ["#39E6D0", "#7C6CFF", "#FFB86B", "#5CA8FF"],
+    chartColors: ["#7C8CFF", "#39E6D0", "#FFB86B", "#5CA8FF"],
   },
-  warm_academic: {
-    key: "warm_academic",
-    name: "Warm Academic",
-    description: "Parchment ground, terracotta and ink, classical serif.",
-    background: "#F4ECDD",
-    surface: "#EADFCD",
-    ink: "#2A2118",
-    muted: "#75654F",
-    accent: "#B44B2A",
-    onAccent: "#FFF8EE",
-    line: "#D5C5AE",
+  forest_clean: {
+    key: "forest_clean",
+    name: "Forest Clean",
+    description: "Mist paper, deep pine ink, clear leaf-green accent.",
+    background: "#F2F6F0",
+    surface: "#E0EBDF",
+    ink: "#13261D",
+    muted: "#536B5D",
+    accent: "#237A4B",
+    onAccent: "#F7FFF9",
+    line: "#C8D9C6",
     displayFont: "Georgia",
-    bodyFont: "Verdana",
-    chartColors: ["#B44B2A", "#4C6B5C", "#C89A45", "#6A4D72"],
+    bodyFont: "Segoe UI",
+    chartColors: ["#237A4B", "#2F5D50", "#C59A45", "#6E8F7B"],
   },
-  minimal_bold: {
-    key: "minimal_bold",
-    name: "Minimal Bold",
-    description: "Bone-white space, heavy black type, one cobalt punch.",
-    background: "#FAFAF7",
-    surface: "#EFEFEA",
-    ink: "#080808",
-    muted: "#5C5C5A",
-    accent: "#2451FF",
-    onAccent: "#FFFFFF",
-    line: "#D7D7D2",
+  high_contrast_pitch: {
+    key: "high_contrast_pitch",
+    name: "High-Contrast Pitch",
+    description: "Pitch-black field, white type, electric yellow accent.",
+    background: "#050505",
+    surface: "#151515",
+    ink: "#FFFFFF",
+    muted: "#B7B7B7",
+    accent: "#FFE14D",
+    onAccent: "#0B0B0B",
+    line: "#3B3B3B",
     displayFont: "Arial Black",
-    bodyFont: "Century Gothic",
-    chartColors: ["#2451FF", "#080808", "#8C9EFF", "#FF5A36"],
+    bodyFont: "Arial",
+    chartColors: ["#FFE14D", "#FFFFFF", "#FF5A36", "#9DA3FF"],
   },
 };
 
@@ -90,33 +105,60 @@ export const PPTX_THEME_LIST = Object.values(PPTX_THEMES).map((theme) => ({
   name: theme.name,
   description: theme.description,
   background: theme.background,
+  surface: theme.surface,
+  ink: theme.ink,
   accent: theme.accent,
+  onAccent: theme.onAccent,
+  line: theme.line,
 }));
+
+/* Legacy keys keep older decks, links, and host outlines working. */
+export const PPTX_LEGACY_THEME_KEYS = {
+  proxima: "minimal_dark",
+  editorial_light: "editorial_warm",
+  midnight_tech: "tech_indigo",
+  warm_academic: "academic_light",
+  minimal_bold: "high_contrast_pitch",
+};
 
 const THEME_ALIASES = {
   auto: "",
-  proxima: "proxima",
-  "proxima dark": "proxima",
-  dark: "proxima",
-  editorial: "editorial_light",
-  "editorial light": "editorial_light",
-  light: "editorial_light",
-  midnight: "midnight_tech",
-  "midnight tech": "midnight_tech",
-  tech: "midnight_tech",
-  warm: "warm_academic",
-  "warm academic": "warm_academic",
-  academic: "warm_academic",
-  minimal: "minimal_bold",
-  "minimal bold": "minimal_bold",
-  bold: "minimal_bold",
+  "minimal dark": "minimal_dark",
+  minimal: "minimal_dark",
+  dark: "minimal_dark",
+  charcoal: "minimal_dark",
+  "academic light": "academic_light",
+  academic: "academic_light",
+  light: "academic_light",
+  ivory: "academic_light",
+  "editorial warm": "editorial_warm",
+  editorial: "editorial_warm",
+  "editorial light": "editorial_warm",
+  magazine: "editorial_warm",
+  "tech indigo": "tech_indigo",
+  tech: "tech_indigo",
+  indigo: "tech_indigo",
+  midnight: "tech_indigo",
+  "midnight tech": "tech_indigo",
+  "forest clean": "forest_clean",
+  forest: "forest_clean",
+  green: "forest_clean",
+  nature: "forest_clean",
+  "high-contrast pitch": "high_contrast_pitch",
+  "high contrast pitch": "high_contrast_pitch",
+  "high contrast": "high_contrast_pitch",
+  pitch: "high_contrast_pitch",
+  bold: "high_contrast_pitch",
+  "minimal bold": "high_contrast_pitch",
+  ...PPTX_LEGACY_THEME_KEYS,
 };
 
 const TOPIC_THEME_KEYWORDS = {
-  midnight_tech: ["ai", "artificial intelligence", "software", "code", "cloud", "data", "robot", "robotics", "space", "chip", "battery", "energy", "solar", "quantum", "security", "network", "engineering"],
-  warm_academic: ["history", "revolution", "literature", "philosophy", "economics", "government", "ancient", "empire", "biology", "ecology", "chemistry", "photosynthesis", "water cycle", "mitosis", "grammar", "essay"],
-  minimal_bold: ["minimal", "brand", "branding", "pitch", "startup", "strategy", "marketing", "design", "leadership", "business", "finance", "revenue", "growth", "roadmap", "portfolio"],
-  editorial_light: ["magazine", "culture", "report", "story", "editorial", "travel", "food", "fashion"],
+  tech_indigo: ["ai", "artificial intelligence", "software", "code", "cloud", "data", "robot", "robotics", "space", "chip", "battery", "energy", "solar", "quantum", "security", "network", "engineering"],
+  academic_light: ["history", "revolution", "literature", "philosophy", "economics", "government", "ancient", "empire", "chemistry", "mitosis", "grammar", "essay", "classics"],
+  forest_clean: ["forest", "climate", "ocean", "water cycle", "biology", "ecology", "photosynthesis", "environment", "sustainability", "renewable", "agriculture", "wildlife"],
+  editorial_warm: ["magazine", "culture", "report", "story", "editorial", "travel", "food", "fashion", "art", "music"],
+  high_contrast_pitch: ["pitch", "startup", "strategy", "brand", "marketing", "design", "leadership", "business", "finance", "revenue", "growth", "roadmap", "portfolio", "manifesto"],
 };
 
 function clampInt(value, min, max, fallback) {
@@ -148,14 +190,14 @@ function cleanRows(value, maxRows = 10, maxCols = 5) {
 
 export function resolvePptxThemeKey(theme, topic = "") {
   const raw = cleanText(theme, 60).toLowerCase();
-  if (raw && raw !== "auto" && raw !== "proxima") {
-    const byKey = raw.replace(/\s+/g, "_");
+  if (raw && raw !== "auto") {
+    const byKey = raw.replace(/[\s-]+/g, "_");
     if (PPTX_THEMES[byKey]) return byKey;
     if (THEME_ALIASES[raw]) return THEME_ALIASES[raw];
+    if (THEME_ALIASES[byKey]) return THEME_ALIASES[raw.replace(/[\s-]+/g, " ")];
   }
-  if (raw === "proxima") return "proxima";
   const text = cleanText(topic, 400).toLowerCase();
-  let best = "proxima";
+  let best = "minimal_dark";
   let bestScore = 0;
   for (const [key, words] of Object.entries(TOPIC_THEME_KEYWORDS)) {
     let score = 0;
@@ -511,6 +553,9 @@ function normalizeSlide(raw, index, total, topic, prev) {
   const headers = cleanList(source.headers || source.columns, 70, 4);
   const rows = cleanRows(source.rows || source.table, 8, 4);
   const layout = layoutForSlide(source, index, total, prev);
+  const quote = cleanText(source.quote || "", 140);
+  const attribution = cleanText(source.attribution || "", 80);
+  const rawStat = cleanText(source.stat || source.value || source.big_stat || "", 28);
   const slide = {
     layout,
     title: cleanText(source.title || source.headline || `Slide ${index + 1}`, 110),
@@ -520,7 +565,7 @@ function normalizeSlide(raw, index, total, topic, prev) {
     headers,
     rows,
     notes: cleanText(source.notes || source.speaker_notes || source.speakerNotes, 800),
-    stat: cleanText(source.stat || source.value || source.big_stat || "", 28),
+    stat: rawStat,
     statLabel: cleanText(source.stat_label || source.label || "", 140),
     kicker: cleanText(source.kicker || source.eyebrow || "", 60),
   };
@@ -540,7 +585,16 @@ function normalizeSlide(raw, index, total, topic, prev) {
   }
   if (layout === "timeline" && !steps.length) slide.steps = bullets.length ? bullets : ["Step one", "Step two", "Step three"];
   if (layout === "summary" && !takeaways.length) slide.takeaways = bullets.length ? bullets : ["Key idea to remember"];
-  if (layout === "stat" && !slide.stat) slide.stat = "1 / 3";
+  if (layout === "stat") {
+    if (rawStat) {
+      slide.statLabel = slide.statLabel || attribution;
+    } else if (quote) {
+      slide.stat = quote;
+      slide.statLabel = attribution || slide.statLabel || "Quote";
+    } else {
+      slide.stat = "1 / 3";
+    }
+  }
   if (!slide.notes) {
     slide.notes = `Talk through "${slide.title}" in plain language. Give one concrete example and pause for a short question before moving on.`;
   }
@@ -583,6 +637,175 @@ export function normalizeDeckSpec(input, options = {}) {
     return normalizeDeckSpec(generated, { topic, theme, slideCount: slideCount || Math.max(2, generated.slides.length + 1) });
   }
   return { title, subtitle, topic, theme, slides };
+}
+
+
+/* ---- Interactive slide studio model -------------------------------------- */
+
+export const PPTX_STUDIO_FORMAT = "pptx-studio/v1";
+
+export const PPTX_SLIDE_LAYOUTS = [
+  { key: "title", label: "Title" },
+  { key: "bullets", label: "Bullets" },
+  { key: "section", label: "Section" },
+  { key: "twocolumn", label: "Two columns" },
+  { key: "table", label: "Table" },
+  { key: "timeline", label: "Timeline" },
+  { key: "stat", label: "Stat" },
+  { key: "summary", label: "Summary" },
+];
+
+const CONTENT_LAYOUT_KEYS = new Set(["bullets", "section", "twocolumn", "table", "timeline", "stat", "summary"]);
+
+function editorMaxBullets(layout) {
+  if (layout === "timeline") return 5;
+  if (layout === "summary") return 4;
+  if (layout === "twocolumn") return 4;
+  return 6;
+}
+
+function editorBulletsFromSlide(slide, layout) {
+  if (layout === "timeline" && Array.isArray(slide.steps) && slide.steps.length) return slide.steps.slice();
+  if (layout === "summary" && Array.isArray(slide.takeaways) && slide.takeaways.length) return slide.takeaways.slice();
+  if (layout === "table" && Array.isArray(slide.rows) && slide.rows.length) {
+    return slide.rows.map((row) => (Array.isArray(row) ? row.join(" | ") : cleanText(row, 190))).filter(Boolean);
+  }
+  return Array.isArray(slide.bullets) ? slide.bullets.slice() : [];
+}
+
+export function deckToEditorModel(input, options = {}) {
+  const parsed = parseDeckInput(input, options);
+  const deck = normalizeDeckSpec(input, options);
+  const theme = resolvePptxThemeKey(options.theme || deck.theme, deck.topic);
+  const rawNotes = parsed && typeof parsed === "object" ? cleanText(parsed.notes, 800) : "";
+  const cover = {
+    layout: "title",
+    title: deck.title,
+    subtitle: deck.subtitle,
+    kicker: "PROXIMA · LOCAL DECK",
+    bullets: [],
+    steps: [],
+    takeaways: [],
+    headers: [],
+    rows: [],
+    stat: "",
+    statLabel: "",
+    notes: rawNotes || `Cover slide. Introduce "${deck.title}" and explain why the topic matters to this audience.`,
+  };
+  const slides = [cover, ...deck.slides.map((slide) => {
+    const layout = CONTENT_LAYOUT_KEYS.has(slide.layout) ? slide.layout : "bullets";
+    return {
+      layout,
+      title: slide.title,
+      subtitle: "",
+      kicker: slide.kicker || "",
+      bullets: editorBulletsFromSlide(slide, layout),
+      steps: layout === "timeline" && Array.isArray(slide.steps) ? slide.steps.slice() : [],
+      takeaways: layout === "summary" && Array.isArray(slide.takeaways) ? slide.takeaways.slice() : [],
+      headers: Array.isArray(slide.headers) ? slide.headers.slice() : [],
+      rows: layout === "table" && Array.isArray(slide.rows) ? slide.rows.map((row) => row.slice()) : [],
+      stat: slide.stat || "",
+      statLabel: slide.statLabel || "",
+      notes: slide.notes || "",
+    };
+  })];
+  return {
+    format: PPTX_STUDIO_FORMAT,
+    title: deck.title,
+    subtitle: deck.subtitle,
+    topic: deck.topic,
+    theme,
+    slides,
+  };
+}
+
+export function normalizeEditorDeck(input, options = {}) {
+  const source = input && typeof input === "object" ? input : {};
+  const rawSlides = Array.isArray(source.slides) ? source.slides : [];
+  if (!rawSlides.length) {
+    const generated = localDeckOutline(options.topic || source.topic || source.title || "A practical overview", {
+      slideCount: options.slideCount || 6,
+      theme: options.theme || source.theme,
+    });
+    return deckToEditorModel(generated, options);
+  }
+  const topic = titleCaseTopic(options.topic || source.topic || source.title || "A practical overview");
+  const theme = resolvePptxThemeKey(options.theme || source.theme, topic);
+  const slides = rawSlides.map((raw, index) => {
+    const s = raw && typeof raw === "object" ? raw : {};
+    const requested = cleanText(s.layout, 30).toLowerCase().replace(/[\s-]+/g, "_");
+    const notes = cleanText(s.notes || s.speaker_notes || s.speakerNotes, 800);
+    if (requested === "title" || requested === "cover") {
+      return {
+        layout: "title",
+        title: cleanText(s.title, 110),
+        subtitle: cleanText(s.subtitle || s.subtitle_text, 180),
+        kicker: cleanText(s.kicker, 60) || "PROXIMA · LOCAL DECK",
+        bullets: [],
+        steps: [],
+        takeaways: [],
+        headers: [],
+        rows: [],
+        stat: "",
+        statLabel: "",
+        notes,
+      };
+    }
+    const layout = CONTENT_LAYOUT_KEYS.has(requested) ? requested : "bullets";
+    const rawBullets = Array.isArray(s.bullets)
+      ? s.bullets
+      : typeof s.bullets === "string"
+        ? s.bullets.split(/\r?\n/)
+        : [];
+    const maxBullets = editorMaxBullets(layout);
+    const rawLines = rawBullets.map((item) => cleanText(item, 190)).filter(Boolean).slice(0, maxBullets);
+    const headers = cleanList(s.headers || s.columns, 70, 4);
+    let bullets = rawLines;
+    let steps = [];
+    let takeaways = [];
+    let rows = [];
+    if (layout === "timeline") {
+      steps = rawLines.map((item) => cleanText(item, 160)).filter(Boolean).slice(0, 5);
+      bullets = steps.slice();
+    } else if (layout === "summary") {
+      takeaways = rawLines.map((item) => cleanText(item, 170)).filter(Boolean).slice(0, 4);
+      bullets = takeaways.slice();
+    } else if (layout === "table") {
+      rows = rawLines
+        .map((line) => line.split(/\s*\|\s*/).map((cell) => cleanText(cell, 90)).slice(0, 4))
+        .filter((row) => row.some(Boolean))
+        .slice(0, 6);
+      bullets = rows.map((row) => row.join(" | "));
+      if (!headers.length) headers.push("Item", "Detail");
+    }
+    return {
+      layout,
+      title: cleanText(s.title || s.headline, 110) || `Slide ${index + 1}`,
+      subtitle: "",
+      kicker: cleanText(s.kicker || s.eyebrow, 60),
+      bullets,
+      steps,
+      takeaways,
+      headers,
+      rows,
+      stat: layout === "stat" ? cleanText(s.stat || s.value || s.big_stat || s.quote, 140) || "1 / 3" : "",
+      statLabel: layout === "stat" ? cleanText(s.statLabel || s.stat_label || s.label || s.attribution, 140) || "One clear idea to remember" : "",
+      notes,
+    };
+  });
+  const firstTitle = slides.find((slide) => slide.layout === "title");
+  return {
+    format: PPTX_STUDIO_FORMAT,
+    title: firstTitle ? firstTitle.title : cleanText(source.title || topic, 120),
+    subtitle: firstTitle ? firstTitle.subtitle : cleanText(source.subtitle || "A practical overview", 180),
+    topic,
+    theme,
+    slides,
+  };
+}
+
+export function isStudioDeck(input) {
+  return Boolean(input && typeof input === "object" && input.format === PPTX_STUDIO_FORMAT);
 }
 
 /* ---- PptxGenJS renderer -------------------------------------------------- */
@@ -665,32 +888,38 @@ function addContentHeader(slide, spec, theme, kicker, page, total) {
   addSlideFooter(slide, theme, spec.topic || "", page, total);
 }
 
-function renderTitleSlide(pptx, deck, theme) {
+function renderTitleSlide(pptx, deck, theme, spec, page, total) {
   const slide = pptx.addSlide();
+  const title = spec ? spec.title : deck.title;
+  const subtitle = spec ? spec.subtitle : deck.subtitle;
+  const slideTotal = total || deck.slides.length + 1;
   slide.background = { color: theme.background };
   addRect(slide, 0, 0, 0.16, 7.5, theme.accent);
   addRect(slide, 8.9, 0, 4.43, 7.5, theme.surface);
   addRect(slide, 9.45, 1.0, 3.25, 0.04, theme.accent);
-  addText(slide, "PROXIMA · LOCAL DECK", {
+  addText(slide, cleanText((spec && spec.kicker) || "PROXIMA · LOCAL DECK", 60), {
     x: 0.85, y: 0.75, w: 6.8, h: 0.3, fontFace: theme.bodyFont, fontSize: 10, color: theme.accent, bold: true, charSpacing: 1.8,
   });
-  addText(slide, cleanText(deck.title, 120), {
+  addText(slide, cleanText(title, 120), {
     x: 0.85, y: 1.55, w: 7.3, h: 2.5, fontFace: theme.displayFont, fontSize: 42, color: theme.ink, bold: true, valign: "top", fit: "shrink",
   });
-  addText(slide, cleanText(deck.subtitle, 180), {
+  addText(slide, cleanText(subtitle, 180), {
     x: 0.85, y: 4.35, w: 6.9, h: 1.15, fontFace: theme.bodyFont, fontSize: 18, color: theme.muted, valign: "top", fit: "shrink",
   });
   addRule(slide, 0.85, 5.95, 2.2, theme, theme.accent);
-  addText(slide, `${String(deck.slides.length + 1).padStart(2, "0")} SLIDES · EXPORTED ON THIS DEVICE`, {
+  addText(slide, `${String(slideTotal).padStart(2, "0")} SLIDES · EXPORTED ON THIS DEVICE`, {
     x: 0.85, y: 6.2, w: 6.8, h: 0.3, fontFace: theme.bodyFont, fontSize: 9, color: theme.muted, charSpacing: 1.1,
   });
   // Small geometric cover mark, built from primitives.
   addRect(slide, 9.55, 3.15, 2.9, 1.35, theme.background, { line: theme.line });
   addRect(slide, 9.55, 3.15, 2.9, 0.16, theme.accent);
-  addText(slide, cleanText(deck.topic || deck.title, 50), {
+  addText(slide, cleanText(deck.topic || title, 50), {
     x: 9.75, y: 3.55, w: 2.5, h: 0.7, fontFace: theme.bodyFont, fontSize: 11.5, color: theme.ink, bold: true, align: "center", valign: "middle", fit: "shrink",
   });
-  slide.addNotes(`Cover slide. Introduce "${deck.title}" and explain why the topic matters to this audience.`);
+  const notes = spec
+    ? cleanText(spec.notes, 800)
+    : `Cover slide. Introduce "${cleanText(deck.title, 120)}" and explain why the topic matters to this audience.`;
+  if (notes) slide.addNotes(notes);
 }
 
 function renderBulletsSlide(pptx, deck, spec, theme, page, total) {
@@ -846,8 +1075,10 @@ function renderStatSlide(pptx, deck, spec, theme, page, total) {
   slide.background = { color: theme.background };
   addContentHeader(slide, { ...spec, topic: deck.topic }, theme, "", page, total);
   addRect(slide, 0.62, 2.0, 4.25, 4.55, theme.surface, { line: theme.line });
-  addText(slide, cleanText(spec.stat || "1 / 3", 28), {
-    x: 0.92, y: 2.45, w: 3.65, h: 1.55, fontFace: theme.displayFont, fontSize: 62, color: theme.accent, bold: true, valign: "middle", fit: "shrink",
+  const statText = cleanText(spec.stat || "1 / 3", 140);
+  const statSize = statText.length > 28 ? 22 : statText.length > 16 ? 30 : statText.length > 9 ? 42 : 62;
+  addText(slide, statText, {
+    x: 0.92, y: 2.25, w: 3.65, h: 1.95, fontFace: theme.displayFont, fontSize: statSize, color: theme.accent, bold: true, valign: "middle", fit: "shrink",
   });
   addRule(slide, 0.92, 4.22, 1.1, theme, theme.accent);
   addText(slide, cleanText(spec.statLabel || "One clear idea to remember", 140), {
@@ -892,26 +1123,52 @@ const SLIDE_RENDERERS = {
   summary: renderSummarySlide,
 };
 
-export function buildPptxPresentation(PptxGenJS, input, options = {}) {
-  if (typeof PptxGenJS !== "function") {
-    throw new Error("PptxGenJS is not loaded. Rebuild the desktop app or reload the page.");
-  }
-  const deck = normalizeDeckSpec(input, options);
-  const theme = PPTX_THEMES[deck.theme] || PPTX_THEMES.proxima;
+function createPresentation(PptxGenJS, deck, theme) {
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.author = "Proxima";
   pptx.company = "Proxima";
-  pptx.subject = deck.title;
-  pptx.title = deck.title;
+  pptx.subject = deck.title || "Proxima deck";
+  pptx.title = deck.title || "Proxima deck";
   pptx.lang = "en-US";
   pptx.theme = {
     headFontFace: theme.displayFont,
     bodyFontFace: theme.bodyFont,
     lang: "en-US",
   };
-  renderTitleSlide(pptx, deck, theme);
+  return pptx;
+}
+
+function renderOrderedSlides(pptx, deck, theme, slides) {
+  const total = slides.length;
+  slides.forEach((spec, index) => {
+    const page = index + 1;
+    if (spec.layout === "title") {
+      renderTitleSlide(pptx, deck, theme, spec, page, total);
+      return;
+    }
+    const renderer = SLIDE_RENDERERS[spec.layout] || renderBulletsSlide;
+    renderer(pptx, deck, spec, theme, page, total);
+  });
+}
+
+export function buildPptxPresentation(PptxGenJS, input, options = {}) {
+  if (typeof PptxGenJS !== "function") {
+    throw new Error("PptxGenJS is not loaded. Rebuild the desktop app or reload the page.");
+  }
+  if (isStudioDeck(input)) {
+    const deck = normalizeEditorDeck(input, options);
+    const theme = PPTX_THEMES[deck.theme] || PPTX_THEMES.minimal_dark;
+    const pptx = createPresentation(PptxGenJS, deck, theme);
+    renderOrderedSlides(pptx, deck, theme, deck.slides);
+    const slideCount = pptx.slides ? pptx.slides.length : deck.slides.length;
+    return { pptx, deck, theme, slideCount };
+  }
+  const deck = normalizeDeckSpec(input, options);
+  const theme = PPTX_THEMES[deck.theme] || PPTX_THEMES.minimal_dark;
+  const pptx = createPresentation(PptxGenJS, deck, theme);
   const total = deck.slides.length + 1;
+  renderTitleSlide(pptx, deck, theme, null, 1, total);
   deck.slides.forEach((spec, index) => {
     const renderer = SLIDE_RENDERERS[spec.layout] || renderBulletsSlide;
     renderer(pptx, deck, spec, theme, index + 2, total);
@@ -936,9 +1193,19 @@ export async function exportPptxFile(PptxGenJS, input, options = {}) {
   return { fileName, deck };
 }
 
+export async function buildEditedPptxBlob(PptxGenJS, model, options = {}) {
+  return buildPptxBlob(PptxGenJS, normalizeEditorDeck(model, options), options);
+}
+
+export async function exportEditedPptxFile(PptxGenJS, model, options = {}) {
+  return exportPptxFile(PptxGenJS, normalizeEditorDeck(model, options), options);
+}
+
 export const deckBuilder = {
   themes: PPTX_THEMES,
   themeList: PPTX_THEME_LIST,
+  layouts: PPTX_SLIDE_LAYOUTS,
+  legacyThemeKeys: PPTX_LEGACY_THEME_KEYS,
   resolveThemeKey: resolvePptxThemeKey,
   parseInput: parseDeckInput,
   normalize: normalizeDeckSpec,
@@ -947,6 +1214,11 @@ export const deckBuilder = {
   buildBlob: buildPptxBlob,
   exportFile: exportPptxFile,
   fileName: pptxFileName,
+  editorModel: deckToEditorModel,
+  normalizeEditor: normalizeEditorDeck,
+  buildEditedBlob: buildEditedPptxBlob,
+  exportEditedFile: exportEditedPptxFile,
+  isStudioDeck,
 };
 
 export default deckBuilder;

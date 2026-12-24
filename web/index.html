@@ -1601,6 +1601,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
 /* ---- v1.3: local PptxGenJS export + local OpenSCAD WASM compile ---- */
 .pptx-local-card,.cad-local-tools{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);min-width:0}
+.pptx-studio-mount,.pptx-studio-host{display:block;min-width:0;width:100%}
 .pptx-local-head,.cad-local-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pptx-local-kicker,.cad-local-kicker{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-text)}
 .pptx-local-title,.cad-local-title{font-size:12px;color:var(--muted)}
@@ -4258,6 +4259,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     window.setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
   }
   var localPptxModulePromise = null;
+  var pptxStudioModulePromise = null;
   var localStlModulePromise = null;
   function loadLocalPptxModule() {
     if (!localPptxModulePromise) {
@@ -4267,6 +4269,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       });
     }
     return localPptxModulePromise;
+  }
+  function loadPptxStudioModule() {
+    if (!pptxStudioModulePromise) {
+      pptxStudioModulePromise = import('/js/pptx-studio.js').catch(function (error) {
+        pptxStudioModulePromise = null;
+        throw new Error('Could not load the slide preview and theme builder. Reload the page and try again.');
+      });
+    }
+    return pptxStudioModulePromise;
   }
   function loadLocalStlModule() {
     if (!localStlModulePromise) {
@@ -4308,7 +4319,26 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (state) node.dataset.state = state;
     else delete node.dataset.state;
   }
+  var pptxStudioDrafts = {};
+  var pptxStudioControllers = {};
+  function disposePptxStudioControllersIn(container) {
+    Object.keys(pptxStudioControllers).forEach(function (key) {
+      var controller = pptxStudioControllers[key];
+      if (!controller) return;
+      if (!container || !controller.root || container.contains(controller.root)) {
+        try { controller.destroy(); } catch (error) { /* already gone */ }
+        delete pptxStudioControllers[key];
+      }
+    });
+  }
   function buildPptxLocalExport(msg) {
+    var studioKey = (activeChatId || 'chat') + ':' + (msg.id || 'deck');
+    if (pptxStudioControllers[studioKey]) {
+      try { pptxStudioControllers[studioKey].destroy(); } catch (error) { /* already gone */ }
+      delete pptxStudioControllers[studioKey];
+    }
+    var savedDraft = pptxStudioDrafts[studioKey];
+    var savedModel = savedDraft && Array.isArray(savedDraft.slides) && savedDraft.slides.length ? savedDraft : null;
     var result = msg.result || {};
     var deck = result.deck && typeof result.deck === 'object' && !Array.isArray(result.deck) ? result.deck : null;
     var file = msg.file || {};
@@ -4316,91 +4346,52 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var startCount = Number(result.slides) || (deck && Array.isArray(deck.slides) ? deck.slides.length + 1 : 6);
     if (!isFinite(startCount)) startCount = 6;
     startCount = Math.max(1, Math.min(12, Math.round(startCount)));
+    var requestedTheme = (deck && deck.theme) || result.theme || 'minimal_dark';
 
     var card = el('div', 'pptx-local-card');
     var head = el('div', 'pptx-local-head');
     head.appendChild(el('span', 'pptx-local-kicker', 'LOCAL · PptxGenJS'));
-    head.appendChild(el('span', 'pptx-local-title', 'Slide count · Theme · Export on this device'));
+    head.appendChild(el('span', 'pptx-local-title', 'Slide count · Theme · Preview, edit, reorder · Export on this device'));
     card.appendChild(head);
 
-    var controls = el('div', 'pptx-local-controls');
-    var slidesLabel = el('label', 'pptx-mini-field');
-    slidesLabel.appendChild(el('span', '', 'Slide count'));
-    var slidesInput = document.createElement('input');
-    slidesInput.type = 'number';
-    slidesInput.min = '1';
-    slidesInput.max = '12';
-    slidesInput.step = '1';
-    slidesInput.value = String(startCount);
-    slidesInput.inputMode = 'numeric';
-    slidesInput.setAttribute('aria-label', 'Slide count for local export');
-    slidesLabel.appendChild(slidesInput);
-    controls.appendChild(slidesLabel);
-
-    var themeLabel = el('label', 'pptx-mini-field');
-    themeLabel.appendChild(el('span', '', 'Theme'));
-    var themeSelect = document.createElement('select');
-    themeSelect.setAttribute('aria-label', 'Theme for local export');
-    [['proxima', 'Proxima Dark'], ['editorial_light', 'Editorial Light'], ['midnight_tech', 'Midnight Tech'], ['warm_academic', 'Warm Academic'], ['minimal_bold', 'Minimal Bold']].forEach(function (pair) {
-      var option = document.createElement('option');
-      option.value = pair[0];
-      option.textContent = pair[1];
-      if (deck && deck.theme === pair[0]) option.selected = true;
-      themeSelect.appendChild(option);
-    });
-    themeLabel.appendChild(themeSelect);
-    controls.appendChild(themeLabel);
-    card.appendChild(controls);
-
-    var actions = el('div', 'pptx-local-actions');
-    var exportBtn = el('button', 'btn btn-primary btn-small', 'Export .pptx locally');
-    exportBtn.type = 'button';
-    actions.appendChild(exportBtn);
-    card.appendChild(actions);
-
+    var mount = el('div', 'pptx-studio-mount');
+    card.appendChild(mount);
     var status = el('p', 'local-status');
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    status.hidden = true;
+    status.textContent = 'Loading the interactive slide preview…';
     card.appendChild(status);
 
-    exportBtn.addEventListener('click', async function () {
-      if (exportBtn.disabled) return;
-      var count = Number(slidesInput.value);
-      if (!Number.isInteger(count) || count < 1 || count > 12) {
-        setLocalStatusNode(status, 'Slide count must be a whole number from 1 to 12.', 'error');
-        slidesInput.focus();
-        return;
-      }
-      if (typeof window.PptxGenJS !== 'function') {
-        setLocalStatusNode(status, 'PptxGenJS did not load. Reload the page and try again.', 'error');
-        return;
-      }
-      exportBtn.disabled = true;
-      var original = exportBtn.textContent;
-      exportBtn.textContent = 'Building .pptx locally…';
-      setLocalStatusNode(status, 'Rendering slides locally with PptxGenJS…', 'loading');
+    (async function () {
       try {
         var mod = await loadLocalPptxModule();
+        var studio = await loadPptxStudioModule();
+        if (typeof window.PptxGenJS !== 'function') {
+          throw new Error('PptxGenJS did not load. Reload the page and try again.');
+        }
+        if (!mount.isConnected) return;
         var input = deck || result.draft || result.markdown || msg.text || topic;
-        var theme = mod.resolvePptxThemeKey(themeSelect.value);
-        var fileName = mod.pptxFileName(topic);
-        await mod.exportPptxFile(window.PptxGenJS, input, {
+        var theme = mod.resolvePptxThemeKey(requestedTheme, topic);
+        var studioOptions = {
+          input: input,
           topic: topic,
-          slideCount: count,
-          theme: theme,
-          fileName: fileName
-        });
-        setLocalStatusNode(status, 'Saved ' + fileName + ' (' + count + ' slides) to your downloads.', 'ok');
-        announce('Exported ' + fileName + ' locally with ' + count + ' slides.');
-        exportBtn.textContent = 'Exported';
-        window.setTimeout(function () { exportBtn.textContent = original; exportBtn.disabled = false; }, 1500);
+          slideCount: startCount,
+          showHeader: false,
+          exportLabel: 'Export .pptx locally',
+          onModelChange: function (model) { pptxStudioDrafts[studioKey] = model; },
+          onExport: function (model, opts) {
+            return mod.exportPptxFile(window.PptxGenJS, model, { fileName: opts.fileName, topic: topic });
+          }
+        };
+        if (savedModel) studioOptions.model = savedModel;
+        else studioOptions.theme = theme;
+        var controller = studio.createPptxStudio(mount, studioOptions);
+        if (controller && controller.root) pptxStudioControllers[studioKey] = controller;
+        status.hidden = true;
       } catch (error) {
-        setLocalStatusNode(status, (error && error.message) || 'Could not export the deck locally.', 'error');
-        exportBtn.textContent = 'Export failed';
-        window.setTimeout(function () { exportBtn.textContent = original; exportBtn.disabled = false; }, 2200);
+        setLocalStatusNode(status, (error && error.message) || 'Could not load the slide preview and theme builder.', 'error');
       }
-    });
+    })();
     return card;
   }
   function extOf(name) {
@@ -5725,6 +5716,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (mainEl) mainEl.classList.toggle('has-thread', hasMessages);
     if (threadEl) {
       disposeCadViewersIn(threadEl);
+      disposePptxStudioControllersIn(threadEl);
       clear(threadEl);
       if (chat) chat.messages.forEach(function (msg) { threadEl.appendChild(buildMessageNode(msg)); });
     }
@@ -5746,6 +5738,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (activeMessageEdit && activeMessageEdit.bubble && old.contains(activeMessageEdit.bubble)) activeMessageEdit = null;
     closeRegenerateMenus(false);
     disposeCadViewersIn(old);
+    disposePptxStudioControllersIn(old);
     old.parentNode.replaceChild(buildMessageNode(msg), old);
     if (scroll && nearBottom) scrollToBottom(true);
     syncArtifactsAfterRender();
@@ -6790,8 +6783,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     card.appendChild(head);
     var actions = el('div', 'result-actions');
     if (artifacts.length) {
+      var pptxStudioFirst = msg.tool === 'pptx';
+      var isDirectPptx = function (art) { return pptxStudioFirst && /\.pptx$/i.test(String((art && art.name) || '')); };
+      var directIndex = 0;
       artifacts.forEach(function (art, index) {
-        var btn = el('button', 'btn ' + (index === 0 ? 'btn-primary' : 'btn-secondary') + ' btn-small artifact-btn');
+        if (isDirectPptx(art)) return;
+        var btn = el('button', 'btn ' + (directIndex === 0 ? 'btn-primary' : 'btn-secondary') + ' btn-small artifact-btn');
+        directIndex += 1;
         btn.type = 'button';
         btn.textContent = downloadLabel(art.name);
         var label = btn.textContent;
@@ -6799,9 +6797,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         actions.appendChild(btn);
       });
       artifacts.forEach(function (art) {
+        if (isDirectPptx(art)) return;
         var fileOpen = buildWorkbenchOpenButton(art, msg);
         if (fileOpen) actions.appendChild(fileOpen);
       });
+      if (pptxStudioFirst) actions.appendChild(el('p', 'file-actions-note', 'Preview, edit, and export the .pptx in Slide Studio below.'));
       card.appendChild(actions);
     } else {
       card.appendChild(el('p', 'file-actions-note', 'This file was saved when it first finished. Ask again to rebuild it.'));

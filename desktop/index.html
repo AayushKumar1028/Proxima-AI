@@ -835,6 +835,7 @@
                   <p class="mission-run-goal" id="mission-run-goal"></p>
                   <p class="mission-ack" id="mission-persona-ack" hidden></p>
                 </div>
+                <span class="mission-pilot-status" id="mission-pilot-status" role="status" hidden>Pilot Mode · Kill switch: Ctrl+Shift+X or double Esc</span>
                 <div class="mission-run-meta">
                   <span class="mission-badge" id="mission-status-badge">Running</span>
                   <button type="button" class="btn btn-secondary btn-small" id="mission-stop-button">Stop &amp; package</button>
@@ -866,6 +867,7 @@
                   <ul class="mission-review-issues" id="mission-review-issues" hidden></ul>
                 </div>
                 <div class="mission-review-actions">
+                  <button type="button" class="btn btn-secondary btn-small" id="mission-open-review-screen">Open review screen</button>
                   <button type="button" class="btn btn-primary btn-small" id="mission-approve-button">Approve &amp; finish</button>
                   <button type="button" class="btn btn-secondary btn-small" id="mission-download-button">Download package</button>
                   <button type="button" class="btn btn-secondary btn-small" id="mission-copy-button">Copy summary</button>
@@ -1687,6 +1689,104 @@
       <button type="button" class="btn update-install-btn btn-small" id="update-install">Update &amp; Restart</button>
     </div>
   </div>
+
+
+<!-- Mission Review & Diff Gate + Pilot Mode safety gate -->
+<div class="mission-review-screen" id="mission-review-screen" role="dialog" aria-modal="true" aria-labelledby="mission-review-heading" tabindex="-1" hidden>
+  <section class="mission-review-card" id="mission-review-card">
+    <header class="mission-review-header">
+      <div class="mission-review-header-copy">
+        <p class="eyebrow">Autonomous Mission Mode</p>
+        <h2 id="mission-review-heading">Mission Review & Diff Gate</h2>
+        <p class="mission-review-goal" id="mission-review-goal"></p>
+        <p class="mission-review-outcome" id="mission-review-outcome"></p>
+      </div>
+      <button type="button" class="icon-btn mission-review-close" id="mission-review-close" aria-label="Close mission review" title="Close review screen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <p class="inline-status mission-review-status" id="mission-review-screen-status" role="status" aria-live="polite" hidden></p>
+    <div class="mission-review-scroll">
+      <section class="mission-review-section" aria-labelledby="mission-review-built-heading">
+        <div class="mission-review-section-head">
+          <h3 id="mission-review-built-heading">What was built</h3>
+          <span class="mission-review-count" id="mission-review-built-count"></span>
+        </div>
+        <div class="mission-review-built" id="mission-review-built"></div>
+      </section>
+      <section class="mission-review-section mission-review-preview" id="mission-review-preview" aria-labelledby="mission-review-preview-title" hidden>
+        <div class="mission-review-preview-head">
+          <div class="mission-review-preview-title-wrap">
+            <span class="mission-review-preview-kind" id="mission-review-preview-kind"></span>
+            <h3 id="mission-review-preview-title"></h3>
+            <p class="mission-review-preview-meta" id="mission-review-preview-meta"></p>
+          </div>
+          <div class="mission-review-preview-actions">
+            <button type="button" class="btn btn-secondary btn-small" id="mission-review-preview-save">Save file</button>
+            <button type="button" class="btn btn-ghost btn-small" id="mission-review-preview-close">Close preview</button>
+          </div>
+        </div>
+        <p class="inline-status mission-review-preview-status" id="mission-review-preview-status" role="status" aria-live="polite" hidden></p>
+        <div class="mission-review-preview-body" id="mission-review-preview-body"></div>
+      </section>
+      <div class="mission-review-grid">
+        <section class="mission-review-section mission-review-timeline-section" aria-labelledby="mission-review-timeline-heading">
+          <div class="mission-review-section-head">
+            <h3 id="mission-review-timeline-heading">Action timeline</h3>
+            <span class="mission-review-count" id="mission-review-timeline-count"></span>
+          </div>
+          <ol class="mission-review-timeline" id="mission-review-timeline"></ol>
+        </section>
+        <div class="mission-review-side">
+          <section class="mission-review-section" aria-labelledby="mission-review-errors-heading">
+            <div class="mission-review-section-head">
+              <h3 id="mission-review-errors-heading">Errors fixed / open warnings</h3>
+              <span class="mission-review-count" id="mission-review-errors-count"></span>
+            </div>
+            <h4 class="mission-review-subhead">Errors fixed</h4>
+            <ul class="mission-review-fixed-list" id="mission-review-errors-fixed"></ul>
+            <h4 class="mission-review-subhead">Open warnings</h4>
+            <ul class="mission-review-warning-list" id="mission-review-open-warnings"></ul>
+          </section>
+          <section class="mission-review-section" aria-labelledby="mission-review-time-heading">
+            <h3 id="mission-review-time-heading">Time elapsed vs. time budget</h3>
+            <div class="mission-review-time" id="mission-review-time"></div>
+          </section>
+        </div>
+      </div>
+      <section class="mission-review-section mission-review-revision" id="mission-review-revision" aria-labelledby="mission-review-revision-heading" hidden>
+        <h3 id="mission-review-revision-heading">Send revision notes</h3>
+        <p class="field-hint">Tell Proxima what to change. The revision starts a new mission with the same goal, budget, and tools.</p>
+        <label class="sr-only" for="mission-review-revision-notes">Revision notes</label>
+        <textarea class="mission-review-revision-notes" id="mission-review-revision-notes" rows="3" maxlength="4000" placeholder="Example: Make the bracket 4 mm thicker and add a cable slot."></textarea>
+        <div class="mission-review-revision-actions">
+          <button type="button" class="btn btn-secondary btn-small mission-review-voice" id="mission-review-revision-voice" aria-pressed="false">Speak notes</button>
+          <button type="button" class="btn btn-ghost btn-small" id="mission-review-revision-cancel">Cancel</button>
+          <button type="button" class="btn btn-primary btn-small" id="mission-review-revision-send">Send revision notes</button>
+        </div>
+      </section>
+    </div>
+    <footer class="mission-review-actions">
+      <button type="button" class="btn btn-primary" id="mission-review-accept">Accept & Keep</button>
+      <button type="button" class="btn btn-secondary" id="mission-review-revise" aria-expanded="false">Send Revision Notes</button>
+      <button type="button" class="btn btn-secondary mission-review-revert" id="mission-review-revert">Undo / Revert Changes</button>
+      <button type="button" class="btn btn-secondary" id="mission-review-open-folder">Open Output Folder</button>
+    </footer>
+  </section>
+</div>
+<div class="mission-destructive-gate" id="mission-destructive-gate" role="alertdialog" aria-modal="true" aria-labelledby="mission-destructive-title" aria-describedby="mission-destructive-detail" hidden>
+  <section class="mission-destructive-card">
+    <p class="eyebrow">Pilot Mode · Safety gate</p>
+    <h2 id="mission-destructive-title">Confirm destructive command</h2>
+    <p id="mission-destructive-detail"></p>
+    <pre class="mission-destructive-command" id="mission-destructive-command" hidden></pre>
+    <div class="mission-destructive-actions">
+      <button type="button" class="btn btn-secondary" id="mission-destructive-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary mission-destructive-confirm" id="mission-destructive-confirm">Confirm and continue</button>
+    </div>
+  </section>
+</div>
+<div class="sr-only" id="mission-review-live" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <div class="local-toast" id="local-toast" role="status" aria-live="polite" hidden>
     <span class="local-toast-text" id="local-toast-text"></span>

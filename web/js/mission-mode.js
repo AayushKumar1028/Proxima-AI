@@ -28,6 +28,20 @@
   var MAX_OUTPUT_TEXT = 6000;
   var MAX_SPEC_CHARS = 8000;
   var MAX_GOAL_CHARS = 1200;
+  var ESCAPE_KILL_WINDOW_MS = 900;
+  var DESTRUCTIVE_COMMAND_PATTERNS = [
+    { label: 'rm -r / rm -rf', re: /\brm\s+(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\b/i },
+    { label: 'del /s /q /f or erase', re: /\b(?:del|erase)\s+(?:[^\n]*\s)?\/(?:[sqf])\b|\bdel\s+\*\.\*/i },
+    { label: 'rmdir /s or Remove-Item -Recurse', re: /\brmdir\s+\/s\b|\bremove-item\b[^\n]*-recurse/i },
+    { label: 'format drive', re: /\bformat\s+[a-z]:/i },
+    { label: 'mkfs', re: /\bmkfs(?:\.[a-z0-9]+)?\b/i },
+    { label: 'dd write', re: /\bdd\s+if=/i },
+    { label: 'git reset --hard', re: /\bgit\s+reset\s+--hard\b/i },
+    { label: 'git clean -f', re: /\bgit\s+clean\s+-[a-z]*f/i },
+    { label: 'drop database/table', re: /\bdrop\s+(?:database|schema|table)\b/i },
+    { label: 'truncate', re: /\btruncate\s+-s\b/i },
+    { label: 'shutdown / reboot', re: /\b(?:shutdown|reboot|poweroff)\b/i }
+  ];
 
   var FRIDAY_FINISHED = "I'm finished, boss—ready for your review.";
 
@@ -93,7 +107,8 @@
     completed_early: 'Build finished early — outputs packaged for review.',
     time_budget_90_percent: 'Stopped at 90% of the time budget — outputs packaged for review.',
     build_failed: 'Build needs attention — packaged for review with open issues.',
-    manual_stop: 'Stopped by you — outputs packaged for review.'
+    manual_stop: 'Stopped by you — outputs packaged for review.',
+    pilot_kill_switch: 'Stopped by the Pilot Mode kill-switch — outputs packaged for review.'
   };
 
   var PERSONA_STORAGE_KEYS = {
@@ -902,6 +917,12 @@
       outputs: [],
       artifacts: [],
       logs: [],
+      timeline: [],
+      revisionOf: input.revisionOf || null,
+      revisionNotes: cleanText(input.revisionNotes || ''),
+      confirmedDestructive: {},
+      reverted: false,
+      revertedAt: null,
       testResults: [],
       testHistory: [],
       fixAttempts: 0,
@@ -913,6 +934,7 @@
     };
     mission.plan = createMissionPlan(mission);
     addMissionLog(mission, 'Mission accepted: ' + goal, { kind: 'mission', at: now });
+    addTimelineEvent(mission, { at: now, kind: 'mission', label: 'Mission accepted', detail: goal });
     return mission;
   }
 
@@ -951,6 +973,62 @@
       text: text
     });
     if (mission.logs.length > 80) mission.logs = mission.logs.slice(-80);
+  }
+
+  function addTimelineEvent(mission, event) {
+    if (!mission || !event) return null;
+    if (!Array.isArray(mission.timeline)) mission.timeline = [];
+    var at = event.at != null ? Number(event.at) : Date.now();
+    if (!isFinite(at)) at = Date.now();
+    var entry = {
+      at: at,
+      kind: event.kind || 'step',
+      label: clip(cleanText(event.label || ''), 160),
+      detail: clip(cleanText(event.detail || ''), 320),
+      status: cleanText(event.status || ''),
+      command: clip(cleanText(event.command || ''), 240),
+      file: clip(cleanText(event.file || event.artifact || ''), 160),
+      tool: event.tool || '',
+      stage: event.stage || ''
+    };
+    if (!entry.label && !entry.detail) return null;
+    mission.timeline.push(entry);
+    if (mission.timeline.length > 200) mission.timeline = mission.timeline.slice(-200);
+    return entry;
+  }
+
+  function findDestructiveCommands(text) {
+    var source = String(text == null ? '' : text);
+    if (!source.trim()) return [];
+    var matches = [];
+    var seen = {};
+    DESTRUCTIVE_COMMAND_PATTERNS.forEach(function (pattern) {
+      var result = pattern.re.exec(source);
+      if (!result) return;
+      if (seen[pattern.label]) return;
+      seen[pattern.label] = true;
+      var index = typeof result.index === 'number' ? result.index : 0;
+      var lineStart = source.lastIndexOf('\n', index);
+      var lineEnd = source.indexOf('\n', index + result[0].length);
+      var line = cleanText(source.slice(lineStart + 1, lineEnd === -1 ? source.length : lineEnd));
+      var context = '';
+      if (line && line.length <= 120) {
+        context = line;
+      } else if (line) {
+        var offset = Math.max(0, index - (lineStart + 1));
+        var before = line.slice(Math.max(0, offset - 36), offset);
+        var after = line.slice(offset + result[0].length, offset + result[0].length + 48);
+        context = cleanText(before + result[0] + after);
+      } else {
+        context = cleanText(result[0]);
+      }
+      matches.push(clip(context || cleanText(result[0]), 120) + ' — ' + pattern.label);
+    });
+    return matches;
+  }
+
+  function isDestructiveCommand(text) {
+    return findDestructiveCommands(text).length > 0;
   }
 
   function normalizeArtifact(item, fallbackTool, fallbackStage) {
@@ -1055,6 +1133,17 @@
         return ((item.url || '') + '|' + item.name) === key;
       });
       if (!exists) mission.artifacts.push(artifact);
+    });
+    if (entry.error) {
+      addTimelineEvent(mission, { at: entry.createdAt, kind: 'error', status: 'failed', label: toolLabel(toolId) + ' failed', detail: entry.error, tool: toolId, stage: stage });
+    }
+    normalizedArtifacts.forEach(function (artifact) {
+      addTimelineEvent(mission, {
+        at: entry.createdAt, kind: 'file', status: stage === 'fix' ? 'edited' : 'created',
+        label: (stage === 'fix' ? 'Edited ' : 'Created ') + artifact.name,
+        detail: toolLabel(toolId) + (stage === 'fix' ? ' repair file' : ' build file'),
+        file: artifact.name, tool: toolId, stage: stage
+      });
     });
     return entry;
   }
@@ -1414,6 +1503,61 @@
     return { mission: mission, phrase: phrase, alert: phrase };
   }
 
+  function buildRevisionRequest(mission, notes) {
+    if (!mission) return null;
+    var cleanNotes = cleanText(notes);
+    if (!cleanNotes) return null;
+    var goal = cleanText(mission.goal) || 'Mission revision';
+    var baseSpec = cleanText(mission.spec) || goal;
+    var spec = (baseSpec.length > 5200 ? baseSpec.slice(0, 5200) + '…' : baseSpec) + '\n\nRevision notes from reviewer:\n' + cleanNotes;
+    return {
+      goal: goal,
+      spec: clip(spec, MAX_SPEC_CHARS),
+      triggerText: 'Revise: ' + clip(cleanNotes, 500),
+      brief: clip(goal + '\n\nRevision notes: ' + cleanNotes, 2000),
+      budgetMinutes: Number(mission.budgetMinutes) || DEFAULT_BUDGET_MINUTES,
+      allowedTools: Array.isArray(mission.allowedTools) ? mission.allowedTools.slice() : [],
+      revisionOf: mission.id || null,
+      revisionNotes: cleanNotes
+    };
+  }
+
+  function revertMission(mission, options) {
+    if (!mission) return null;
+    options = options || {};
+    var now = options.now != null ? Number(options.now) : Date.now();
+    if (!isFinite(now)) now = Date.now();
+    if (mission.status === 'running') return mission;
+    mission.status = 'reverted';
+    mission.reverted = true;
+    mission.revertedAt = now;
+    var revertedJobIds = [];
+    (Array.isArray(mission.outputs) ? mission.outputs : []).forEach(function (output) {
+      if (output && output.jobId && revertedJobIds.indexOf(output.jobId) === -1) revertedJobIds.push(output.jobId);
+    });
+    if (Array.isArray(mission.revertedJobIds)) {
+      mission.revertedJobIds.forEach(function (jobId) { if (jobId && revertedJobIds.indexOf(jobId) === -1) revertedJobIds.push(jobId); });
+    }
+    mission.revertedJobIds = revertedJobIds;
+    mission.revertedCounts = {
+      artifacts: Array.isArray(mission.artifacts) ? mission.artifacts.length : 0,
+      outputs: Array.isArray(mission.outputs) ? mission.outputs.length : 0
+    };
+    if (mission.package) {
+      mission.package.status = 'reverted';
+      if (mission.package.reviewGate) mission.package.reviewGate.status = 'reverted';
+    }
+    mission.review = mission.review || {};
+    mission.review.ready = false;
+    mission.review.revertedAt = now;
+    mission.artifacts = [];
+    mission.outputs = [];
+    mission.artifactLog = [];
+    addTimelineEvent(mission, { at: now, kind: 'review', status: 'reverted', label: 'Changes reverted', detail: 'Generated outputs and artifacts were removed.' });
+    addMissionLog(mission, 'Changes reverted; mission outputs and artifacts were removed.', { kind: 'review', at: now });
+    return mission;
+  }
+
   function missionPackageFilename(mission, extension) {
     var slug = cleanText(mission && mission.goal ? mission.goal : 'mission').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'mission';
     return 'proxima-mission-' + slug + (extension || '.md');
@@ -1514,6 +1658,14 @@
       copy: byId('mission-copy-button'),
       newButton: byId('mission-new-button'),
       stop: byId('mission-stop-button'),
+      reopenReview: byId('mission-open-review-screen'),
+      pilotStatus: byId('mission-pilot-status'),
+      destructiveGate: byId('mission-destructive-gate'),
+      destructiveTitle: byId('mission-destructive-title'),
+      destructiveDetail: byId('mission-destructive-detail'),
+      destructiveCommand: byId('mission-destructive-command'),
+      destructiveConfirm: byId('mission-destructive-confirm'),
+      destructiveCancel: byId('mission-destructive-cancel'),
       live: byId('mission-live')
     };
     if (!els.panel) return null;
@@ -1540,6 +1692,8 @@
     var recognition = null;
     var finalizedForToken = -1;
     var setupStatusTimer = null;
+    var escapeKillAt = 0;
+    var pendingDestructive = null;
 
     function getPersona() {
       if (typeof options.getPersonaSettings === 'function') {
@@ -1829,6 +1983,10 @@
         els.ack.hidden = !mission.lastAck;
       }
       if (els.stop) els.stop.hidden = mission.status !== 'running';
+      if (els.pilotStatus) {
+        els.pilotStatus.hidden = mission.status !== 'running';
+        if (mission.status !== 'running') els.pilotStatus.classList.remove('is-armed');
+      }
       renderStages(mission);
       renderOutputs(mission);
       renderArtifacts(mission);
@@ -1928,7 +2086,9 @@
         budgetMinutes: parsed.budgetMinutes,
         allowedTools: parsed.allowedTools,
         triggerText: parsed.brief || parsed.goal,
-        personaStyle: persona.style
+        personaStyle: persona.style,
+        revisionOf: parsed.revisionOf || null,
+        revisionNotes: parsed.revisionNotes || ''
       }, { now: nowFn() });
       activeMission = mission;
       runToken += 1;
@@ -1971,7 +2131,15 @@
         try { runAbort.abort(); } catch (error) { /* ignore */ }
       }
       var persona = getPersona();
+      if (pendingDestructive) resolveDestructiveGate(false, 'mission-finalized');
+      escapeKillAt = 0;
       var result = finalizeMissionAtReview(mission, { now: nowFn(), reason: reason, personaState: personaState });
+      addTimelineEvent(mission, {
+        at: mission.finishedAt, kind: 'review',
+        status: reason === 'build_failed' ? 'failed' : 'passed',
+        label: reason === 'pilot_kill_switch' ? 'Review Gate opened after kill-switch' : 'Review Gate opened',
+        detail: result.package && result.package.stopLabel ? result.package.stopLabel : (STOP_LABELS[reason] || '')
+      });
       mission.lastAck = result.alert;
       mission.personaStyle = normalizePersonaStyle(mission.personaStyle);
       addMissionLog(mission, 'Proxima: ' + result.alert, { kind: 'persona', at: nowFn() });
@@ -2088,7 +2256,40 @@
         issues: stage === 'fix' ? mission._pendingIssues || [] : [],
         priorText: stage === 'fix' && mission._pendingPriorText ? mission._pendingPriorText : ''
       });
+      var destructiveMatches = findDestructiveCommands(prompt + '\n' + (mission.spec || ''));
+      var unconfirmed = destructiveMatches.filter(function (matchText) {
+        return !mission.confirmedDestructive || !mission.confirmedDestructive[matchText];
+      });
+      if (unconfirmed.length) {
+        addMissionLog(mission, 'Pilot Mode gate: destructive command needs confirmation — ' + unconfirmed[0], { kind: 'safety' });
+        addTimelineEvent(mission, { kind: 'safety', status: 'pending', label: 'Destructive command gate', detail: 'Waiting for confirmation: ' + unconfirmed[0], command: unconfirmed[0], tool: tool.id, stage: stage });
+        renderRun();
+        var allowed = await confirmDestructive({
+          title: 'Confirm destructive command',
+          detail: 'Pilot Mode found a destructive command in this mission step. Review it before Proxima continues.',
+          command: unconfirmed.join(' · '),
+          confirmLabel: 'Run destructive command'
+        });
+        if (!alive()) return null;
+        if (!allowed) {
+          addMissionLog(mission, 'Destructive command blocked by Pilot Mode gate: ' + unconfirmed[0], { kind: 'safety' });
+          addTimelineEvent(mission, { kind: 'safety', status: 'failed', label: 'Destructive command blocked', detail: unconfirmed[0], tool: tool.id, stage: stage });
+          recordOutput(mission, { stage: stage, tool: tool.id, text: '', artifacts: [], error: 'Blocked by Pilot Mode destructive-command confirmation gate: ' + unconfirmed[0], createdAt: nowFn() });
+          return null;
+        }
+        mission.confirmedDestructive = mission.confirmedDestructive || {};
+        unconfirmed.forEach(function (matchText) { mission.confirmedDestructive[matchText] = true; });
+        addMissionLog(mission, 'Pilot Mode gate confirmed: ' + unconfirmed[0], { kind: 'safety' });
+        addTimelineEvent(mission, { kind: 'safety', status: 'passed', label: 'Destructive command confirmed', detail: unconfirmed[0], tool: tool.id, stage: stage });
+      }
       addMissionLog(mission, (stage === 'fix' ? 'Fix request' : 'Build request') + ' sent for ' + tool.label + '.', { kind: stage });
+      addTimelineEvent(mission, {
+        at: nowFn(), kind: stage === 'fix' ? 'fix' : 'command', status: stage === 'fix' ? 'started' : '',
+        label: stage === 'fix' ? 'Repair request' : 'Command run',
+        detail: tool.command + ' · ' + tool.label,
+        command: tool.command + ' (' + tool.label + ')',
+        tool: tool.id, stage: stage
+      });
       renderRun();
       function alive() {
         return token === runToken && activeMission === mission && mission.status === 'running';
@@ -2165,6 +2366,7 @@
 
       // 1) Plan
       addMissionLog(mission, 'Planning: ' + mission.plan.deliverables.map(function (item) { return item.label; }).join(', ') + '.', { kind: 'plan' });
+      addTimelineEvent(mission, { at: nowFn(), kind: 'plan', label: 'Plan ready', detail: 'Deliverables: ' + mission.plan.deliverables.map(function (item) { return item.label; }).join(', ') + '.' });
       updateStage(mission, 'plan', 'done', 'Plan ready: ' + mission.plan.deliverables.length + ' deliverable' + (mission.plan.deliverables.length === 1 ? '' : 's') + '.', nowFn());
       setAck(mission, 'plan', false);
       renderRun();
@@ -2198,6 +2400,7 @@
       mission.testHistory.push({ at: nowFn(), round: 0, checks: checks.map(function (item) { return { id: item.id, tool: item.tool, name: item.name, passed: item.passed, detail: item.detail }; }) });
       checks.forEach(function (check) {
         addMissionLog(mission, (check.passed ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail, { kind: 'test' });
+        addTimelineEvent(mission, { at: nowFn(), kind: 'test', status: check.passed ? 'passed' : 'failed', label: check.name, detail: check.detail, tool: check.tool });
       });
       var failures = checks.filter(function (check) { return !check.passed; });
       updateStage(mission, 'test', 'done', failures.length ? failures.length + ' check' + (failures.length === 1 ? '' : 's') + ' failed.' : 'All self-tests passed.', nowFn());
@@ -2240,6 +2443,7 @@
           failures = checks.filter(function (check) { return !check.passed; });
           checks.forEach(function (check) {
             addMissionLog(mission, (check.passed ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail, { kind: 'test' });
+            addTimelineEvent(mission, { at: nowFn(), kind: 'test', status: check.passed ? 'passed' : 'failed', label: check.name, detail: check.detail, tool: check.tool });
           });
           renderRun();
         }
@@ -2485,8 +2689,187 @@
       }
     }
 
+    function resolveDestructiveGate(ok, reason) {
+      if (!pendingDestructive) return false;
+      var pending = pendingDestructive;
+      pendingDestructive = null;
+      if (els.destructiveGate) els.destructiveGate.hidden = true;
+      if (els.destructiveConfirm) els.destructiveConfirm.disabled = false;
+      if (els.destructiveCancel) els.destructiveCancel.disabled = false;
+      var target = pending.returnFocus;
+      if (target && typeof target.focus === 'function') {
+        try { target.focus(); } catch (error) { /* optional */ }
+      }
+      pending.resolve(Boolean(ok));
+      return true;
+    }
+
+    function confirmDestructive(details) {
+      details = details || {};
+      if (!els.destructiveGate) return Promise.resolve(false);
+      if (pendingDestructive) {
+        var previous = pendingDestructive;
+        pendingDestructive = null;
+        previous.resolve(false);
+      }
+      return new Promise(function (resolve) {
+        pendingDestructive = {
+          resolve: resolve,
+          details: details,
+          returnFocus: doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : els.panel
+        };
+        if (els.destructiveTitle) els.destructiveTitle.textContent = details.title || 'Confirm destructive command';
+        if (els.destructiveDetail) els.destructiveDetail.textContent = details.detail || 'Pilot Mode paused the mission for confirmation.';
+        if (els.destructiveCommand) {
+          els.destructiveCommand.textContent = details.command || '';
+          els.destructiveCommand.hidden = !details.command;
+        }
+        if (els.destructiveConfirm) {
+          els.destructiveConfirm.textContent = details.confirmLabel || 'Confirm and continue';
+          els.destructiveConfirm.disabled = false;
+        }
+        if (els.destructiveCancel) els.destructiveCancel.disabled = false;
+        els.destructiveGate.hidden = false;
+        if (els.destructiveCancel && typeof els.destructiveCancel.focus === 'function') {
+          try { els.destructiveCancel.focus(); } catch (error) { /* optional */ }
+        }
+      });
+    }
+
+    function triggerKillSwitch(triggerLabel) {
+      if (!activeMission || activeMission.status !== 'running') return false;
+      escapeKillAt = 0;
+      if (els.pilotStatus) els.pilotStatus.classList.remove('is-armed');
+      addMissionLog(activeMission, 'Pilot Mode kill-switch pressed (' + triggerLabel + '). Stopping mission.', { kind: 'safety', at: nowFn() });
+      addTimelineEvent(activeMission, { at: nowFn(), kind: 'safety', status: 'failed', label: 'Pilot Mode kill-switch', detail: 'Mission stopped with ' + triggerLabel + '.' });
+      if (pendingDestructive) resolveDestructiveGate(false, 'kill_switch');
+      if (runAbort) { try { runAbort.abort(); } catch (error) { /* optional */ } }
+      finalizeCurrent('pilot_kill_switch', runToken);
+      return true;
+    }
+
+    function sendRevisionNotes(notes) {
+      if (!activeMission || activeMission.status === 'running') return false;
+      var input = buildRevisionRequest(activeMission, notes);
+      if (!input) return false;
+      var previousId = activeMission.id;
+      if (runAbort) { try { runAbort.abort(); } catch (error) { /* optional */ } }
+      runToken += 1;
+      finalizedForToken = -1;
+      stopTimer();
+      escapeKillAt = 0;
+      activeMission = null;
+      touched = { budget: true, tools: true };
+      var parsed = {
+        goal: input.goal,
+        spec: input.spec,
+        brief: input.brief,
+        budgetMinutes: input.budgetMinutes,
+        allowedTools: input.allowedTools,
+        hasGoal: true,
+        revisionOf: input.revisionOf,
+        revisionNotes: input.revisionNotes
+      };
+      if (els.brief) els.brief.value = input.brief;
+      setBudgetSelect(input.budgetMinutes);
+      setSelectedTools(input.allowedTools);
+      var started = startMission(parsed);
+      if (started && activeMission) {
+        addMissionLog(activeMission, 'Revision notes applied: ' + clip(input.revisionNotes, 240), { kind: 'plan' });
+        addTimelineEvent(activeMission, { kind: 'mission', label: 'Revision requested', detail: clip(input.revisionNotes, 240) + (previousId ? ' (from mission ' + previousId + ')' : '') });
+        renderAll();
+      }
+      return started;
+    }
+
+    function revertActiveMission(mission) {
+      var target = mission || activeMission;
+      if (!target || target.status === 'running' || target.status === 'reverted') return false;
+      var wasActive = target === activeMission;
+      var oldGoal = target.goal;
+      var oldBudget = target.budgetMinutes;
+      var oldTools = Array.isArray(target.allowedTools) ? target.allowedTools.slice() : [];
+      revertMission(target, { now: nowFn() });
+      if (wasActive) {
+        if (runAbort) { try { runAbort.abort(); } catch (error) { /* optional */ } }
+        runToken += 1;
+        finalizedForToken = -1;
+        stopTimer();
+        escapeKillAt = 0;
+        activeMission = null;
+        if (els.brief) els.brief.value = oldGoal || '';
+        setBudgetSelect(oldBudget);
+        setSelectedTools(oldTools);
+        touched = { budget: false, tools: false };
+        setSetupStatus('Changes reverted. Generated outputs and artifacts were removed.', 'info');
+        renderAll();
+        openPanel(els.brief);
+        els.panel.scrollTop = 0;
+      }
+      setComposerStatus('Mission changes reverted. Generated outputs and artifacts were removed.', 'ok');
+      if (typeof options.revertOutputs === 'function') {
+        try {
+          var cleanup = options.revertOutputs(target);
+          if (cleanup && typeof cleanup.catch === 'function') cleanup.catch(function () {});
+        } catch (error) { /* optional cleanup failure */ }
+      }
+      return true;
+    }
+
+    function openReviewScreen(mission) {
+      var target = mission || activeMission;
+      if (!target || (target.status !== 'awaiting_review' && target.status !== 'completed' && target.status !== 'reverted')) return false;
+      if (typeof options.onOpenReview === 'function') {
+        try { options.onOpenReview(target, target.package); return true; } catch (error) { return false; }
+      }
+      return false;
+    }
+
+    function onGlobalKeydown(event) {
+      var key = event.key || '';
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && (key === 'x' || key === 'X')) {
+        if (activeMission && activeMission.status === 'running') {
+          event.preventDefault();
+          event.stopPropagation();
+          triggerKillSwitch(event.ctrlKey ? 'Ctrl+Shift+X' : 'Cmd+Shift+X');
+        }
+        return;
+      }
+      if (key === 'Escape') {
+        if (els.destructiveGate && !els.destructiveGate.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          resolveDestructiveGate(false, 'escape');
+          return;
+        }
+        var reviewScreen = doc.getElementById('mission-review-screen');
+        if (reviewScreen && !reviewScreen.hidden) return;
+        if (activeMission && activeMission.status === 'running') {
+          event.preventDefault();
+          event.stopPropagation();
+          var now = nowFn();
+          if (escapeKillAt && now - escapeKillAt <= ESCAPE_KILL_WINDOW_MS) {
+            triggerKillSwitch('double Esc');
+          } else {
+            escapeKillAt = now;
+            if (els.pilotStatus) els.pilotStatus.classList.add('is-armed');
+            setComposerStatus('Pilot Mode: press Esc again quickly to trigger the kill-switch.', 'info');
+            announce('Press Escape again quickly to trigger the Pilot Mode kill-switch.');
+          }
+          return;
+        }
+        if (!els.panel.hidden) {
+          if (doc.activeElement && doc.activeElement.tagName === 'TEXTAREA') return;
+          event.preventDefault();
+          closePanel();
+        }
+      }
+    }
+
     function startAnotherMission() {
       if (activeMission && activeMission.status === 'running') return;
+      escapeKillAt = 0;
+      if (pendingDestructive) resolveDestructiveGate(false, 'new_mission');
       if (runAbort) { try { runAbort.abort(); } catch (error) { /* ignore */ } }
       runToken += 1;
       stopTimer();
@@ -2531,13 +2914,10 @@
     if (els.download) els.download.addEventListener('click', downloadPackage);
     if (els.copy) els.copy.addEventListener('click', copySummary);
     if (els.newButton) els.newButton.addEventListener('click', startAnotherMission);
-    els.panel.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        if (doc.activeElement && doc.activeElement.tagName === 'TEXTAREA' && activeMission && activeMission.status === 'running') return;
-        event.preventDefault();
-        closePanel();
-      }
-    });
+    if (els.reopenReview) els.reopenReview.addEventListener('click', function () { openReviewScreen(activeMission); });
+    if (els.destructiveConfirm) els.destructiveConfirm.addEventListener('click', function () { resolveDestructiveGate(true, 'confirmed'); });
+    if (els.destructiveCancel) els.destructiveCancel.addEventListener('click', function () { resolveDestructiveGate(false, 'cancelled'); });
+    doc.addEventListener('keydown', onGlobalKeydown, true);
     if (els.trigger) els.trigger.setAttribute('aria-expanded', 'false');
 
     renderAll();
@@ -2553,6 +2933,12 @@
       downloadPackage: downloadPackage,
       copySummary: copySummary,
       newMission: startAnotherMission,
+      sendRevisionNotes: sendRevisionNotes,
+      revertMission: revertActiveMission,
+      confirmDestructive: confirmDestructive,
+      killSwitch: triggerKillSwitch,
+      openReview: openReviewScreen,
+      addTimelineEvent: function (event) { return activeMission ? addTimelineEvent(activeMission, event) : null; },
       getState: function () { return activeMission; },
       isOpen: function () { return !els.panel.hidden; },
       elements: els
@@ -2623,6 +3009,11 @@
     findStage: findStage,
     updateStage: updateStage,
     addMissionLog: addMissionLog,
+    addTimelineEvent: addTimelineEvent,
+    findDestructiveCommands: findDestructiveCommands,
+    isDestructiveCommand: isDestructiveCommand,
+    buildRevisionRequest: buildRevisionRequest,
+    revertMission: revertMission,
     normalizeArtifact: normalizeArtifact,
     extractJobText: extractJobText,
     normalizeBackendJob: normalizeBackendJob,

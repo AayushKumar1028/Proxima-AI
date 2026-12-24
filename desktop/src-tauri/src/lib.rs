@@ -1289,6 +1289,143 @@ async fn desktop_open_appdata_folder(app: AppHandle) -> Result<(), String> {
         .map_err(|error| format!("Could not open the local AppData folder: {error}"))
 }
 
+#[derive(Debug, Deserialize)]
+struct MissionOutputFile {
+    name: String,
+    bytes: Vec<u8>,
+}
+
+fn safe_mission_output_dir(app: &AppHandle, mission_id: &str) -> Result<PathBuf, String> {
+    let cleaned = mission_id.trim();
+    if cleaned.is_empty()
+        || cleaned.len() > 80
+        || !cleaned
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+    {
+        return Err("That mission folder name is not allowed.".into());
+    }
+    let root = appdata_root(app)?.join("outputs");
+    Ok(root.join(cleaned))
+}
+
+fn safe_mission_output_filename(raw: &str) -> Result<String, String> {
+    let base = raw.replace('\\', "/");
+    let base = base.rsplit('/').next().unwrap_or("").trim();
+    if base.is_empty()
+        || base.len() > 160
+        || base.contains("..")
+        || base.starts_with('.')
+        || base.ends_with('.')
+        || base
+            .chars()
+            .any(|ch| ch.is_control() || !(ch.is_ascii_alphanumeric() || " ._-()+&=,".contains(ch)))
+    {
+        return Err("That output file name is not allowed.".into());
+    }
+    let lower = base.to_ascii_lowercase();
+    let allowed = [
+        ".pptx",
+        ".stl",
+        ".scad",
+        ".md",
+        ".txt",
+        ".html",
+        ".htm",
+        ".css",
+        ".js",
+        ".mjs",
+        ".json",
+        ".py",
+        ".ts",
+        ".tsx",
+        ".jsx",
+        ".rs",
+        ".go",
+        ".java",
+        ".c",
+        ".cpp",
+        ".h",
+        ".cs",
+        ".rb",
+        ".php",
+        ".sql",
+        ".yaml",
+        ".yml",
+        ".sh",
+        ".svg",
+        ".png",
+        ".csv",
+        ".pdf",
+        ".docx",
+        ".rtf",
+        ".zip",
+        ".webmanifest",
+        ".xml",
+    ];
+    if !allowed.iter().any(|ext| lower.ends_with(ext)) {
+        return Err("That output file type is not allowed.".into());
+    }
+    Ok(base.to_string())
+}
+
+#[tauri::command]
+fn desktop_prepare_mission_output_folder(
+    app: AppHandle,
+    mission_id: String,
+    files: Vec<MissionOutputFile>,
+) -> Result<String, String> {
+    let dir = safe_mission_output_dir(&app, &mission_id)?;
+    fs::create_dir_all(&dir)
+        .map_err(|error| format!("Could not prepare the mission output folder: {error}"))?;
+    let mut total_bytes: usize = 0;
+    for file in files {
+        let name = safe_mission_output_filename(&file.name)?;
+        if file.bytes.len() > 64 * 1024 * 1024 {
+            return Err(format!(
+                "{name} is too large for the mission output folder."
+            ));
+        }
+        total_bytes = total_bytes.saturating_add(file.bytes.len());
+        if total_bytes > 128 * 1024 * 1024 {
+            return Err("The mission outputs are too large for one folder.".into());
+        }
+        fs::write(dir.join(&name), file.bytes)
+            .map_err(|error| format!("Could not write {name}: {error}"))?;
+    }
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn desktop_open_output_folder(app: AppHandle, mission_id: String) -> Result<(), String> {
+    let dir = safe_mission_output_dir(&app, &mission_id)?;
+    fs::create_dir_all(&dir)
+        .map_err(|error| format!("Could not prepare the mission output folder: {error}"))?;
+    #[cfg(target_os = "windows")]
+    let spawned = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let spawned = Command::new("open").arg(&dir).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let spawned = Command::new("xdg-open").arg(&dir).spawn();
+    spawned
+        .map(|_| ())
+        .map_err(|error| format!("Could not open the mission output folder: {error}"))
+}
+
+#[tauri::command]
+fn desktop_revert_mission_output_folder(app: AppHandle, mission_id: String) -> Result<(), String> {
+    let dir = safe_mission_output_dir(&app, &mission_id)?;
+    if !dir.exists() {
+        return Ok(());
+    }
+    let root = appdata_root(&app)?.join("outputs");
+    if !dir.starts_with(&root) {
+        return Err("That mission folder is outside the outputs folder.".into());
+    }
+    fs::remove_dir_all(&dir)
+        .map_err(|error| format!("Could not remove the mission output folder: {error}"))
+}
+
 #[tauri::command]
 async fn desktop_clear_cache(app: AppHandle) -> Result<CacheClearResult, String> {
     let root = appdata_root(&app)?;
@@ -1526,7 +1663,10 @@ pub fn run() {
             desktop_open_download,
             desktop_appdata_usage,
             desktop_open_appdata_folder,
-            desktop_clear_cache
+            desktop_clear_cache,
+            desktop_prepare_mission_output_folder,
+            desktop_open_output_folder,
+            desktop_revert_mission_output_folder
         ])
         .run(tauri::generate_context!())
         .expect("error while running Proxima");

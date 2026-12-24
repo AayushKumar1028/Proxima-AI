@@ -17,6 +17,7 @@ var SHELL = [
   '/js/stem-renderer.js',
   '/js/prompt-library.js',
   '/js/mission-mode.js',
+  '/js/mission-review.js',
   '/js/context-buffer.js',
   '/vendor/katex/katex.min.css',
   '/vendor/katex/katex.min.js',

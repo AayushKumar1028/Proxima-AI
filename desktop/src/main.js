@@ -57,6 +57,7 @@ import "../../web/js/prompt-library.js";
 import "../../web/js/project-spaces.js";
 import "../../web/js/local-rag.js";
 import "../../web/js/mission-mode.js";
+import "../../web/js/mission-review.js";
 import "../../web/js/context-buffer.js";
 import { createKnowledgeShelf } from "./knowledge-shelf.js";
 import { createArenaMode } from "./arena-mode.js";
@@ -71,6 +72,7 @@ const PromptLib = globalThis.ProximaPromptLibrary;
 const SpacesLib = globalThis.ProximaProjectSpaces;
 const RagLib = globalThis.ProximaLocalRag;
 const MissionLib = globalThis.ProximaMissionMode;
+const MissionReviewLib = globalThis.ProximaMissionReview;
 const ContextLib = globalThis.ProximaContextBuffer;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.4.0";
@@ -85,6 +87,7 @@ const chatPptxDrafts = new Map();
 let knowledgeShelf = null;
 let arenaMode = null;
 let missionController = null;
+let missionReviewController = null;
 let contextBufferController = null;
 function chatPptxStudioKey(message) {
   if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
@@ -12985,6 +12988,102 @@ function initPersonaSettings() {
   applySettings(readSettings());
 }
 
+function loadMissionArtifactText(item) {
+  if (!item || !item.url) return Promise.reject(new Error("No artifact URL is available for this file."));
+  return apiFetch(item.url, { cache: "no-store" }, 60000).then((response) => {
+    if (response && response.ok === false) throw new Error(`The backend answered HTTP ${response.status}.`);
+    return response.text();
+  });
+}
+
+async function previewMissionStl(item, container) {
+  if (!item || !item.url) throw new Error("No STL file is available for this preview.");
+  const response = await apiFetch(item.url, { cache: "no-store" }, 60000);
+  if (response && response.ok === false) throw new Error(`The backend answered HTTP ${response.status}.`);
+  const buffer = await response.arrayBuffer();
+  if (!buffer || buffer.byteLength === 0) throw new Error("The backend returned an empty STL file.");
+  const viewer = await createStlViewer(container, new Uint8Array(buffer), { fileName: item.name || "part.stl" });
+  return viewer && typeof viewer.dispose === "function" ? () => viewer.dispose() : null;
+}
+
+async function openMissionOutputFolder(mission) {
+  if (!isTauriRuntime()) {
+    return {
+      ok: false,
+      message: "Open Output Folder is available in the Proxima desktop app. In this browser, use Save file on a built item.",
+    };
+  }
+  const files = [];
+  const artifacts = mission && Array.isArray(mission.artifacts) ? mission.artifacts : [];
+  for (const artifact of artifacts) {
+    if (!artifact || !artifact.url) continue;
+    try {
+      const response = await apiFetch(artifact.url, { cache: "no-store" }, 60000);
+      if (response && response.ok === false) continue;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      files.push({ name: artifact.name || "artifact", bytes: Array.from(bytes) });
+    } catch {
+      /* Skip an artifact that cannot be fetched; the folder can still open. */
+    }
+  }
+  const missionId = mission && mission.id ? mission.id : "mission";
+  await invoke("desktop_prepare_mission_output_folder", { missionId, files });
+  await invoke("desktop_open_output_folder", { missionId });
+  return { ok: true, message: "Opened the mission output folder." };
+}
+
+function revertMissionOutputs(mission) {
+  if (!mission) return Promise.resolve();
+  const jobs = Array.isArray(mission.revertedJobIds) ? mission.revertedJobIds.slice() : [];
+  (mission.outputs || []).forEach((output) => {
+    if (output && output.jobId && jobs.indexOf(output.jobId) === -1) jobs.push(output.jobId);
+  });
+  const cleanups = jobs.map((jobId) =>
+    apiFetch(`/api/chat/${encodeURIComponent(jobId)}/artifacts`, { method: "DELETE" }, 30000).catch(() => {}),
+  );
+  if (isTauriRuntime()) {
+    cleanups.push(invoke("desktop_revert_mission_output_folder", { missionId: mission.id || "mission" }).catch(() => {}));
+  }
+  return Promise.all(cleanups);
+}
+
+function initMissionReview() {
+  if (!MissionReviewLib || typeof MissionReviewLib.initMissionReviewPanel !== "function") return;
+  missionReviewController = MissionReviewLib.initMissionReviewPanel({
+    window,
+    document,
+    previewStl: previewMissionStl,
+    loadArtifactText: loadMissionArtifactText,
+    saveArtifact: (artifact, button) => {
+      if (!artifact || !artifact.url) return false;
+      return saveMissionArtifact(artifact, button);
+    },
+    confirmDestructive: (details) => {
+      if (missionController && typeof missionController.confirmDestructive === "function") return missionController.confirmDestructive(details);
+      return Promise.resolve(false);
+    },
+    onAccept: () => {
+      if (!missionController || typeof missionController.approve !== "function") return false;
+      const before = typeof missionController.getState === "function" ? missionController.getState() : null;
+      if (!before || before.status !== "awaiting_review") return false;
+      missionController.approve();
+      const after = typeof missionController.getState === "function" ? missionController.getState() : null;
+      return Boolean(after && after.status === "completed");
+    },
+    onSendRevision: (notes) => {
+      if (!missionController || typeof missionController.sendRevisionNotes !== "function") return false;
+      return missionController.sendRevisionNotes(notes);
+    },
+    onRevert: (mission) => {
+      if (!missionController || typeof missionController.revertMission !== "function") return false;
+      return missionController.revertMission(mission);
+    },
+    openOutputFolder: openMissionOutputFolder,
+    onStatus: (message, tone) => chatComposerStatus(message, tone || "info", 5000),
+  });
+  if (missionReviewController) window.ProximaMissionReviewController = missionReviewController;
+}
+
 function initMissionMode() {
   if (!MissionLib) return;
   const storage = missionPersonaStorage();
@@ -13001,6 +13100,13 @@ function initMissionMode() {
     speak: speakPersonaText,
     saveArtifact: saveMissionArtifact,
     download: downloadMissionPackage,
+    onMissionFinished: (mission, pkg) => {
+      if (missionReviewController) missionReviewController.open(mission, pkg);
+    },
+    onOpenReview: (mission, pkg) => {
+      if (missionReviewController) missionReviewController.open(mission, pkg);
+    },
+    revertOutputs: (mission) => revertMissionOutputs(mission),
     onStatus: (message, tone) => chatComposerStatus(message, tone || "info", 4500),
   });
 }
@@ -13085,6 +13191,7 @@ function init() {
   initChat();
   initMissionMode();
   initContextBuffer();
+  initMissionReview();
   initProjectSpaces();
   initLocalKnowledge();
   initPromptLibrary();

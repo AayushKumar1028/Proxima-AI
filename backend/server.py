@@ -879,6 +879,7 @@ _HEAVY_PATHS = frozenset(
 )
 _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/chat/[^/]+/cancel$"), "/api/chat/{job_id}/cancel"),
+    (re.compile(r"^/api/chat/[^/]+/artifacts$"), "/api/chat/{job_id}/artifacts"),
     (re.compile(r"^/api/arena/[^/]+/synthesize$"), "/api/arena/{arena_id}/synthesize"),
     (re.compile(r"^/api/providers/[^/]+/test$"), "/api/providers/{provider_id}/test"),
     (re.compile(r"^/api/providers/[^/]+/login$"), "/api/providers/{provider_id}/login"),
@@ -6811,6 +6812,19 @@ async def api_chat_cancel(job_id: str) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Chat job not found.")
     return job
+
+
+@app.delete("/api/chat/{job_id}/artifacts")
+async def api_chat_artifacts_delete(job_id: str) -> dict[str, Any]:
+    """Remove stored artifact bytes for a mission output (Undo / Revert)."""
+    with _CHAT_LOCK:
+        job = _CHAT_JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Chat job not found.")
+        removed = _CHAT_ARTIFACTS.pop(job_id, [])
+        job["artifacts"] = []
+        job["updated_at"] = _now()
+    return {"ok": True, "job_id": job_id, "deleted": len(removed)}
 
 
 @app.get("/api/chat/{job_id}/artifacts/{index}")

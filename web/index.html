@@ -973,6 +973,84 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .code-block pre{margin:0;padding:14px 16px;min-height:46px;border:0;border-radius:0;background:transparent;color:var(--code-ink);font-family:var(--mono);font-size:13px;line-height:1.65;white-space:pre;overflow-x:auto;tab-size:2;-webkit-overflow-scrolling:touch}
 .code-block code{font-family:inherit;font-size:inherit;background:none;border:0;padding:0;white-space:pre}
 
+/* STEM & Technical Document Renderer: KaTeX math, Mermaid diagrams, JSON charts */
+.stem-math-inline{font-family:var(--mono);font-size:.92em;color:var(--text);font-style:normal}
+.stem-math-inline:not(.is-rendered){color:var(--accent-text)}
+.stem-math-inline .katex{font-size:1.04em}
+.stem-math-block{position:relative;max-width:100%;margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.stem-math-block.is-fallback{padding:0;background:var(--code-bg)}
+.stem-math-raw{margin:0;padding:0;color:var(--code-ink);font-family:var(--mono);font-size:13px;line-height:1.65;white-space:pre;overflow-x:auto;tab-size:2}
+.stem-math-block.is-fallback .stem-math-raw{padding:14px 16px}
+.stem-math-rendered{min-width:0}
+.stem-math-block .katex-display{margin:.2em 0;padding:2px 0;overflow-x:auto;overflow-y:hidden}
+.stem-math-block .katex-display>.katex{white-space:normal}
+.stem-math-block .katex{color:var(--ink)}
+.stem-fallback-note{padding:9px 14px;border-bottom:1px solid var(--line);background:var(--danger-soft);color:var(--danger);font-family:var(--mono);font-size:11px;line-height:1.55;letter-spacing:.01em;overflow-wrap:anywhere}
+.stem-block{max-width:100%;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;min-width:0}
+.md .stem-block:last-child,.study-summary .stem-block:last-child,.md .stem-math-block:last-child,.study-summary .stem-math-block:last-child{margin-bottom:0}
+.stem-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-height:40px;padding:4px 8px 4px 14px;border-bottom:1px solid var(--line);background:var(--code-head)}
+.stem-head-lead{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.stem-badge{flex:none;font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
+.stem-kind{flex:none;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.stem-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--sans);font-size:12px;font-weight:600;color:var(--ink)}
+.stem-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px;flex:none}
+.stem-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.06em;line-height:1.2;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.stem-action:hover{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.stem-action:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.stem-action:disabled{opacity:.55;cursor:wait}
+.stem-action.is-copied{color:var(--ok)}
+.stem-action.is-failed{color:var(--danger)}
+.stem-action svg{width:13px;height:13px;flex:none}
+.stem-mermaid-stage{display:flex;align-items:center;justify-content:center;min-height:140px;padding:18px 16px;background:var(--surface);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.stem-mermaid-stage svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.stem-loading{display:flex;align-items:center;gap:9px;min-height:96px;padding:20px 16px;color:var(--muted);font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+.stem-loading-spinner{width:14px;height:14px;flex:none;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:stem-spin .8s linear infinite}
+@keyframes stem-spin{to{transform:rotate(360deg)}}
+.stem-pre{margin:0;padding:14px 16px;min-height:46px;border:0;background:var(--code-bg);color:var(--code-ink);font-family:var(--mono);font-size:13px;line-height:1.65;white-space:pre;overflow-x:auto;tab-size:2;-webkit-overflow-scrolling:touch}
+.stem-pre code{font-family:inherit;font-size:inherit;background:none;border:0;padding:0;white-space:pre}
+.stem-chart-body{padding:14px 14px 0;min-width:0}
+.stem-chart-canvas{position:relative;width:100%;height:300px;min-width:0}
+.stem-chart-canvas canvas{display:block;max-width:100%}
+.stem-chart-details{margin:10px -14px 0;border-top:1px solid var(--line)}
+.stem-chart-summary{display:flex;align-items:center;min-height:36px;padding:7px 14px;font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);cursor:pointer;list-style:none;user-select:none}
+.stem-chart-summary::-webkit-details-marker{display:none}
+.stem-chart-summary::before{content:"+";display:inline-block;width:14px;font-size:12px;line-height:1;color:var(--accent-text)}
+.stem-chart-details[open] .stem-chart-summary::before{content:"–"}
+.stem-chart-summary:hover{color:var(--ink)}
+.stem-chart-summary:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px}
+.stem-chart-table-wrap{max-width:100%;overflow-x:auto;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.stem-chart-table{width:100%;min-width:max-content;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;line-height:1.55}
+.stem-chart-table th,.stem-chart-table td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;color:var(--ink-2)}
+.stem-chart-table th{font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+.stem-chart-table td.is-num{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stem-chart-table tbody tr:last-child td{border-bottom:0}
+.stem-zoom-overlay{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,6,8,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-family:var(--sans)}
+.stem-zoom-overlay[hidden]{display:none!important}
+.stem-zoom-dialog{display:flex;flex-direction:column;width:min(1240px,100%);max-height:calc(100dvh - 36px);border:1px solid var(--line-strong);border-radius:16px;background:var(--surface);box-shadow:0 28px 80px rgba(0,0,0,.55);overflow:hidden}
+.stem-zoom-head{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line);background:var(--code-head)}
+.stem-zoom-heading{display:flex;align-items:baseline;gap:9px;min-width:0}
+.stem-zoom-title{margin:0;font-family:var(--display);font-size:14px;font-weight:700;letter-spacing:-.01em;text-transform:uppercase;color:var(--ink)}
+.stem-zoom-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px}
+.stem-zoom-close{width:34px;padding:4px}
+.stem-zoom-stage{flex:1;min-height:180px;padding:22px;overflow:auto;text-align:center;background:var(--surface);-webkit-overflow-scrolling:touch}
+.stem-zoom-stage:focus-visible{outline:2px solid var(--accent-text);outline-offset:-3px}
+.stem-zoom-stage svg{display:inline-block;vertical-align:middle;max-width:none;height:auto}
+.stem-zoom-open{overflow:hidden}
+@media (max-width:560px){
+  .stem-head{align-items:flex-start;flex-wrap:wrap;padding:7px 8px 8px 12px}
+  .stem-head-lead{width:100%;flex:none;padding:3px 0 0 2px}
+  .stem-actions{width:100%;justify-content:flex-start}
+  .stem-chart-canvas{height:244px}
+  .stem-zoom-overlay{padding:0}
+  .stem-zoom-dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border-left:0;border-right:0}
+  .stem-zoom-head{padding:8px 8px 8px 12px}
+  .stem-zoom-stage{padding:14px 10px 22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .stem-loading-spinner{animation:none}
+  .stem-action{transition:none}
+}
+
 /* File attachment chips + drag-and-drop composer */
 .composer-box{position:relative}
 .composer-box.is-dragover{border-color:var(--accent);background:var(--accent-soft)}
@@ -2377,6 +2455,70 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     return wrap;
   }
 
+  function stemMathInlineHtml(tex, display) {
+    var raw = (display ? '$$' : '$') + tex + (display ? '$$' : '$');
+    return '<span class="stem-math-inline" data-stem-math="inline" data-stem-display="' + (display ? 'true' : 'false') + '" data-stem-tex="' + escapeHtml(tex) + '">' + escapeHtml(raw) + '</span>';
+  }
+  function matchDisplayMath(lines, start) {
+    var line = lines[start] || '';
+    var trimmed = line.trim();
+    if (trimmed.indexOf('$$') === 0) {
+      var rest = trimmed.slice(2);
+      var close = rest.indexOf('$$');
+      if (close !== -1) {
+        if (rest.slice(close + 2).trim()) return null;
+        var single = rest.slice(0, close).trim();
+        return single ? { tex: single, next: start + 1 } : null;
+      }
+      var firstParts = [rest];
+      for (var i = start + 1; i < lines.length; i += 1) {
+        var current = lines[i];
+        var closeAt = current.indexOf('$$');
+        if (closeAt !== -1) {
+          if (current.slice(closeAt + 2).trim()) return null;
+          if (current.slice(0, closeAt).trim()) firstParts.push(current.slice(0, closeAt));
+          var joined = firstParts.join('\n').trim();
+          return joined ? { tex: joined, next: i + 1 } : null;
+        }
+        firstParts.push(current);
+      }
+      return null;
+    }
+    if (trimmed.indexOf('\\[') === 0) {
+      var head = trimmed.slice(2);
+      var end = head.indexOf('\\]');
+      if (end !== -1) {
+        if (head.slice(end + 2).trim()) return null;
+        var only = head.slice(0, end).trim();
+        return only ? { tex: only, next: start + 1 } : null;
+      }
+      var parts = [head];
+      for (var j = start + 1; j < lines.length; j += 1) {
+        var row = lines[j];
+        var stop = row.indexOf('\\]');
+        if (stop !== -1) {
+          if (row.slice(stop + 2).trim()) return null;
+          if (row.slice(0, stop).trim()) parts.push(row.slice(0, stop));
+          var all = parts.join('\n').trim();
+          return all ? { tex: all, next: j + 1 } : null;
+        }
+        parts.push(row);
+      }
+      return null;
+    }
+    return null;
+  }
+  function buildDisplayMathBlock(tex) {
+    var wrap = el('div', 'stem-math-block');
+    wrap.setAttribute('data-stem-math', 'display');
+    wrap.setAttribute('data-stem-tex', tex);
+    var pre = el('pre', 'stem-math-raw');
+    pre.tabIndex = 0;
+    pre.setAttribute('aria-label', 'LaTeX formula source');
+    pre.appendChild(el('code', 'language-latex', tex));
+    wrap.appendChild(pre);
+    return wrap;
+  }
   function renderInline(text) {
     var source = String(text == null ? '' : text).replace(/[\uE000\uE001]/g, '');
     var stash = [];
@@ -2386,6 +2528,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       var href = safeHref(unescapeHtml(url));
       if (!href) return label;
       return hold('<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + renderInline(label) + '</a>');
+    });
+    source = source.replace(/\\\$/g, function () { return hold('$'); });
+    source = source.replace(/\$\$([^$\n]+?)\$\$/g, function (match, tex) { return hold(stemMathInlineHtml(tex, true)); });
+    source = source.replace(/\\\(([^\n]+?)\\\)/g, function (match, tex) { return hold(stemMathInlineHtml(tex.trim(), false)); });
+    source = source.replace(/(^|[^\\$])\$(?![\s$])((?:\\\$|[^$\n])*?[^\s$])\$(?![$A-Za-z0-9_])/g, function (match, prefix, tex, offset, whole) {
+      var after = whole.charAt(offset + match.length);
+      if (after && /[\dA-Za-z_]/.test(after)) return match;
+      return prefix + hold(stemMathInlineHtml(tex, false));
     });
     source = escapeHtml(source);
     source = source.replace(/\*\*([^\n]+?)\*\*/g, '<strong>$1</strong>');
@@ -2413,8 +2563,39 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (s.charAt(s.length - 1) === '|') s = s.slice(0, -1);
     return s.split('|').map(function (cell) { return cell.trim(); });
   }
+  function stemLooksLikeChartJson(code) {
+    try {
+      var raw = JSON.parse(String(code || ''));
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      var spec = (raw.chart && typeof raw.chart === 'object' && !Array.isArray(raw.chart)) ? Object.assign({}, raw, raw.chart) : raw;
+      var type = String(spec.type || spec.chartType || spec.chart_type || '').trim().toLowerCase();
+      if (type === 'chart') type = String(spec.chartType || spec.chart_type || '').trim().toLowerCase();
+      if (type === 'horizontalbar' || type === 'column') type = 'bar';
+      if (['bar', 'line', 'area', 'pie'].indexOf(type) === -1) return false;
+      return spec.labels !== undefined || spec.values !== undefined || spec.series !== undefined || spec.datasets !== undefined || spec.data !== undefined;
+    } catch (error) { return false; }
+  }
+  function buildStemPendingBlock(className, attrName, attrValue, lang, code) {
+    var wrap = el('div', 'stem-block ' + className);
+    wrap.setAttribute(attrName, attrValue);
+    wrap.setAttribute('data-stem-state', 'pending');
+    wrap.setAttribute('data-stem-lang', lang);
+    var pre = el('pre', 'stem-pre');
+    pre.tabIndex = 0;
+    pre.setAttribute('aria-label', (lang === 'mermaid' ? 'Mermaid diagram' : 'Chart JSON') + ' source');
+    pre.appendChild(el('code', 'language-' + lang, code));
+    wrap.appendChild(pre);
+    return wrap;
+  }
+  function buildMermaidBlockPlaceholder(code) {
+    return buildStemPendingBlock('stem-mermaid', 'data-stem-diagram', 'mermaid', 'mermaid', code);
+  }
+  function buildChartBlockPlaceholder(code, lang) {
+    return buildStemPendingBlock('stem-chart', 'data-stem-chart', 'chart', lang || 'chart', code);
+  }
   function startsBlock(lines, index) {
     var line = lines[index] || '';
+    if (matchDisplayMath(lines, index)) return true;
     if (/^\s{0,3}(`{3,}|~{3,})/.test(line)) return true;
     if (/^\s{0,3}#{1,6}\s+/.test(line)) return true;
     if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) return true;
@@ -2513,6 +2694,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     while (i < total) {
       var line = lines[i];
       if (/^\s*$/.test(line)) { i += 1; continue; }
+      var displayMath = matchDisplayMath(lines, i);
+      if (displayMath) {
+        container.appendChild(buildDisplayMathBlock(displayMath.tex));
+        i = displayMath.next;
+        continue;
+      }
       var fence = /^(\s{0,3})(`{3,}|~{3,})(.*)$/.exec(line);
       if (fence) {
         var marker = fence[2].charAt(0);
@@ -2527,7 +2714,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           codeLines.push(lines[i]);
           i += 1;
         }
-        container.appendChild(buildCodeBlock(lang, codeLines.join('\n')));
+        var fenceCode = codeLines.join('\n');
+        if (lang === 'mermaid') container.appendChild(buildMermaidBlockPlaceholder(fenceCode));
+        else if (lang === 'chart' || lang === 'chartjs' || lang === 'chart.js' || lang === 'chart-json') container.appendChild(buildChartBlockPlaceholder(fenceCode, 'chart'));
+        else if (lang === 'json' && stemLooksLikeChartJson(fenceCode)) container.appendChild(buildChartBlockPlaceholder(fenceCode, 'chart'));
+        else container.appendChild(buildCodeBlock(lang, fenceCode));
         continue;
       }
       var heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
@@ -2582,9 +2773,51 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       }
     }
   }
+  var stemRendererModulePromise = null;
+  function loadStemRendererModule() {
+    if (!stemRendererModulePromise) {
+      stemRendererModulePromise = import('/js/stem-renderer.js').catch(function (error) {
+        stemRendererModulePromise = null;
+        throw error;
+      });
+    }
+    return stemRendererModulePromise;
+  }
+  function enhanceStemContainer(container) {
+    if (!container || !container.querySelector) return;
+    container.__stemToken = (container.__stemToken || 0) + 1;
+    var token = container.__stemToken;
+    if (!container.querySelector('[data-stem-math], [data-stem-diagram], [data-stem-chart]')) return;
+    var allowWorkbench = !artifactPreviewRender;
+    loadStemRendererModule().then(function (mod) {
+      if (container.__stemToken !== token) return null;
+      return mod.enhanceStemTree(container, {
+        token: token,
+        getTheme: currentTheme,
+        copyText: copyText,
+        saveBlob: saveBlob,
+        announce: announce,
+        onMermaidReady: function (block, source) {
+          if (!allowWorkbench) return;
+          var artifact = artifactFromFence('mermaid', source);
+          if (!artifact) return;
+          var actions = block.querySelector('.stem-head .stem-actions');
+          if (!actions || actions.querySelector('[data-stem-action="workbench"]')) return;
+          var workbenchButton = el('button', 'stem-action');
+          workbenchButton.type = 'button';
+          workbenchButton.setAttribute('data-stem-action', 'workbench');
+          workbenchButton.innerHTML = PREVIEW_ICON + '<span>Workbench</span>';
+          workbenchButton.title = 'Open ' + artifact.kindLabel + ' in the live workbench: ' + artifact.title;
+          workbenchButton.addEventListener('click', function () { openArtifactPanel(artifact, workbenchButton); });
+          actions.appendChild(workbenchButton);
+        }
+      });
+    }).catch(function () { /* raw TeX and fenced source stay readable */ });
+  }
   function renderMarkdownInto(container, source) {
     clear(container);
     appendMarkdownBlocks(container, source);
+    enhanceStemContainer(container);
   }
   /* ---- Tool routing (client preview; backend router is the source of truth) ---- */
   var TOOL_INFO = {

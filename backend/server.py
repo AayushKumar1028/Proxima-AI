@@ -1997,6 +1997,35 @@ def vendor_openscad(filename: str) -> FileResponse:
     return _web_vendor_file("openscad", filename, media, "public, max-age=604800")
 
 
+@app.get("/vendor/katex/fonts/{filename}", include_in_schema=False)
+def vendor_katex_font(filename: str) -> FileResponse:
+    if not filename.lower().endswith(".woff2"):
+        raise HTTPException(status_code=404, detail="File not found.")
+    return _web_vendor_file("katex/fonts", filename, "font/woff2", "public, max-age=604800")
+
+
+@app.get("/vendor/katex/{filename}", include_in_schema=False)
+def vendor_katex(filename: str) -> FileResponse:
+    lower = filename.lower()
+    if lower.endswith(".css"):
+        media = "text/css; charset=utf-8"
+    elif lower.endswith(".js"):
+        media = "application/javascript"
+    else:
+        raise HTTPException(status_code=404, detail="File not found.")
+    return _web_vendor_file("katex", filename, media, "public, max-age=604800")
+
+
+@app.get("/vendor/mermaid/mermaid.min.js", include_in_schema=False)
+def vendor_mermaid() -> FileResponse:
+    return _web_vendor_file("mermaid", "mermaid.min.js", "application/javascript", "public, max-age=604800")
+
+
+@app.get("/vendor/chartjs/chart.umd.min.js", include_in_schema=False)
+def vendor_chartjs() -> FileResponse:
+    return _web_vendor_file("chartjs", "chart.umd.min.js", "application/javascript", "public, max-age=604800")
+
+
 ALLOWED_PROVIDER_HEADERS = {
     "gemini",
     "openai",

@@ -293,6 +293,30 @@
     };
   }
 
+  function normalizeChatSources(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter(function (item) { return item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim(); })
+      .map(function (item) {
+        var name = cleanLine(item.name, 180);
+        var location = cleanLine(item.location || 'document', 48) || 'document';
+        return {
+          docId: typeof item.docId === 'string' ? item.docId.slice(0, 100) : '',
+          chunkId: typeof item.chunkId === 'string' ? item.chunkId.slice(0, 120) : '',
+          name: name,
+          location: location,
+          label: cleanLine(item.label || '', 224) || (name + ', ' + location),
+          kind: cleanLine(item.kind || '', 24),
+          page: Number.isFinite(Number(item.page)) && Number(item.page) > 0 ? Math.floor(Number(item.page)) : null,
+          lineStart: Number.isFinite(Number(item.lineStart)) ? Math.max(1, Math.floor(Number(item.lineStart))) : null,
+          lineEnd: Number.isFinite(Number(item.lineEnd)) ? Math.max(1, Math.floor(Number(item.lineEnd))) : null,
+          score: Number.isFinite(Number(item.score)) ? Number(item.score) : null,
+          text: cleanText(item.text || '', 2000).trim()
+        };
+      })
+      .filter(function (item) { return Boolean(item.name); })
+      .slice(0, 12);
+  }
+
   function normalizeChatMessage(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.text !== 'string') return null;
     var message = {
@@ -311,6 +335,8 @@
         : []
     };
     if (typeof raw.pptxStudioKey === 'string' && raw.pptxStudioKey) message.pptxStudioKey = raw.pptxStudioKey;
+    var sources = normalizeChatSources(raw.sources);
+    if (sources.length) message.sources = sources;
     return message;
   }
 

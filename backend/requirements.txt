@@ -3,6 +3,8 @@
 fastapi>=0.110,<1
 uvicorn>=0.29,<1
 python-pptx>=1.0,<2
+# Local PDF extraction for the desktop Knowledge Shelf (PyMuPDF also works if installed).
+pypdf>=4,<7
 python-dotenv>=1.0,<2
 httpx>=0.27,<1
 # Free-tier browser worker pool for web mode. After install run: playwright install chromium

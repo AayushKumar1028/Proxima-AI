@@ -424,6 +424,23 @@
               <button type="button" class="project-new-chat" id="chat-new" title="Start a new chat in this workspace">+ New chat</button>
             </div>
             <div class="project-chat-list" id="project-chat-list" role="list" aria-label="Chat history in the selected workspace"></div>
+            <div class="knowledge-shelf" id="knowledge-shelf" aria-label="Knowledge Shelf">
+              <div class="knowledge-shelf-head">
+                <div>
+                  <p class="eyebrow">Private local RAG</p>
+                  <strong class="project-history-title">Knowledge Shelf</strong>
+                  <small class="knowledge-shelf-count" id="knowledge-shelf-count">Loading…</small>
+                </div>
+                <button type="button" class="project-new-chat" id="knowledge-shelf-add" title="Add documents to the Knowledge Shelf">+ Add</button>
+              </div>
+              <div class="knowledge-shelf-drop" id="knowledge-shelf-drop">
+                <span>Drop PDFs, Word, text, CSV, or code here</span>
+                <button type="button" class="knowledge-shelf-browse" id="knowledge-shelf-browse">Choose files…</button>
+              </div>
+              <div class="knowledge-shelf-list" id="knowledge-shelf-list" role="list" aria-label="Knowledge Shelf documents"></div>
+              <p class="inline-status knowledge-shelf-status" id="knowledge-shelf-status" role="status" aria-live="polite" hidden></p>
+              <input type="file" id="knowledge-shelf-input" class="sr-only" multiple tabindex="-1" aria-hidden="true">
+            </div>
             <p class="project-rail-note" id="project-rail-note">Saved only on this device in <code>AppData/proxima/projects.json</code>.</p>
           </aside>
           <div class="chat-space-main">
@@ -433,6 +450,7 @@
                 <h1 id="chat-greeting">Welcome to Proxima</h1>
                 <p class="panel-lede" id="chat-lede">Ask once. Proxima routes your message to chat or a workflow and saves files to this computer.</p>
                 <div class="project-context-bar" id="project-context-bar" aria-label="Project context sent with each message" hidden></div>
+                <div class="project-context-bar knowledge-context-bar" id="knowledge-context-bar" aria-label="Local document context" hidden></div>
               </div>
               <div class="chat-head-actions">
                 <button type="button" class="btn btn-secondary btn-small" id="project-edit" hidden>Edit project</button>
@@ -450,14 +468,21 @@
           </div>
           <form id="chat-form" class="chat-form">
             <div class="project-composer-context" id="project-composer-context" aria-live="polite" hidden></div>
+            <div class="project-composer-context knowledge-composer-context" id="knowledge-composer-context" aria-live="polite" hidden></div>
+            <div class="knowledge-chat-docs" id="knowledge-chat-docs" aria-label="Documents attached to this chat" hidden></div>
             <div class="desktop-site-gallery" id="desktop-site-gallery" aria-label="Website Template Gallery: Portfolio, SaaS Landing Page, Interactive Resume, 3D Product Showcase, Event Microsite" hidden></div>
             <div class="chat-attachments" id="chat-attachments" aria-label="Attached images" aria-live="polite" hidden></div>
+            <input type="file" id="chat-doc-input" class="sr-only" multiple tabindex="-1" aria-hidden="true">
             <label class="sr-only" for="chat-input">Message Proxima</label>
             <div class="desktop-slash-menu" id="desktop-slash-menu" role="listbox" aria-label="Slash commands and prompts" hidden></div>
             <textarea id="chat-input" rows="2" maxlength="20000" placeholder="Message Proxima… Type / for commands and prompts: /pptx, /cad, /study, /web." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="desktop-slash-menu" aria-activedescendant=""></textarea>
             <p class="inline-status chat-paste-status" id="chat-paste-status" role="status" aria-live="polite" hidden></p>
             <div class="prompt-row">
               <div class="prompt-actions">
+                <button type="button" class="btn btn-secondary docs-add-btn" id="chat-docs-add" title="Add PDF, Word, text, CSV, or code documents to this chat">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M12 10v6"/></svg>
+                  <span>Add docs</span>
+                </button>
                 <button type="button" class="btn btn-secondary prompt-library-btn" id="chat-prompts" aria-haspopup="dialog" aria-controls="prompt-library-modal" title="Prompt Library & Slash Command Manager">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16l-7-4-7 4V4z"/><path d="M9 8h6M9 11.5h4"/></svg>
                   <span>Prompts</span>
@@ -478,6 +503,9 @@
               <span class="form-hint" id="chat-status">Enter to send · type / for commands and prompts · Ctrl+Shift+V pastes text or images.</span>
             </div>
           </form>
+          <div class="knowledge-drop-overlay" id="chat-drop-overlay" hidden>
+            <span>Drop documents or images to add them to this chat</span>
+          </div>
         </section>
           </div>
         </div>
@@ -999,6 +1027,20 @@
           <button type="submit" class="btn btn-primary" id="project-save">Create project</button>
         </div>
       </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="source-modal" hidden>
+    <section class="modal-card knowledge-source-card" role="dialog" aria-modal="true" aria-labelledby="source-modal-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Local source · private AppData</p>
+          <h2 id="source-modal-title">Local source</h2>
+          <p class="field-hint knowledge-source-meta" id="source-modal-meta"></p>
+        </div>
+        <button type="button" class="modal-close" id="source-modal-close" aria-label="Close source viewer">×</button>
+      </header>
+      <div class="knowledge-source-body" id="source-modal-body"></div>
     </section>
   </div>
 

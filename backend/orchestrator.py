@@ -696,6 +696,7 @@ async def _run_qa(
     validate: Callable[[str], Any] | None,
     extra_context: str = "",
     project_context: str = "",
+    knowledge_context: str = "",
 ) -> dict[str, Any]:
     """Run the mandatory local Ollama review and rewrite pass."""
     config = local_ai.get_config()
@@ -715,6 +716,7 @@ async def _run_qa(
         memory_block=memory_block,
         extra_context=extra_context,
         project_context=project_context,
+        knowledge_context=knowledge_context,
     )
     prompt = build_qa_prompt(draft, request, expect_json=expect_json, task_type=task_type)
     try:
@@ -873,6 +875,7 @@ async def orchestrate(
     memory_block: str = "",
     extra_context: str = "",
     project_context: str = "",
+    knowledge_context: str = "",
     expect_json: bool = False,
     validate: Callable[[str], Any] | None = None,
     preferred_target: str | None = None,
@@ -917,6 +920,7 @@ async def orchestrate(
         memory_block=memory_block,
         extra_context=extra_context,
         project_context=project_context,
+        knowledge_context=knowledge_context,
     )
     meta = CATEGORY_META[resolved_category]
 
@@ -1021,6 +1025,7 @@ async def orchestrate(
         validate=validate,
         extra_context=extra_context,
         project_context=project_context,
+        knowledge_context=knowledge_context,
     )
     label = provider_badge(chosen)
     if qa["status"] in ("ok", "kept_draft"):

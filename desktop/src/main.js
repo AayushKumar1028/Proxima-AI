@@ -41,6 +41,8 @@ import {
 } from "../../web/js/stl-inspector.js";
 import "../../web/js/prompt-library.js";
 import "../../web/js/project-spaces.js";
+import "../../web/js/local-rag.js";
+import { createKnowledgeShelf } from "./knowledge-shelf.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
 import {
   buildDebugReport,
@@ -50,6 +52,7 @@ import {
 
 const PromptLib = globalThis.ProximaPromptLibrary;
 const SpacesLib = globalThis.ProximaProjectSpaces;
+const RagLib = globalThis.ProximaLocalRag;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.3.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
@@ -60,6 +63,7 @@ const MINIMIZE_TRAY_STORAGE_KEY = "proxima.desktop.minimizeToTray";
 const CHAT_CACHE_STORAGE_KEY = "proxima.desktop.chatCache.v1";
 const chatPptxControllers = new Map();
 const chatPptxDrafts = new Map();
+let knowledgeShelf = null;
 function chatPptxStudioKey(message) {
   if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
     message.pptxStudioKey = `pptx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -3494,7 +3498,7 @@ function appendChatAssistantResult(done) {
     "";
   const deckData =
     resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck) ? resultObj.deck : null;
-  state.chat.messages.push({
+  const assistantMessage = {
     role: "assistant",
     text: reply,
     badge: done.route_badge || done.badge || resultObj.route_badge || "",
@@ -3502,7 +3506,12 @@ function appendChatAssistantResult(done) {
     artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
     scad: scadSource || "",
     deck: deckData,
-  });
+  };
+  if (knowledgeShelf) {
+    const sources = knowledgeShelf.sourcesForMessage(resultObj.knowledge_sources, []);
+    if (sources.length) assistantMessage.sources = sources;
+  }
+  state.chat.messages.push(assistantMessage);
   persistChatCache();
   renderChat();
 }
@@ -6079,7 +6088,8 @@ function renderChat() {
       });
       meta.appendChild(copy);
       bubble.appendChild(meta);
-      bubble.appendChild(htmlEl("pre", "chat-reply-text", message.text));
+      if (knowledgeShelf) knowledgeShelf.renderReply(bubble, message);
+      else bubble.appendChild(htmlEl("pre", "chat-reply-text", message.text));
       const artifacts = Array.isArray(message.artifacts) ? message.artifacts : [];
       const scadArtifact = artifacts.find((artifact) => artifact && /\.scad$/i.test(artifact.name || ""));
       const stlArtifact = artifacts.find((artifact) => artifact && /\.stl$/i.test(artifact.name || ""));
@@ -6498,6 +6508,10 @@ async function pollChatJob(jobId) {
 async function handleChatSubmit(event) {
   event.preventDefault();
   if (state.chat.busy) return;
+  if (knowledgeShelf && knowledgeShelf.isBusy()) {
+    chatComposerStatus("Wait for the current document to finish processing.", "info", 4000);
+    return;
+  }
   const message = dom.chatInput ? dom.chatInput.value.trim() : "";
   const ready = state.chat.attachments.filter((item) => item.status === "ready" && item.id && !item.removed);
   const uploading = state.chat.attachments.some((item) => item.status === "uploading" && !item.removed);
@@ -6505,11 +6519,16 @@ async function handleChatSubmit(event) {
     chatComposerStatus("Wait for the image upload to finish.", "info", 4000);
     return;
   }
-  if (!message && !ready.length) {
+  const hasChatDocs = Boolean(
+    knowledgeShelf &&
+      state.activeChatId &&
+      knowledgeShelf.documents.some((doc) => doc.scope === "chat" && doc.chatId === state.activeChatId),
+  );
+  if (!message && !ready.length && !hasChatDocs) {
     if (dom.chatInput) dom.chatInput.focus();
     return;
   }
-  const prompt = message || "Summarize the attached image.";
+  const prompt = message || (ready.length ? "Summarize the attached image." : "Summarize these local documents.");
   const attachmentsMeta = ready.map((item) => ({
     id: item.id,
     name: item.name,
@@ -6531,8 +6550,14 @@ async function handleChatSubmit(event) {
   setBusy(dom.chatSend, true, "Working…");
   persistChatCache();
   renderChat();
+  let knowledgeResults = [];
   try {
+    if (knowledgeShelf) {
+      await knowledgeShelf.ensureLoaded().catch(() => {});
+      knowledgeResults = knowledgeShelf.retrieveForQuestion(prompt);
+    }
     const payload = { message: prompt, local_skills: localSkillsForChat() };
+    if (knowledgeResults.length && knowledgeShelf) payload.knowledge = knowledgeShelf.chatPayload(knowledgeResults);
     const project = activeProject();
     if (project) {
       const projectContext = SpacesLib.buildProjectContext(project);
@@ -6576,7 +6601,7 @@ async function handleChatSubmit(event) {
       resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck)
         ? resultObj.deck
         : null;
-    state.chat.messages.push({
+    const assistantMessage = {
       role: "assistant",
       text: reply,
       badge: done.route_badge || done.badge || resultObj.route_badge || "",
@@ -6584,7 +6609,12 @@ async function handleChatSubmit(event) {
       artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
       scad: scadSource || "",
       deck: deckData,
-    });
+    };
+    if (knowledgeShelf) {
+      const sources = knowledgeShelf.sourcesForMessage(resultObj.knowledge_sources, knowledgeResults);
+      if (sources.length) assistantMessage.sources = sources;
+    }
+    state.chat.messages.push(assistantMessage);
     persistChatCache();
     notifyBackgroundJobFinished(prompt, done).catch(() => {});
   } catch (error) {
@@ -6698,6 +6728,7 @@ const projectState = {
   modalOpen: false,
   modalFocus: null,
   loadWarning: "",
+  storeVerified: false,
 };
 
 function activeProject() {
@@ -6788,6 +6819,78 @@ function ensureActiveChatRecord() {
   return chat;
 }
 
+function ensureChatForDocs() {
+  if (!projectState.loaded) return null;
+  let chat = activeChatRecord();
+  let created = false;
+  if (!chat) {
+    chat = SpacesLib.createChatRecord(state.activeProjectId || null);
+    state.chats.push(chat);
+    state.activeChatId = chat.id;
+    created = true;
+  }
+  saveActiveWorkspacePref();
+  renderProjectRail();
+  if (created) {
+    persistProjectStore().catch((error) => {
+      const message = `Could not write AppData/proxima/projects.json: ${errorText(error)}`;
+      projectState.loadWarning = message;
+      projectRailWarning(message);
+    });
+  }
+  return chat;
+}
+
+function discardEmptyChatRecord(chatId) {
+  if (!chatId) return false;
+  const chat = state.chats.find((item) => item.id === chatId);
+  if (!chat) return false;
+  if (Array.isArray(chat.messages) && chat.messages.length) return false;
+  if (state.activeChatId === chatId && state.chat.messages.length) return false;
+  state.chats = state.chats.filter((item) => item.id !== chatId);
+  if (state.activeChatId === chatId) {
+    state.activeChatId = null;
+    state.chat.messages = [];
+    saveActiveWorkspacePref();
+  }
+  persistProjectStore().catch((error) => {
+    const message = `Could not write AppData/proxima/projects.json: ${errorText(error)}`;
+    projectState.loadWarning = message;
+    projectRailWarning(message);
+  });
+  renderProjectRail();
+  return true;
+}
+
+function renderKnowledgeUI() {
+  if (knowledgeShelf) knowledgeShelf.render();
+}
+
+function initLocalKnowledge() {
+  if (!RagLib || typeof createKnowledgeShelf !== "function") return;
+  knowledgeShelf = createKnowledgeShelf({
+    RagLib,
+    SpacesLib,
+    htmlEl,
+    apiFetch,
+    appDataReadText,
+    appDataWriteText,
+    errorText,
+    buildMultipartBody,
+    showLocalToast,
+    chatComposerStatus,
+    ensureProjectsLoaded,
+    ensureChatForDocs,
+    getActiveChatId: () => state.activeChatId,
+    getChats: () => state.chats,
+    isChatBusy: () => state.chat.busy,
+    areProjectsVerified: () => Boolean(projectState.storeVerified),
+    discardEmptyChatRecord,
+    addChatImageFiles,
+  });
+  knowledgeShelf.init();
+}
+
 function persistActiveChatRecord() {
   if (!projectState.loaded) return;
   if (!state.chat.messages.length) return;
@@ -6819,6 +6922,7 @@ function deleteStoredChat(chatId) {
     return;
   }
   state.chats = state.chats.filter((item) => item.id !== chatId);
+  if (knowledgeShelf) knowledgeShelf.removeDocsForChats([chatId]);
   if (state.activeChatId === chatId) {
     state.activeChatId = null;
     state.chat.messages = [];
@@ -7074,15 +7178,18 @@ function renderProjectContextUI() {
 function renderProjectWorkspace() {
   renderProjectRail();
   renderProjectContextUI();
+  renderKnowledgeUI();
 }
 
 async function loadProjectsFromAppData() {
   let raw = null;
   let readFailed = false;
+  let verified = true;
   try {
     raw = await appDataReadText(LOCAL_PROJECTS_FILE);
   } catch (error) {
     readFailed = true;
+    verified = false;
     projectState.loadWarning = `Could not read AppData/proxima/projects.json: ${errorText(error)}`;
   }
   let projects = [];
@@ -7094,6 +7201,7 @@ async function loadProjectsFromAppData() {
       projects = parsed.projects;
       chats = parsed.chats;
     } else {
+      verified = false;
       projectState.loadWarning = `${parsed.error} The file was left untouched.`;
     }
   } else if (!readFailed) {
@@ -7111,6 +7219,7 @@ async function loadProjectsFromAppData() {
   state.projects = projects;
   state.chats = chats;
   projectState.loaded = true;
+  projectState.storeVerified = verified;
   state.activeProjectId = null;
   state.activeChatId = null;
   const saved = readActiveWorkspacePref();
@@ -7135,7 +7244,7 @@ async function loadProjectsFromAppData() {
   state.chat.messages = active
     ? active.messages.map((item) => SpacesLib.normalizeChatMessage(item)).filter(Boolean)
     : [];
-  saveActiveWorkspacePref();
+  if (verified) saveActiveWorkspacePref();
   renderProjectWorkspace();
   renderChat();
   if (shouldWrite) {
@@ -7153,6 +7262,7 @@ function ensureProjectsLoaded() {
   if (!projectState.loadingPromise) {
     projectState.loadingPromise = loadProjectsFromAppData().catch((error) => {
       projectState.loaded = true;
+      projectState.storeVerified = false;
       projectState.loadWarning = `Could not load projects from AppData: ${errorText(error)}`;
       state.chat.messages = loadChatCache();
       renderProjectWorkspace();
@@ -7526,8 +7636,10 @@ function confirmDeleteProject() {
     projectModalStatus("Wait for the current reply to finish before deleting this project.", "error");
     return;
   }
+  const removedChatIds = state.chats.filter((chat) => chat.projectId === existing.id).map((chat) => chat.id);
   state.projects = state.projects.filter((item) => item.id !== existing.id);
   state.chats = state.chats.filter((chat) => chat.projectId !== existing.id);
+  if (knowledgeShelf && removedChatIds.length) knowledgeShelf.removeDocsForChats(removedChatIds);
   if (state.activeProjectId === existing.id) {
     state.activeProjectId = null;
     state.activeChatId = null;
@@ -10615,6 +10727,7 @@ function init() {
   initTabs();
   initChat();
   initProjectSpaces();
+  initLocalKnowledge();
   initPromptLibrary();
   initWizard();
   initPlugins();

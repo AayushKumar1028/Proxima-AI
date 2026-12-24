@@ -357,6 +357,12 @@ const DOM_IDS = {
   routingTable: "routing-table",
   routingStatus: "routing-status",
   routingReset: "routing-reset",
+  intentRules: "intent-rules",
+  intentStatus: "intent-status",
+  intentReset: "intent-reset",
+  routingStats: "routing-stats",
+  statsStatus: "stats-status",
+  statsReset: "stats-reset",
   settingsOnboarding: "settings-onboarding",
   tabChat: "tab-chat",
   chatGreeting: "chat-greeting",
@@ -2302,7 +2308,7 @@ function routePreviewBadge(category) {
 
 function routingOptionText(option) {
   const base = option.label || providerLabel(option.id) || option.id;
-  if (option.kind !== "local" && option.available === false) return `${base} (not enabled)`;
+  if (!["local", "auto"].includes(option.kind) && option.available === false) return `${base} (not enabled)`;
   return base;
 }
 
@@ -2468,6 +2474,293 @@ function renderRoutingTable() {
   categories.forEach((category) => table.appendChild(buildRoutingRow(category)));
 }
 
+
+
+/* ---- Settings: Smart Routing intent rules and local stats ----------------- */
+
+function openSmartRoutingSettings() {
+  if (!dom.settingsPanel || !dom.settingsToggle) return;
+  dom.settingsPanel.hidden = false;
+  dom.settingsToggle.setAttribute("aria-expanded", "true");
+  activateSettingsTab("routing");
+  if (dom.settingsPaneRouting && typeof dom.settingsPaneRouting.scrollIntoView === "function") {
+    dom.settingsPaneRouting.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+}
+
+function formatRoutingDuration(ms) {
+  const value = Math.max(0, Number(ms) || 0);
+  if (value < 1000) return `${Math.round(value)} ms`;
+  const seconds = value / 1000;
+  return `${seconds >= 10 ? seconds.toFixed(1) : seconds.toFixed(2)} s`;
+}
+
+function setIntentCardBusy(intentId, busy) {
+  if (!dom.intentRules) return;
+  const card = dom.intentRules.querySelector(`.intent-card[data-intent="${intentId}"]`);
+  if (!card) return;
+  card.querySelectorAll("input, select, button").forEach((node) => {
+    if (busy) {
+      node.dataset.wasDisabled = node.disabled ? "1" : "0";
+      node.disabled = true;
+    } else {
+      const wasDisabled = node.dataset.wasDisabled === "1";
+      node.disabled = wasDisabled;
+      delete node.dataset.wasDisabled;
+    }
+  });
+}
+
+async function persistIntentRule(intentId, update, okMessage) {
+  const body = {};
+  if (update.reset) body.reset = true;
+  if (update.keywords !== undefined) body.keywords = update.keywords;
+  if (update.target !== undefined) body.target = update.target;
+  setIntentCardBusy(intentId, true);
+  setStatus(dom.intentStatus, "Saving Smart Routing rules…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch(
+      `/api/routing/intents/${encodeURIComponent(intentId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      },
+      20000,
+    );
+    state.routing = await response.json();
+    state.routingLoaded = true;
+    renderRoutingTable();
+    renderIntentRules();
+    renderRoutingStats();
+    setStatus(dom.intentStatus, okMessage || "Smart Routing rules saved.", "ok");
+  } catch (error) {
+    setStatus(dom.intentStatus, `Could not save Smart Routing rules: ${errorText(error)}`, "error");
+    await loadRouting(true, { keepStatus: true });
+  }
+}
+
+async function resetAllIntentRules() {
+  if (dom.intentReset) dom.intentReset.disabled = true;
+  setStatus(dom.intentStatus, "Resetting intent rules…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch(
+      "/api/routing/intents/reset",
+      { method: "POST", headers: { Accept: "application/json" } },
+      20000,
+    );
+    state.routing = await response.json();
+    state.routingLoaded = true;
+    renderRoutingTable();
+    renderIntentRules();
+    renderRoutingStats();
+    setStatus(dom.intentStatus, "Every intent is back on its default cue words and provider.", "ok");
+  } catch (error) {
+    setStatus(dom.intentStatus, `Could not reset intent rules: ${errorText(error)}`, "error");
+    await loadRouting(true, { keepStatus: true });
+  } finally {
+    if (dom.intentReset) dom.intentReset.disabled = false;
+  }
+}
+
+async function resetRoutingStats() {
+  if (dom.statsReset) dom.statsReset.disabled = true;
+  setStatus(dom.statsStatus, "Clearing local routing stats…", "loading", { spinner: true });
+  try {
+    const response = await apiFetch(
+      "/api/routing/stats/reset",
+      { method: "POST", headers: { Accept: "application/json" } },
+      20000,
+    );
+    state.routing = await response.json();
+    state.routingLoaded = true;
+    renderRoutingTable();
+    renderIntentRules();
+    renderRoutingStats();
+    setStatus(dom.statsStatus, "Local routing stats cleared. No data left this computer.", "ok");
+  } catch (error) {
+    setStatus(dom.statsStatus, `Could not clear routing stats: ${errorText(error)}`, "error");
+    await loadRouting(true, { keepStatus: true });
+  } finally {
+    if (dom.statsReset) dom.statsReset.disabled = false;
+  }
+}
+
+function buildIntentCard(intent) {
+  const card = htmlEl("div", "intent-card");
+  card.dataset.intent = intent.id;
+
+  const head = htmlEl("div", "intent-head");
+  const heading = htmlEl("div", "intent-heading");
+  heading.appendChild(htmlEl("span", "route-badge", String(intent.label || intent.id).toUpperCase()));
+  heading.appendChild(htmlEl("span", "intent-best", intent.best_for || ""));
+  head.appendChild(heading);
+  const reset = htmlEl("button", "intent-reset", "Reset");
+  reset.type = "button";
+  reset.title = `Reset ${intent.label} cue words and preferred provider`;
+  reset.addEventListener("click", () =>
+    persistIntentRule(intent.id, { reset: true }, `${intent.label} is back on its default rules.`),
+  );
+  head.appendChild(reset);
+  card.appendChild(head);
+
+  card.appendChild(htmlEl("p", "intent-desc", intent.description || ""));
+  if (intent.route_note) card.appendChild(htmlEl("p", "intent-route-note", intent.route_note));
+
+  const keywordsLabel = htmlEl("label", "route-field intent-keywords-field");
+  keywordsLabel.appendChild(htmlEl("span", "route-field-label", "Cue words (comma separated)"));
+  const keywordsInput = htmlEl("textarea", "intent-keywords");
+  keywordsInput.rows = 2;
+  keywordsInput.autocomplete = "off";
+  keywordsInput.spellcheck = false;
+  keywordsInput.value = Array.isArray(intent.keywords) ? intent.keywords.join(", ") : "";
+  keywordsInput.placeholder = "Add words or phrases, one per comma";
+  keywordsInput.setAttribute("aria-label", `${intent.label} cue words`);
+  const savedKeywords = Array.isArray(intent.keywords) ? intent.keywords : [];
+  const parseKeywords = () =>
+    keywordsInput.value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  const keywordsChanged = () => {
+    const next = parseKeywords();
+    return (
+      next.length !== savedKeywords.length ||
+      next.some((item, index) => item.toLowerCase() !== String(savedKeywords[index] || "").toLowerCase())
+    );
+  };
+  keywordsLabel.appendChild(keywordsInput);
+  card.appendChild(keywordsLabel);
+
+  const controls = htmlEl("div", "intent-controls");
+  const targetLabel = htmlEl("label", "route-field intent-target-field");
+  targetLabel.appendChild(htmlEl("span", "route-field-label", "Preferred provider"));
+  const targetSelect = htmlEl("select", "route-select intent-target");
+  targetSelect.setAttribute("aria-label", `${intent.label} preferred provider`);
+  const options = Array.isArray(intent.target_options) ? intent.target_options : [];
+  options.forEach((option) => {
+    const node = document.createElement("option");
+    node.value = option.id;
+    node.textContent = routingOptionText(option);
+    if (option.id === intent.target) node.selected = true;
+    targetSelect.appendChild(node);
+  });
+  targetSelect.value = intent.target || "auto";
+  targetSelect.addEventListener("change", () => {
+    const chosen = options.find((option) => option.id === targetSelect.value);
+    const chosenLabel = chosen ? chosen.label : targetSelect.value;
+    const update = { target: targetSelect.value };
+    const savePendingKeywords = keywordsChanged();
+    if (savePendingKeywords) update.keywords = parseKeywords();
+    const providerMessage =
+      intent.id === "slides_docs" && targetSelect.value !== "auto"
+        ? `Slides / Docs prefers ${chosenLabel} for document requests. Slide decks stay on the local deck builder.`
+        : `${intent.label} prefers ${chosenLabel}.`;
+    persistIntentRule(
+      intent.id,
+      update,
+      savePendingKeywords ? `${providerMessage} Unsaved cue words were saved too.` : providerMessage,
+    );
+  });
+  targetLabel.appendChild(targetSelect);
+  controls.appendChild(targetLabel);
+
+  const save = htmlEl("button", "btn btn-secondary btn-small intent-save", "Save words");
+  save.type = "button";
+  save.disabled = true;
+  keywordsInput.addEventListener("input", () => {
+    save.disabled = !keywordsChanged();
+  });
+  const commitKeywords = () => {
+    if (save.disabled) return;
+    const next = parseKeywords();
+    persistIntentRule(
+      intent.id,
+      { keywords: next },
+      `${intent.label} now matches ${next.length ? `${next.length} cue word${next.length === 1 ? "" : "s"}` : "no cue words"}.`,
+    ).finally(() => {
+      save.disabled = true;
+    });
+  };
+  save.addEventListener("click", commitKeywords);
+  keywordsInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (!save.disabled) commitKeywords();
+    }
+  });
+  controls.appendChild(save);
+  card.appendChild(controls);
+  return card;
+}
+
+function renderIntentRules() {
+  const wrap = dom.intentRules;
+  if (!wrap) return;
+  wrap.replaceChildren();
+  const intents = state.routing && Array.isArray(state.routing.intents) ? state.routing.intents : [];
+  if (!intents.length) {
+    wrap.appendChild(htmlEl("p", "provider-empty", "No intent rules yet. Check the backend URL on the Connection tab."));
+    return;
+  }
+  intents.forEach((intent) => wrap.appendChild(buildIntentCard(intent)));
+}
+
+function renderRoutingStats() {
+  const wrap = dom.routingStats;
+  if (!wrap) return;
+  wrap.replaceChildren();
+  const stats = state.routing && state.routing.stats && typeof state.routing.stats === "object" ? state.routing.stats : null;
+  const models = stats && Array.isArray(stats.models) ? stats.models : [];
+  if (!models.length) {
+    wrap.appendChild(
+      htmlEl(
+        "p",
+        "routing-stats-empty",
+        "No routed replies yet. Send a chat message and its model usage and response time will appear here on this computer.",
+      ),
+    );
+    return;
+  }
+  const summary = htmlEl("div", "routing-stats-summary");
+  summary.appendChild(
+    htmlEl(
+      "span",
+      "routing-stat-chip",
+      `${Number(stats.total_requests || 0).toLocaleString("en-US")} routed repl${Number(stats.total_requests || 0) === 1 ? "y" : "ies"}`,
+    ),
+  );
+  summary.appendChild(htmlEl("span", "routing-stat-chip", `Average ${formatRoutingDuration(stats.average_ms)}`));
+  wrap.appendChild(summary);
+
+  const table = htmlEl("div", "routing-stats-table");
+  table.setAttribute("role", "table");
+  table.setAttribute("aria-label", "Local routing stats per model");
+  const header = htmlEl("div", "routing-stat-row routing-stat-head");
+  header.setAttribute("role", "row");
+  ["Model", "Uses", "Avg time"].forEach((label) => {
+    const cell = htmlEl("span", "", label);
+    cell.setAttribute("role", "columnheader");
+    header.appendChild(cell);
+  });
+  table.appendChild(header);
+  models.forEach((row) => {
+    const line = htmlEl("div", "routing-stat-row");
+    line.setAttribute("role", "row");
+    const modelCell = htmlEl("span", "routing-stat-model", row.label || row.provider_label || row.provider || "Model");
+    modelCell.title = row.model ? `${row.provider_label || row.provider} · ${row.model}` : row.provider_label || row.provider || "";
+    modelCell.setAttribute("role", "cell");
+    const countCell = htmlEl("span", "routing-stat-count", String(Number(row.count || 0)));
+    countCell.setAttribute("role", "cell");
+    const avgCell = htmlEl("span", "routing-stat-avg", formatRoutingDuration(row.average_ms));
+    avgCell.title = `Total ${formatRoutingDuration(row.total_ms)}`;
+    avgCell.setAttribute("role", "cell");
+    line.append(modelCell, countCell, avgCell);
+    table.appendChild(line);
+  });
+  wrap.appendChild(table);
+}
+
 async function loadRouting(force = false, options = {}) {
   if (state.routingLoaded && !force) return;
   if (!options.keepStatus) {
@@ -2478,23 +2771,32 @@ async function loadRouting(force = false, options = {}) {
     state.routing = await response.json();
     state.routingLoaded = true;
     renderRoutingTable();
+    renderIntentRules();
+    renderRoutingStats();
     if (!options.keepStatus) {
       setStatus(
         dom.routingStatus,
-        "Changes save immediately on the backend machine. Ollama is always the final fallback.",
+        "Changes save immediately on the backend machine. Ollama is always the final fallback. Routing stats stay local.",
         "info",
       );
+      setStatus(
+        dom.intentStatus,
+        "Cue words refine open-ended prompts. A preferred provider overrides the worker chain for cloud intents; 3D / CAD stays local.",
+        "info",
+      );
+      setStatus(dom.statsStatus, "Local only. Counts and average times stay in this computer's settings file.", "info");
     }
   } catch (error) {
     state.routing = null;
     state.routingLoaded = false;
     if (dom.routingTable) dom.routingTable.replaceChildren();
+    if (dom.intentRules) dom.intentRules.replaceChildren();
+    if (dom.routingStats) dom.routingStats.replaceChildren();
     if (!options.keepStatus) {
-      setStatus(
-        dom.routingStatus,
-        `Routing table needs a reachable desktop-mode backend. ${errorText(error)}`,
-        "error",
-      );
+      const detail = `Routing table needs a reachable desktop-mode backend. ${errorText(error)}`;
+      setStatus(dom.routingStatus, detail, "error");
+      setStatus(dom.intentStatus, detail, "error");
+      setStatus(dom.statsStatus, detail, "error");
     }
   }
 }
@@ -2511,6 +2813,8 @@ async function resetAllRoutes() {
     state.routing = await response.json();
     state.routingLoaded = true;
     renderRoutingTable();
+    renderIntentRules();
+    renderRoutingStats();
     setStatus(dom.routingStatus, "Every category is back on its default route.", "ok");
   } catch (error) {
     setStatus(dom.routingStatus, `Could not reset routing: ${errorText(error)}`, "error");
@@ -3242,6 +3546,8 @@ function initSettings() {
     });
   }
   if (dom.routingReset) dom.routingReset.addEventListener("click", resetAllRoutes);
+  if (dom.intentReset) dom.intentReset.addEventListener("click", resetAllIntentRules);
+  if (dom.statsReset) dom.statsReset.addEventListener("click", resetRoutingStats);
   if (dom.settingsOnboarding) {
     dom.settingsOnboarding.addEventListener("click", () => {
       dom.settingsPanel.hidden = true;
@@ -3490,30 +3796,7 @@ function chatReplyFromResult(result) {
 }
 
 function appendChatAssistantResult(done) {
-  const resultObj = done && done.result && typeof done.result === "object" ? done.result : {};
-  const reply =
-    chatReplyFromResult(done && done.result) || "Done. The task finished on the backend, but it returned no text.";
-  const scadSource =
-    (typeof resultObj.scad === "string" && resultObj.scad.trim()) ||
-    (typeof done.scad === "string" && done.scad.trim()) ||
-    extractScadFromText(reply) ||
-    "";
-  const deckData =
-    resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck) ? resultObj.deck : null;
-  const assistantMessage = {
-    role: "assistant",
-    text: reply,
-    badge: done.route_badge || done.badge || resultObj.route_badge || "",
-    provider: done.provider || "",
-    artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
-    scad: scadSource || "",
-    deck: deckData,
-  };
-  if (knowledgeShelf) {
-    const sources = knowledgeShelf.sourcesForMessage(resultObj.knowledge_sources, []);
-    if (sources.length) assistantMessage.sources = sources;
-  }
-  state.chat.messages.push(assistantMessage);
+  state.chat.messages.push(assistantMessageFromDone(done, []));
   persistChatCache();
   renderChat();
 }
@@ -3532,7 +3815,7 @@ function handleQuickLaunchExpand(payload = {}) {
     if (!alreadyThere) state.chat.messages.push({ role: "user", text: prompt });
   }
   if (answer) {
-    state.chat.messages.push({
+    const quickMessage = {
       role: "assistant",
       text: answer,
       badge: payload.badge || "",
@@ -3540,7 +3823,10 @@ function handleQuickLaunchExpand(payload = {}) {
       artifacts: [],
       scad: "",
       deck: null,
-    });
+    };
+    const quickRouting = extractAssistantRouting(payload, null);
+    if (quickRouting) quickMessage.routing = quickRouting;
+    state.chat.messages.push(quickMessage);
     persistChatCache();
     renderChat();
   } else if (prompt && jobId) {
@@ -6016,19 +6302,24 @@ function loadChatCache() {
     return raw
       .filter((item) => item && typeof item === "object" && typeof item.text === "string")
       .slice(-CHAT_CACHE_LIMIT)
-      .map((item) => ({
-        role: item.role === "user" ? "user" : "assistant",
-        text: item.text,
-        badge: typeof item.badge === "string" ? item.badge : "",
-        provider: typeof item.provider === "string" ? item.provider : "",
-        artifacts: Array.isArray(item.artifacts) ? item.artifacts.filter((art) => art && art.name && art.url) : [],
-        scad: typeof item.scad === "string" ? item.scad : "",
-        deck: item.deck && typeof item.deck === "object" && !Array.isArray(item.deck) ? item.deck : null,
-        error: Boolean(item.error),
-        attachments: Array.isArray(item.attachments)
-          ? item.attachments.filter((att) => att && typeof att.name === "string").slice(0, MAX_CHAT_ATTACHMENTS)
-          : [],
-      }));
+      .map((item) => {
+        const message = {
+          role: item.role === "user" ? "user" : "assistant",
+          text: item.text,
+          badge: typeof item.badge === "string" ? item.badge : "",
+          provider: typeof item.provider === "string" ? item.provider : "",
+          artifacts: Array.isArray(item.artifacts) ? item.artifacts.filter((art) => art && art.name && art.url) : [],
+          scad: typeof item.scad === "string" ? item.scad : "",
+          deck: item.deck && typeof item.deck === "object" && !Array.isArray(item.deck) ? item.deck : null,
+          error: Boolean(item.error),
+          attachments: Array.isArray(item.attachments)
+            ? item.attachments.filter((att) => att && typeof att.name === "string").slice(0, MAX_CHAT_ATTACHMENTS)
+            : [],
+        };
+        const routing = extractAssistantRouting(item, null);
+        if (routing) message.routing = routing;
+        return message;
+      });
   } catch {
     return [];
   }
@@ -6047,8 +6338,321 @@ function persistChatCache() {
   }
 }
 
+
+/* ---- Smart Routing reply pill + Retry with… switcher ---------------------- */
+
+function extractAssistantRouting(done, resultObj) {
+  const raw = (done && done.routing) || (resultObj && resultObj.routing) || null;
+  if (!raw || typeof raw !== "object" || typeof raw.pill !== "string" || !raw.pill.trim()) return null;
+  const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
+  const targets = (Array.isArray(raw.retry_targets) ? raw.retry_targets : [])
+    .filter((item) => item && typeof item.id === "string" && item.id.trim())
+    .slice(0, 12)
+    .map((item) => ({
+      id: text(item.id, 40),
+      label: text(item.label || item.id, 80),
+      kind: text(item.kind, 24),
+      available: item.available === true,
+      current: item.current === true,
+    }));
+  return {
+    pill: text(raw.pill.trim(), 140),
+    intent: text(raw.intent, 40),
+    intent_label: text(raw.intent_label, 60),
+    best_for: text(raw.best_for, 60),
+    matched: text(raw.matched, 160),
+    category: text(raw.category, 30),
+    provider: text(raw.provider, 48),
+    target: text(raw.target, 48),
+    target_label: text(raw.target_label, 80),
+    local_only: raw.local_only === true,
+    retryable: raw.retryable === true,
+    retry_targets: targets,
+  };
+}
+
+function assistantMessageFromDone(done, knowledgeResults = []) {
+  const resultObj = done && done.result && typeof done.result === "object" ? done.result : {};
+  let reply = "";
+  if (done && typeof done.result === "string") reply = done.result;
+  else if (done && done.result && typeof done.result === "object") {
+    reply = done.result.markdown || done.result.reply || done.result.final || "";
+  }
+  if (!reply) reply = "Done. The task finished on the backend, but it returned no text.";
+  const scadSource =
+    (typeof resultObj.scad === "string" && resultObj.scad.trim()) ||
+    (typeof done.scad === "string" && done.scad.trim()) ||
+    extractScadFromText(reply) ||
+    "";
+  const deckData =
+    resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck)
+      ? resultObj.deck
+      : null;
+  const assistantMessage = {
+    role: "assistant",
+    text: reply,
+    badge: (done && (done.route_badge || done.badge)) || resultObj.route_badge || "",
+    provider: (done && done.provider) || "",
+    artifacts: Array.isArray(done && done.artifacts) ? done.artifacts : [],
+    scad: scadSource || "",
+    deck: deckData,
+  };
+  const routing = extractAssistantRouting(done, resultObj);
+  if (routing) assistantMessage.routing = routing;
+  if (knowledgeShelf) {
+    const sources = knowledgeShelf.sourcesForMessage(resultObj.knowledge_sources, knowledgeResults);
+    if (sources.length) assistantMessage.sources = sources;
+  }
+  return assistantMessage;
+}
+
+function closeRetryMenus(returnFocus = false) {
+  let focusToggle = null;
+  document.querySelectorAll(".chat-retry-menu").forEach((menu) => {
+    if (returnFocus && menu.classList.contains("is-floating") && menu.__retryToggle) {
+      focusToggle = menu.__retryToggle;
+    }
+    menu.hidden = true;
+    if (menu.classList.contains("is-floating")) menu.remove();
+  });
+  document.querySelectorAll(".chat-retry-toggle").forEach((toggle) => {
+    if (!toggle.disabled) toggle.setAttribute("aria-expanded", "false");
+  });
+  if (focusToggle && focusToggle.isConnected && !focusToggle.disabled) {
+    focusToggle.focus({ preventScroll: true });
+  }
+}
+
+function openFloatingRetryMenu(menu, toggle) {
+  menu.__retryToggle = toggle;
+  if (!menu.isConnected) {
+    menu.classList.add("is-floating");
+    document.body.appendChild(menu);
+  }
+  menu.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  menu.style.left = "0px";
+  menu.style.top = "0px";
+  const toggleRect = toggle.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const margin = 8;
+  const maxLeft = Math.max(margin, window.innerWidth - menuRect.width - margin);
+  const left = Math.min(Math.max(margin, toggleRect.right - menuRect.width), maxLeft);
+  let top = toggleRect.bottom + 6;
+  if (top + menuRect.height > window.innerHeight - margin) {
+    top = Math.max(margin, toggleRect.top - menuRect.height - 6);
+  }
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+  const first = menu.querySelector("button:not(:disabled)");
+  if (first && typeof first.focus === "function") first.focus({ preventScroll: true });
+}
+
+function buildRoutingBar(message, messageIndex) {
+  const routing = message && message.routing && typeof message.routing === "object" ? message.routing : null;
+  if (!routing || typeof routing.pill !== "string" || !routing.pill.trim()) return null;
+  const bar = htmlEl("div", "chat-route-bar");
+  const pill = htmlEl("span", "chat-route-pill", routing.pill);
+  pill.dataset.intent = routing.intent || "";
+  const reasons = [];
+  if (routing.matched) reasons.push(routing.matched);
+  if (routing.intent_label) reasons.push(`Intent: ${routing.intent_label}`);
+  pill.title = reasons.join(" · ") || routing.pill;
+  bar.appendChild(pill);
+
+  const retryWrap = htmlEl("div", "chat-retry");
+  const retryingLabel = typeof message.retryingLabel === "string" ? message.retryingLabel : "";
+  const toggle = htmlEl("button", "chat-retry-toggle", retryingLabel ? `Retrying with ${retryingLabel}…` : "Retry with…");
+  toggle.type = "button";
+  const menuId = `chat-retry-menu-${messageIndex}`;
+  toggle.setAttribute("aria-haspopup", "menu");
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", menuId);
+  toggle.setAttribute("aria-label", `Retry this prompt with another provider. ${routing.pill}`);
+  if (retryingLabel) {
+    toggle.disabled = true;
+    toggle.dataset.retrying = "1";
+  }
+  const menu = htmlEl("div", "chat-retry-menu");
+  menu.id = menuId;
+  menu.setAttribute("role", "menu");
+  menu.hidden = true;
+
+  const targets = Array.isArray(routing.retry_targets) ? routing.retry_targets : [];
+  if (!targets.length) {
+    menu.appendChild(
+      htmlEl(
+        "p",
+        "chat-retry-note",
+        routing.local_only
+          ? "Local-only route. This task runs on this computer and never calls a cloud provider."
+          : "No other providers are available for this route.",
+      ),
+    );
+    const settings = htmlEl("button", "chat-retry-settings", "Open Smart Routing");
+    settings.type = "button";
+    settings.setAttribute("role", "menuitem");
+    settings.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeRetryMenus();
+      openSmartRoutingSettings();
+    });
+    menu.appendChild(settings);
+  } else {
+    targets.forEach((target) => {
+      const item = htmlEl("button", `chat-retry-item${target.current ? " is-current" : ""}`);
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.dataset.provider = target.id;
+      item.disabled = Boolean(target.current || !target.available || retryingLabel);
+      item.appendChild(htmlEl("span", "chat-retry-item-label", target.label || target.id));
+      const hint = target.current ? "Current" : target.available ? "Run again" : "Not enabled";
+      if (!target.current && !target.available) item.title = "Set up this provider in Settings → Providers.";
+      item.appendChild(htmlEl("span", "chat-retry-item-hint", hint));
+      item.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRetryMenus();
+        retryAssistantMessage(messageIndex, target.id, target.label || target.id);
+      });
+      menu.appendChild(item);
+    });
+    if (targets.every((target) => target.current || !target.available)) {
+      menu.appendChild(
+        htmlEl(
+          "p",
+          "chat-retry-note",
+          "No other providers are enabled. Add a provider in Settings → Providers, then retry.",
+        ),
+      );
+    }
+  }
+  toggle.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const willOpen = menu.hidden || !menu.isConnected;
+    closeRetryMenus();
+    if (willOpen) openFloatingRetryMenu(menu, toggle);
+  });
+  menu.addEventListener("click", (event) => event.stopPropagation());
+  menu.addEventListener("keydown", (event) => {
+    const items = [...menu.querySelectorAll("button:not(:disabled)")];
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeRetryMenus();
+      if (toggle.isConnected && !toggle.disabled) toggle.focus({ preventScroll: true });
+      return;
+    }
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement);
+    let nextIndex = null;
+    if (event.key === "ArrowDown") nextIndex = current < 0 ? 0 : (current + 1) % items.length;
+    else if (event.key === "ArrowUp") nextIndex = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = items.length - 1;
+    else if (event.key === "Tab") {
+      closeRetryMenus();
+      return;
+    }
+    if (nextIndex !== null) {
+      event.preventDefault();
+      items[nextIndex].focus({ preventScroll: true });
+    }
+  });
+  retryWrap.append(toggle);
+  bar.appendChild(retryWrap);
+  return bar;
+}
+
+async function retryAssistantMessage(messageIndex, providerId, providerLabelText) {
+  if (state.chat.busy) {
+    chatComposerStatus("Wait for the current reply to finish before retrying.", "info", 4000);
+    return;
+  }
+  const message = state.chat.messages[messageIndex];
+  if (!message || message.role !== "assistant" || !message.routing) return;
+  const userMessage = state.chat.messages
+    .slice(0, messageIndex)
+    .reverse()
+    .find((item) => item && item.role === "user" && typeof item.text === "string");
+  if (!userMessage) {
+    chatComposerStatus("Could not find the prompt for this reply.", "info", 4000);
+    return;
+  }
+  const prompt = userMessage.text;
+  const previous = { ...message };
+  const label = providerLabelText || providerId;
+  message.retryingLabel = label;
+  state.chat.busy = true;
+  setBusy(dom.chatSend, true, "Retrying…");
+  renderChat();
+  chatComposerStatus(`Retrying the same prompt with ${label}…`, "info", 0);
+  let retryKnowledgeResults = [];
+  try {
+    const payload = { message: prompt, preferred_target: providerId, local_skills: localSkillsForChat() };
+    const retryAttachments = (Array.isArray(userMessage.attachments) ? userMessage.attachments : [])
+      .filter((item) => item && item.id && item.name)
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        mime: item.mime || "application/octet-stream",
+        size: item.size || 0,
+        kind: item.kind || "file",
+      }));
+    if (retryAttachments.length) payload.attachments = retryAttachments;
+    const project = activeProject();
+    if (project) {
+      const projectContext = SpacesLib.buildProjectContext(project);
+      if (projectContext) payload.project = projectContext;
+      if (project.defaultSkill && project.defaultSkill !== "auto") payload.project_skill = project.defaultSkill;
+    }
+    if (knowledgeShelf) {
+      try {
+        await knowledgeShelf.ensureLoaded();
+      } catch {
+        /* Knowledge retrieval is optional for a retry. */
+      }
+      retryKnowledgeResults = knowledgeShelf.retrieveForQuestion(prompt);
+      if (retryKnowledgeResults.length) payload.knowledge = knowledgeShelf.chatPayload(retryKnowledgeResults);
+    }
+    const response = await apiFetch(
+      "/api/chat",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      },
+      30000,
+    );
+    const job = await response.json();
+    const done = await pollChatJob(job.job_id);
+    const next = assistantMessageFromDone(done, retryKnowledgeResults);
+    const currentIndex = state.chat.messages.indexOf(message);
+    if (currentIndex === -1) {
+      state.chat.messages.push(next);
+    } else {
+      Object.keys(message).forEach((key) => delete message[key]);
+      Object.assign(message, next);
+    }
+    persistChatCache();
+    chatComposerStatus(`${label} answered the same prompt.`, "ok", 3500);
+  } catch (error) {
+    Object.keys(message).forEach((key) => delete message[key]);
+    Object.assign(message, previous);
+    chatComposerStatus(`Retry with ${label} failed: ${errorText(error)}`, "error", 7000);
+  } finally {
+    state.chat.busy = false;
+    setBusy(dom.chatSend, false);
+    renderChat();
+    if (dom.chatInput) dom.chatInput.focus();
+  }
+}
+
 function renderChat() {
   if (!dom.chatThread) return;
+  closeRetryMenus();
   chatPptxControllers.forEach((studio) => {
     try {
       studio.destroy();
@@ -6063,7 +6667,7 @@ function renderChat() {
     if (arenaMode) arenaMode.mount(dom.chatThread);
     return;
   }
-  state.chat.messages.forEach((message) => {
+  state.chat.messages.forEach((message, messageIndex) => {
     const bubble = htmlEl("article", `chat-msg ${message.role === "user" ? "chat-msg-user" : "chat-msg-ai"}${message.error ? " chat-error" : ""}`);
     if (message.role === "user") {
       bubble.appendChild(htmlEl("span", "chat-user-text", message.text));
@@ -6075,6 +6679,8 @@ function renderChat() {
         bubble.appendChild(row);
       }
     } else {
+      const routeBar = buildRoutingBar(message, messageIndex);
+      if (routeBar) bubble.appendChild(routeBar);
       const meta = htmlEl("div", "chat-meta");
       meta.appendChild(htmlEl("span", "chat-badge", message.badge || "PROXIMA · ROUTE"));
       const provider = providerLabel(message.provider);
@@ -6693,35 +7299,7 @@ async function handleChatSubmit(event) {
     );
     const job = await response.json();
     const done = await pollChatJob(job.job_id);
-    let reply = "";
-    if (typeof done.result === "string") reply = done.result;
-    else if (done.result && typeof done.result === "object") {
-      reply = done.result.markdown || done.result.reply || done.result.final || "";
-    }
-    if (!reply) reply = "Done. The task finished on the backend, but it returned no text.";
-    const resultObj = done.result && typeof done.result === "object" ? done.result : {};
-    const scadSource =
-      (typeof resultObj.scad === "string" && resultObj.scad.trim()) ||
-      (typeof done.scad === "string" && done.scad.trim()) ||
-      extractScadFromText(reply) ||
-      "";
-    const deckData =
-      resultObj.deck && typeof resultObj.deck === "object" && !Array.isArray(resultObj.deck)
-        ? resultObj.deck
-        : null;
-    const assistantMessage = {
-      role: "assistant",
-      text: reply,
-      badge: done.route_badge || done.badge || resultObj.route_badge || "",
-      provider: done.provider || "",
-      artifacts: Array.isArray(done.artifacts) ? done.artifacts : [],
-      scad: scadSource || "",
-      deck: deckData,
-    };
-    if (knowledgeShelf) {
-      const sources = knowledgeShelf.sourcesForMessage(resultObj.knowledge_sources, knowledgeResults);
-      if (sources.length) assistantMessage.sources = sources;
-    }
+    const assistantMessage = assistantMessageFromDone(done, knowledgeResults);
     state.chat.messages.push(assistantMessage);
     persistChatCache();
     notifyBackgroundJobFinished(prompt, done).catch(() => {});
@@ -6788,6 +7366,12 @@ function initSiteGallery() {
 function initChat() {
   if (!dom.chatForm) return;
   dom.chatForm.addEventListener("submit", handleChatSubmit);
+  document.addEventListener("click", () => closeRetryMenus());
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeRetryMenus(true);
+  });
+  window.addEventListener("resize", closeRetryMenus);
+  window.addEventListener("scroll", closeRetryMenus, true);
   dom.chatInput.addEventListener("keydown", (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter" && !event.shiftKey) {

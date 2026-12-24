@@ -849,7 +849,9 @@ def test_desktop_has_routing_settings_and_monospace_route_badge():
         'id="routing-table"',
         'id="routing-status"',
         'id="routing-reset"',
-        "Settings → Routing",
+        "Settings → Smart Routing",
+        'id="intent-rules"',
+        'id="routing-stats"',
     ):
         assert marker in html, marker
     for marker in (

@@ -317,6 +317,37 @@
       .slice(0, 12);
   }
 
+  function normalizeRoutingMeta(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var pill = cleanLine(raw.pill || '', 140);
+    if (!pill) return null;
+    var targets = [];
+    (Array.isArray(raw.retry_targets) ? raw.retry_targets : []).slice(0, 12).forEach(function (item) {
+      if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id.trim()) return;
+      targets.push({
+        id: cleanLine(item.id, 40),
+        label: cleanLine(item.label || item.id, 80),
+        kind: cleanLine(item.kind || '', 24),
+        available: item.available === true,
+        current: item.current === true
+      });
+    });
+    return {
+      pill: pill,
+      intent: cleanLine(raw.intent || '', 40),
+      intent_label: cleanLine(raw.intent_label || '', 60),
+      best_for: cleanLine(raw.best_for || '', 60),
+      matched: cleanLine(raw.matched || '', 160),
+      category: cleanLine(raw.category || '', 30),
+      provider: cleanLine(raw.provider || '', 48),
+      target: cleanLine(raw.target || '', 48),
+      target_label: cleanLine(raw.target_label || '', 80),
+      local_only: raw.local_only === true,
+      retryable: raw.retryable === true,
+      retry_targets: targets
+    };
+  }
+
   function normalizeChatMessage(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.text !== 'string') return null;
     var message = {
@@ -337,6 +368,8 @@
     if (typeof raw.pptxStudioKey === 'string' && raw.pptxStudioKey) message.pptxStudioKey = raw.pptxStudioKey;
     var sources = normalizeChatSources(raw.sources);
     if (sources.length) message.sources = sources;
+    var routing = normalizeRoutingMeta(raw.routing);
+    if (routing) message.routing = routing;
     return message;
   }
 
@@ -513,6 +546,7 @@
     newChatTitle: newChatTitle,
     createChatRecord: createChatRecord,
     normalizeChatMessage: normalizeChatMessage,
+    normalizeRoutingMeta: normalizeRoutingMeta,
     normalizeChat: normalizeChat,
     buildProjectStore: buildProjectStore,
     parseProjectStore: parseProjectStore,

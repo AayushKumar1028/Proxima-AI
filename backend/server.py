@@ -3128,6 +3128,14 @@ class RoutingBulkUpdate(BaseModel):
     reset: bool = False
 
 
+class IntentRuleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keywords: list[str] | None = Field(default=None, max_length=60)
+    target: str | None = Field(default=None, max_length=32)
+    reset: bool = False
+
+
 class OrchestrateRequest(BaseModel):
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20100)]
     route: Literal["auto", "chat", "pptx", "study", "model", "research", "python"] | None = None
@@ -3286,6 +3294,46 @@ async def api_routing_reset(_: str = Depends(_require_desktop_dependency)) -> di
         raise HTTPException(status_code=500, detail="Could not save the routing table. Check folder permissions.") from exc
 
 
+@app.put("/api/routing/intents/{intent}")
+async def api_routing_intent_put(
+    intent: str, req: IntentRuleUpdate, _: str = Depends(_require_desktop_dependency)
+) -> dict[str, Any]:
+    """Update editable Smart Routing cue words or preferred provider for one intent."""
+    try:
+        return orchestrator.set_intent_rule(
+            intent,
+            keywords=req.keywords,
+            target=req.target,
+            reset=req.reset,
+        )
+    except orchestrator.RoutingConfigError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except OSError as exc:
+        LOG.warning("Could not save Smart Routing rules: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save Smart Routing rules. Check folder permissions.") from exc
+
+
+@app.post("/api/routing/intents/reset")
+async def api_routing_intents_reset(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+    """Reset every Smart Routing intent rule to its defaults."""
+    try:
+        return orchestrator.reset_intent_rules()
+    except OSError as exc:
+        LOG.warning("Could not reset Smart Routing rules: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not reset Smart Routing rules. Check folder permissions.") from exc
+
+
+@app.post("/api/routing/stats/reset")
+async def api_routing_stats_reset(_: str = Depends(_require_desktop_dependency)) -> dict[str, Any]:
+    """Clear local routing stats. Nothing is sent externally."""
+    try:
+        orchestrator.reset_routing_stats()
+        return orchestrator.public_routing()
+    except OSError as exc:
+        LOG.warning("Could not clear local routing stats: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not clear routing stats. Check folder permissions.") from exc
+
+
 def _builder_orchestrate_payload(outcome: "RouteOutcome", started: float, category: str) -> dict[str, Any]:
     """Wrap a local builder RouteOutcome in the /api/orchestrate response shape."""
     result = outcome.result
@@ -3364,7 +3412,30 @@ async def _orchestrate_builder(category: str, message: str, plan: dict[str, Any]
         raise
     except (AIError, ValidationError) as exc:
         raise _ai_http_error(exc) from exc
-    return _builder_orchestrate_payload(outcome, started, category)
+    payload = _builder_orchestrate_payload(outcome, started, category)
+    target = str((outcome.result.get("target") if isinstance(outcome.result, dict) else "") or orchestrator.primary_target(category))
+    model = str(payload.get("model") or "")
+    routing_meta = orchestrator.build_routing_meta(
+        message,
+        category=category,
+        provider=outcome.provider,
+        target=target,
+        route=plan.get("route"),
+        model=model,
+    )
+    payload["routing"] = routing_meta
+    try:
+        orchestrator.record_route_stat(
+            outcome.provider,
+            model,
+            int(payload.get("elapsed_ms") or 0),
+            category=category,
+            target=target,
+            intent=str(routing_meta.get("intent") or ""),
+        )
+    except OSError:
+        LOG.warning("Could not save local routing stats", exc_info=True)
+    return payload
 
 
 @app.post("/api/orchestrate")
@@ -3450,7 +3521,19 @@ async def api_orchestrate(req: OrchestrateRequest, request: Request) -> dict[str
         )
     except (AIError, ValidationError, orchestrator.RoutingConfigError) as exc:
         raise _ai_http_error(exc) from exc
-    return {"id": uuid.uuid4().hex[:12], **outcome.public_dict()}
+    payload = {"id": uuid.uuid4().hex[:12], **outcome.public_dict()}
+    try:
+        orchestrator.record_route_stat(
+            outcome.provider,
+            outcome.model,
+            outcome.elapsed_ms,
+            category=outcome.category or outcome.task_type,
+            target=outcome.target or outcome.provider,
+            intent=str((outcome.routing or {}).get("intent") or ""),
+        )
+    except OSError:
+        LOG.warning("Could not save local routing stats", exc_info=True)
+    return payload
 
 
 # ---- Desktop website rewriter: local source -> AI edit -> native save --------
@@ -5996,6 +6079,7 @@ def _public_chat_job(job: dict[str, Any]) -> dict[str, Any]:
         "provider": job["provider"],
         "badge": job.get("badge"),
         "route_badge": job.get("route_badge"),
+        "routing": copy.deepcopy(job.get("routing")),
         "mode": job.get("mode", "web"),
         "result": copy.deepcopy(job["result"]),
         "artifacts": copy.deepcopy(job["artifacts"]),
@@ -6031,6 +6115,7 @@ def _create_chat_job(
         "provider": None,
         "badge": None,
         "route_badge": None,
+        "routing": None,
         "mode": mode,
         "result": None,
         "artifacts": [],
@@ -6175,6 +6260,38 @@ async def _execute_chat_route(
     raise HTTPException(status_code=400, detail="Unknown chat route.")
 
 
+def _chat_routing_meta(
+    plan: dict[str, Any], message: str, provider: str, result: Any
+) -> tuple[str, str, str, dict[str, Any]]:
+    """Build pill/reason metadata and the local stats model for one chat result."""
+    result_obj = result if isinstance(result, dict) else {}
+    category = str(result_obj.get("category") or "").strip().lower()
+    if category not in orchestrator.CATEGORY_META:
+        plan_category = str(plan.get("category") or "").strip().lower()
+        category = plan_category if plan_category in orchestrator.CATEGORY_META else ""
+    if not category:
+        category = {"model": "cad", "pptx": "pptx", "study": "study", "research": "research"}.get(
+            str(plan.get("route") or ""), "general"
+        )
+    target = str(result_obj.get("target") or provider or "")
+    model = str(result_obj.get("model") or "")
+    if not model:
+        qa = result_obj.get("qa")
+        if isinstance(qa, dict):
+            model = str(qa.get("model") or "")
+    if not model:
+        model = target or provider or ""
+    meta = orchestrator.build_routing_meta(
+        message,
+        category=category,
+        provider=provider,
+        target=target,
+        route=plan.get("route"),
+        model=model,
+    )
+    return category, target, model, meta
+
+
 async def _run_chat_job(job_id: str) -> None:
     current = asyncio.current_task()
     try:
@@ -6236,6 +6353,12 @@ async def _run_chat_job(job_id: str) -> None:
             LOG.exception("Chat job %s (%s) crashed", job_id, plan.get("route"))
             _finish_chat_job(job_id, status="error", error="The job failed on the server. Check the server log.")
             return
+        routing_category, routing_target, routing_model, routing_meta = _chat_routing_meta(
+            plan, job["message"], provider, result
+        )
+        if isinstance(result, dict):
+            result = dict(result)
+            result["routing"] = routing_meta
         with _CHAT_LOCK:
             job = _CHAT_JOBS.get(job_id)
             if job is None or job["_cancel"] or job["status"] == "cancelled":
@@ -6247,10 +6370,24 @@ async def _run_chat_job(job_id: str) -> None:
             job["provider"] = provider
             job["badge"] = badge
             job["route_badge"] = route_badge or badge
+            job["routing"] = routing_meta
             job["status"] = "done"
             job["error"] = None
             job["_finished"] = time.monotonic()
+            finished_at = job["_finished"]
+            finished_ms = int(max(0.0, (finished_at - job["_mono"]) * 1000))
             job["updated_at"] = _now()
+        try:
+            orchestrator.record_route_stat(
+                provider,
+                routing_model,
+                finished_ms,
+                category=routing_category,
+                target=routing_target,
+                intent=str(routing_meta.get("intent") or ""),
+            )
+        except OSError:
+            LOG.warning("Could not save local routing stats", exc_info=True)
     finally:
         with _CHAT_LOCK:
             task_ref = _CHAT_TASKS.get(job_id)

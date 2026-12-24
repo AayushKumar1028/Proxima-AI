@@ -58,7 +58,7 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tab-connection" aria-selected="true" aria-controls="settings-pane-connection" data-settings-tab="connection">Connection</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-desktop" aria-selected="false" aria-controls="settings-pane-desktop" data-settings-tab="desktop" tabindex="-1">Desktop</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
-      <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Smart Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-prompts" aria-selected="false" aria-controls="settings-pane-prompts" data-settings-tab="prompts" tabindex="-1">Prompts</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
@@ -143,22 +143,46 @@
     <div class="settings-pane" id="settings-pane-routing" role="tabpanel" aria-labelledby="settings-tab-routing" hidden>
       <div class="settings-inner routing-inner">
         <div class="settings-copy">
-          <p class="eyebrow">Settings → Routing · desktop mode</p>
-          <h2>Category routing</h2>
-          <p>Slash commands and keywords classify first. Ambiguous prompts ask local Ollama for one strict category. Swap the primary worker or reorder fallbacks for any row; Ollama is always added as the last resort. CAD, study, and slides stay local and never call a cloud provider.</p>
+          <p class="eyebrow">Settings → Smart Routing · desktop mode</p>
+          <h2>Intent routing</h2>
+          <p>A lightweight intent classifier reads each prompt and labels it Coding, 3D / CAD, Slides / Docs, Deep research, Quick Q&amp;A, or Creative writing. Edit the cue words and preferred provider for each intent below, or change the worker route for each category. Every reply shows a pill above it that explains why the model was picked, with a Retry with… switcher to run the same prompt on another provider.</p>
+          <p>CAD, study, and slide decks stay local and never call a cloud provider. Usage counts and average response times stay in this computer's local settings file. Proxima sends no telemetry.</p>
           <div class="routing-legend" aria-hidden="true">
-            <span class="route-badge">CODE · COPILOT</span>
-            <span class="route-badge">CAD · OPENSCAD</span>
-            <span class="route-badge">RESEARCH · PERPLEXITY</span>
+            <span class="route-badge">CODING</span>
+            <span class="route-badge">CAD</span>
+            <span class="route-badge">SLIDES / DOCS</span>
+            <span class="route-badge">RESEARCH</span>
+            <span class="route-badge">QUICK Q&amp;A</span>
+            <span class="route-badge">CREATIVE</span>
           </div>
         </div>
         <div class="routing-pane">
-          <div class="routing-pane-head">
-            <p class="routing-pane-title">Routing table</p>
-            <button type="button" class="btn btn-secondary btn-small" id="routing-reset">Reset all to defaults</button>
-          </div>
-          <p class="inline-status" id="routing-status" role="status" aria-live="polite">Open this tab to load the routing table from the backend.</p>
-          <div class="routing-table" id="routing-table"></div>
+          <section class="routing-section" aria-labelledby="smart-rules-heading">
+            <div class="routing-pane-head">
+              <p class="routing-pane-title" id="smart-rules-heading">Intent classifier &amp; rules</p>
+              <button type="button" class="btn btn-secondary btn-small" id="intent-reset">Reset intent rules</button>
+            </div>
+            <p class="routing-pane-note">Cue words are matched as whole words or phrases, one per comma. They refine open-ended prompts, and the preferred provider overrides the worker chain for cloud intents. Local-only modes keep their local route.</p>
+            <p class="inline-status" id="intent-status" role="status" aria-live="polite">Open this tab to load the intent rules from the backend.</p>
+            <div class="intent-rules" id="intent-rules"></div>
+          </section>
+          <section class="routing-section" aria-labelledby="worker-routes-heading">
+            <div class="routing-pane-head">
+              <p class="routing-pane-title" id="worker-routes-heading">Routing table</p>
+              <button type="button" class="btn btn-secondary btn-small" id="routing-reset">Reset all to defaults</button>
+            </div>
+            <p class="inline-status" id="routing-status" role="status" aria-live="polite">Open this tab to load the routing table from the backend.</p>
+            <div class="routing-table" id="routing-table"></div>
+          </section>
+          <section class="routing-section" aria-labelledby="routing-stats-heading">
+            <div class="routing-pane-head">
+              <p class="routing-pane-title" id="routing-stats-heading">Local routing stats</p>
+              <button type="button" class="btn btn-secondary btn-small" id="stats-reset">Clear stats</button>
+            </div>
+            <p class="routing-pane-note">Usage count per model and average response time stay on this computer. Nothing is sent externally.</p>
+            <p class="inline-status" id="stats-status" role="status" aria-live="polite">Open this tab to load local routing stats.</p>
+            <div class="routing-stats" id="routing-stats"></div>
+          </section>
         </div>
       </div>
     </div>

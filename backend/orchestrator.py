@@ -23,6 +23,8 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Callable
 
 import ai_context
@@ -38,6 +40,7 @@ TASK_POOLS = providers.ROUTING_POOLS
 
 _USAGE: dict[str, int] = {}
 _USAGE_LOCK = threading.Lock()
+_WRITE_LOCK = threading.RLock()
 
 # ---- Strict classifier rules -------------------------------------------------
 
@@ -226,6 +229,643 @@ MAX_FALLBACKS = 6
 GENERAL_BALANCED_POOL = ("claude", "gemini", "openai")
 
 
+# ---- Smart Routing: lightweight intent classifier and editable rules --------
+
+INTENTS = ("coding", "cad", "slides_docs", "deep_research", "quick_qa", "creative_writing")
+INTENT_PRIORITY = ("cad", "slides_docs", "deep_research", "creative_writing", "coding", "quick_qa")
+DEEP_RESEARCH_STRONG_KEYWORDS = frozenset(
+    {
+        "research", "fact-check", "fact check", "look up", "investigate", "latest news",
+        "literature review", "market analysis", "sources", "web lookup", "search the web",
+    }
+)
+INTENT_KEYWORD_LIMIT = 40
+INTENT_KEYWORD_CHARS = 48
+
+INTENT_META: dict[str, dict[str, Any]] = {
+    "coding": {
+        "label": "Coding",
+        "best_for": "Best for coding",
+        "description": "Code, debugging, scripts, APIs, and technical build questions.",
+        "category": "code",
+        "local": False,
+    },
+    "cad": {
+        "label": "3D / CAD",
+        "best_for": "Best for 3D / CAD",
+        "description": "OpenSCAD models, STL parts, and 3D-printable designs.",
+        "category": "cad",
+        "local": True,
+    },
+    "slides_docs": {
+        "label": "Slides / Docs",
+        "best_for": "Best for slides & docs",
+        "description": "Presentations, slide decks, documents, reports, proposals, and outlines.",
+        "category": "pptx",
+        "local": False,
+    },
+    "deep_research": {
+        "label": "Deep research",
+        "best_for": "Best for deep research",
+        "description": "Comparisons, fact-checks, latest news, and source-backed briefs.",
+        "category": "research",
+        "local": False,
+    },
+    "quick_qa": {
+        "label": "Quick Q&A",
+        "best_for": "Best for quick Q&A",
+        "description": "Short explanations, definitions, summaries, and everyday questions.",
+        "category": "general",
+        "local": False,
+    },
+    "creative_writing": {
+        "label": "Creative writing",
+        "best_for": "Best for creative writing",
+        "description": "Poems, stories, emails, scripts, brainstorming, and polished prose.",
+        "category": "general",
+        "local": False,
+    },
+}
+
+INTENT_DEFAULT_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "coding": (
+        "code", "coding", "python", "javascript", "typescript", "react", "html", "css", "function",
+        "debug", "refactor", "script", "bug", "error", "api", "sql", "regex", "git", "bash",
+        "component", "database", "endpoint",
+    ),
+    "cad": (
+        "openscad", "scad", "stl", "3d model", "3d print", "printable part", "cad", "bracket",
+        "enclosure", "phone stand", "wall mount",
+    ),
+    "slides_docs": (
+        "slides", "slide deck", "powerpoint", "presentation", "keynote", "deck", "document", "report",
+        "proposal", "memo", "one-pager", "outline", "docs", "whitepaper", "spec",
+    ),
+    "deep_research": (
+        "research", "compare", "comparison", "fact-check", "fact check", "latest news", "look up",
+        "investigate", "sources", "literature review", "market analysis", "trade-offs", "versus",
+    ),
+    "quick_qa": (
+        "explain", "what is", "what are", "how do", "how does", "how to", "why does", "define",
+        "summarize", "summary", "quick question", "difference between", "tell me", "hello", "hi",
+        "hey", "translate",
+    ),
+    "creative_writing": (
+        "poem", "poems", "story", "stories", "essay", "essays", "song", "songs", "lyrics", "fiction",
+        "narrative", "brainstorm", "creative", "email", "emails", "letter", "letters", "slogan",
+        "tagline", "dialogue", "character", "novel", "blog post", "caption", "speech", "rap", "joke",
+    ),
+}
+
+# Intents that can pick a preferred provider. CAD stays on its local worker route.
+INTENT_TARGET_CATEGORY: dict[str, str] = {
+    "coding": "code",
+    "deep_research": "research",
+    "slides_docs": "general",
+    "quick_qa": "general",
+    "creative_writing": "general",
+}
+
+CATEGORY_DEFAULT_INTENTS: dict[str, str] = {
+    "cad": "cad",
+    "code": "coding",
+    "research": "deep_research",
+    "pptx": "slides_docs",
+    "study": "quick_qa",
+    "general": "quick_qa",
+}
+
+INTENT_ROUTE_CATEGORY: dict[str, str] = {
+    "coding": "code",
+    "cad": "cad",
+    "slides_docs": "general",
+    "deep_research": "research",
+    "quick_qa": "general",
+    "creative_writing": "general",
+}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def default_intent_rules() -> dict[str, dict[str, Any]]:
+    return {
+        intent_id: {"keywords": list(INTENT_DEFAULT_KEYWORDS[intent_id]), "target": "auto"}
+        for intent_id in INTENTS
+    }
+
+
+def _intent_allowed_targets(intent_id: str) -> list[str]:
+    category = INTENT_TARGET_CATEGORY.get(intent_id)
+    if not category:
+        return ["auto"]
+    return ["auto", *CATEGORY_META[category]["options"]]
+
+
+def _clean_keywords(raw: Any, intent_label: str) -> list[str]:
+    if not isinstance(raw, list):
+        raise RoutingConfigError("Cue words must be a list of words or phrases.")
+    if len(raw) > INTENT_KEYWORD_LIMIT:
+        raise RoutingConfigError(f"Use up to {INTENT_KEYWORD_LIMIT} cue words for {intent_label}.")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, str):
+            raise RoutingConfigError(f"Every cue word for {intent_label} must be text.")
+        keyword = " ".join(item.strip().split())
+        if not keyword:
+            continue
+        if len(keyword) > INTENT_KEYWORD_CHARS:
+            raise RoutingConfigError(
+                f"Each cue word for {intent_label} must be {INTENT_KEYWORD_CHARS} characters or fewer."
+            )
+        if any(ord(ch) < 32 for ch in keyword):
+            raise RoutingConfigError(f"Cue words for {intent_label} cannot contain control characters.")
+        folded = keyword.casefold()
+        if folded in seen:
+            continue
+        seen.add(folded)
+        cleaned.append(keyword)
+    return cleaned
+
+
+def _clean_intent_rule(intent_id: str, raw: Any, base: dict[str, Any]) -> dict[str, Any]:
+    meta = INTENT_META[intent_id]
+    entry = {"keywords": list(base["keywords"]), "target": str(base["target"])}
+    if raw is None:
+        return entry
+    if not isinstance(raw, dict):
+        raise RoutingConfigError(f"The rules for {meta['label']} must be an object with keywords and target.")
+    unknown = sorted(set(raw.keys()) - {"keywords", "target"})
+    if unknown:
+        raise RoutingConfigError(f"Unknown field for {meta['label']}: {unknown[0]}.")
+    if raw.get("keywords") is not None:
+        entry["keywords"] = _clean_keywords(raw["keywords"], meta["label"])
+    if raw.get("target") is not None:
+        target = str(raw["target"]).strip().lower() or "auto"
+        allowed = _intent_allowed_targets(intent_id)
+        if target not in allowed:
+            if intent_id == "cad":
+                raise RoutingConfigError(
+                    "3D / CAD always stays on the local CAD route. Change its worker in the routing table below."
+                )
+            raise RoutingConfigError(
+                f"{meta['label']} cannot prefer {target}. Choose one of: {', '.join(allowed)}."
+            )
+        entry["target"] = target
+    return entry
+
+
+def get_intent_rules() -> dict[str, dict[str, Any]]:
+    """Saved editable rules, merged over defaults for every intent."""
+    result = default_intent_rules()
+    raw = local_ai.read_settings().get("smart_routing_rules")
+    if not isinstance(raw, dict):
+        return result
+    for intent_id in INTENTS:
+        item = raw.get(intent_id)
+        if not isinstance(item, dict):
+            continue
+        try:
+            result[intent_id] = _clean_intent_rule(intent_id, item, result[intent_id])
+        except RoutingConfigError:
+            result[intent_id] = default_intent_rules()[intent_id]
+    return result
+
+
+def _write_intent_rules(rules: dict[str, dict[str, Any]]) -> None:
+    with _WRITE_LOCK:
+        local_ai.write_settings({"smart_routing_rules": rules})
+
+
+def set_intent_rule(
+    intent_id: str,
+    *,
+    keywords: list[str] | None = None,
+    target: str | None = None,
+    reset: bool = False,
+) -> dict[str, Any]:
+    """Update one intent's cue words or preferred provider."""
+    name = str(intent_id or "").strip().lower()
+    if name not in INTENT_META:
+        raise RoutingConfigError(f"Unknown routing intent: {our_text(name)}.", status_code=404)
+    rules = get_intent_rules()
+    if reset:
+        rules[name] = default_intent_rules()[name]
+    else:
+        raw: dict[str, Any] = {}
+        if keywords is not None:
+            raw["keywords"] = keywords
+        if target is not None:
+            raw["target"] = target
+        rules[name] = _clean_intent_rule(name, raw, rules[name])
+    _write_intent_rules(rules)
+    return public_routing()
+
+
+def reset_intent_rules() -> dict[str, Any]:
+    with _WRITE_LOCK:
+        local_ai.write_settings({"smart_routing_rules": None})
+    return public_routing()
+
+
+@lru_cache(maxsize=1024)
+def _keyword_pattern(keyword: str) -> re.Pattern[str]:
+    parts = [re.escape(part) for part in keyword.split()]
+    return re.compile(
+        r"(?<![A-Za-z0-9_])" + r"\s+".join(parts) + r"(?![A-Za-z0-9_])",
+        re.IGNORECASE,
+    )
+
+
+def _intent_keyword_tier(intent_id: str, keyword: str, custom: bool) -> int:
+    """Lower tiers win: custom rules, local/domain cues, strong research verbs, then the rest."""
+    if custom:
+        return 0
+    if intent_id == "cad":
+        return 1
+    if intent_id == "deep_research":
+        return 2 if keyword.casefold() in DEEP_RESEARCH_STRONG_KEYWORDS else 6
+    if intent_id == "slides_docs":
+        return 3
+    if intent_id == "creative_writing":
+        return 4
+    if intent_id == "coding":
+        return 5
+    return 7
+
+
+def _match_intent_keyword(text: str, rules: dict[str, dict[str, Any]]) -> tuple[str, str, bool] | None:
+    """Pick the strongest cue-word match. Custom user rules always win first."""
+    if not text:
+        return None
+    candidates: list[tuple[int, int, int, int, str, str, bool]] = []
+    for intent_id in INTENTS:
+        entry = rules.get(intent_id) or {}
+        defaults = {item.casefold() for item in INTENT_DEFAULT_KEYWORDS[intent_id]}
+        intent_order = INTENT_PRIORITY.index(intent_id)
+        for keyword_index, raw_keyword in enumerate(entry.get("keywords") or []):
+            keyword = " ".join(str(raw_keyword or "").strip().split())
+            if not keyword:
+                continue
+            found = _keyword_pattern(keyword).search(text)
+            if not found:
+                continue
+            custom = keyword.casefold() not in defaults
+            tier = _intent_keyword_tier(intent_id, keyword, custom)
+            candidates.append((tier, found.start(), intent_order, keyword_index, intent_id, keyword, custom))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[:4])
+    _tier, _pos, _order, _kw_index, intent_id, keyword, custom = candidates[0]
+    return intent_id, keyword, custom
+
+
+def _category_for_intent_match(intent_id: str) -> str:
+    if intent_id == "slides_docs":
+        return "general"  # slide decks keep the local pptx category via legacy rules
+    return INTENT_ROUTE_CATEGORY[intent_id]
+
+
+def _prefer_editable_intent(legacy_category: str | None, text: str, rules: dict[str, dict[str, Any]]) -> str | None:
+    """Let cue-word rules refine cloud routes without weakening local-only guards.
+
+    Built-in code/research routes keep their strong intent for incidental topic
+    words (for example "Compare OpenAI API pricing..."). User-added custom cue
+    words and clear creative/document prompts can still refine those cloud routes.
+    """
+    match = _match_intent_keyword(text, rules)
+    if not match:
+        return legacy_category
+    intent_id, _keyword, custom = match
+    if legacy_category in ("cad", "pptx", "study"):
+        return legacy_category
+    natural = _category_for_intent_match(intent_id)
+    if legacy_category is None:
+        return natural
+    if legacy_category == "general":
+        return natural
+    if legacy_category == "code":
+        if custom or intent_id in ("creative_writing", "slides_docs"):
+            return natural
+        return legacy_category
+    if legacy_category == "research":
+        if custom or intent_id == "creative_writing":
+            return natural
+        return legacy_category
+    return legacy_category
+
+
+def _pack_intent(
+    intent_id: str,
+    category: str,
+    matched: str,
+    source: str,
+    *,
+    keyword: str | None = None,
+    custom: bool = False,
+) -> dict[str, Any]:
+    meta = INTENT_META[intent_id]
+    return {
+        "intent": intent_id,
+        "label": meta["label"],
+        "best_for": meta["best_for"],
+        "category": category,
+        "matched": matched,
+        "source": source,
+        "keyword": keyword,
+        "custom": custom,
+    }
+
+
+def classify_intent(
+    message: str,
+    *,
+    category: str | None = None,
+    route: str | None = None,
+    explicit: str | None = None,
+    rules: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Lightweight, network-free intent classifier over the six Smart Routing intents.
+
+    Strict desktop categories map to their matching intent. Open-ended and
+    general prompts use the user-editable cue words, then default to Quick Q&A.
+    """
+    text = str(message or "").strip()
+    active_rules = rules if rules is not None else get_intent_rules()
+    resolved_category = str(category or "").strip().lower()
+    if resolved_category not in CATEGORY_META:
+        resolved_category = ""
+    forced = str(explicit or "").strip().lower()
+    if forced in CATEGORY_META and forced != "general":
+        return _pack_intent(
+            CATEGORY_DEFAULT_INTENTS[forced],
+            forced,
+            f"Selected route: {CATEGORY_META[forced]['label']}",
+            "explicit",
+        )
+    if forced == "general":
+        resolved_category = "general"
+    route_value = str(route or "").strip().lower()
+    route_category = {"model": "cad", "pptx": "pptx", "study": "study", "research": "research"}.get(route_value)
+    if not resolved_category and route_category:
+        resolved_category = route_category
+    if resolved_category and resolved_category != "general":
+        intent_id = CATEGORY_DEFAULT_INTENTS[resolved_category]
+        return _pack_intent(
+            intent_id,
+            resolved_category,
+            f"Category rules: {CATEGORY_META[resolved_category]['label']}",
+            "category",
+        )
+    match = _match_intent_keyword(text, active_rules)
+    if match:
+        intent_id, keyword, custom = match
+        actual_category = resolved_category or INTENT_ROUTE_CATEGORY[intent_id]
+        matched = f'Custom rule: "{keyword}"' if custom else f'Keyword: "{keyword}"'
+        return _pack_intent(
+            intent_id,
+            actual_category,
+            matched,
+            "custom_rule" if custom else "keyword",
+            keyword=keyword,
+            custom=custom,
+        )
+    return _pack_intent("quick_qa", resolved_category or "general", "Default quick answer", "default")
+
+
+# ---- Routing metadata (pill, reason, retry choices) ---------------------------
+
+
+def _target_display_label(target_id: str) -> str:
+    target = str(target_id or "").strip().lower()
+    if target in TARGET_META:
+        return str(TARGET_META[target]["label"]).replace(" (local)", "")
+    aliases = {"github_copilot": "GitHub Copilot", "ms_copilot": "Copilot", "chatgpt": "ChatGPT"}
+    if target in aliases:
+        return aliases[target]
+    if target == "balanced":
+        return "Balanced"
+    return provider_badge(target).title() if target else "Proxima"
+
+
+def _normalize_target_id(value: str) -> str:
+    target = str(value or "").strip().lower()
+    aliases = {"chatgpt": "openai", "github_copilot": "copilot", "ms_copilot": "copilot"}
+    return aliases.get(target, target)
+
+
+def _retry_targets(category: str, current_target: str) -> list[dict[str, Any]]:
+    meta = CATEGORY_META.get(category)
+    if not meta or meta.get("local"):
+        return []
+    enabled = set(providers.enabled_provider_ids())
+    rows: list[dict[str, Any]] = []
+    for option in meta["options"]:
+        if option in LOCAL_TARGETS or option == "balanced" or option not in TARGET_META:
+            continue
+        rows.append(
+            {
+                "id": option,
+                "label": _target_display_label(option),
+                "kind": TARGET_META[option]["kind"],
+                "available": _target_available(option, enabled),
+                "current": option == current_target,
+            }
+        )
+    return rows
+
+
+def build_routing_meta(
+    message: str,
+    *,
+    category: str,
+    provider: str,
+    target: str = "",
+    route: str | None = None,
+    model: str = "",
+) -> dict[str, Any]:
+    """Explain a routed reply and list valid one-click retry providers."""
+    category_value = str(category or "").strip().lower()
+    if category_value not in CATEGORY_META:
+        category_value = str(provider or "").strip().lower()
+        if category_value not in CATEGORY_META:
+            category_value = {"model": "cad", "pptx": "pptx", "study": "study", "research": "research"}.get(
+                str(route or "").strip().lower(), "general"
+            )
+    target_id = _normalize_target_id(target or provider)
+    if target_id not in TARGET_META:
+        target_id = _normalize_target_id(provider) if _normalize_target_id(provider) in TARGET_META else target_id
+    provider_value = str(provider or target_id or "ollama").strip().lower()
+    info = classify_intent(message, category=category_value, route=route)
+    target_label = _target_display_label(target_id)
+    best_for = info["best_for"]
+    local_only = bool(CATEGORY_META[category_value].get("local"))
+    retry_targets = _retry_targets(category_value, target_id)
+    return {
+        "intent": info["intent"],
+        "intent_label": info["label"],
+        "best_for": best_for,
+        "matched": info["matched"],
+        "source": info["source"],
+        "category": category_value,
+        "provider": provider_value,
+        "target": target_id,
+        "target_label": target_label,
+        "model": str(model or ""),
+        "pill": f"Routed to {target_label} · {best_for}",
+        "local_only": local_only,
+        "retryable": (not local_only) and any(item["available"] and not item["current"] for item in retry_targets),
+        "retry_targets": retry_targets,
+    }
+
+
+def apply_intent_target(
+    targets: list[str],
+    override: str | None,
+    category: str,
+    enabled: list[str] | None = None,
+) -> list[str]:
+    """Reorder a cloud fallback chain for an intent's preferred provider."""
+    value = str(override or "auto").strip().lower()
+    chain = list(targets)
+    if value in ("", "auto"):
+        return chain
+    meta = CATEGORY_META.get(category)
+    if not meta or meta.get("local") or value not in meta["options"]:
+        return chain
+    enabled_values = list(enabled) if enabled is not None else providers.enabled_provider_ids()
+    if value == "balanced":
+        enabled_set = {provider_id for provider_id in enabled_values if provider_id in CLOUD_TARGETS}
+        order = _balanced_order(enabled_set)
+        if not order:
+            return chain
+        return order + [target for target in chain if target not in order]
+    return apply_preferred_target(chain, value, enabled_values)
+
+
+# ---- Local routing stats (no telemetry) ---------------------------------------
+
+
+def _normalize_routing_stats(raw: Any) -> dict[str, Any]:
+    stats: dict[str, Any] = {"version": 1, "total_requests": 0, "total_ms": 0, "models": {}}
+    if not isinstance(raw, dict):
+        return stats
+    models = raw.get("models")
+    if not isinstance(models, dict):
+        return stats
+    for key, item in models.items():
+        if not isinstance(item, dict):
+            continue
+        provider = str(item.get("provider") or "").strip().lower()[:48]
+        model = str(item.get("model") or "").strip()[:120]
+        try:
+            count = int(item.get("count") or 0)
+            total_ms = int(item.get("total_ms") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not provider or count <= 0:
+            continue
+        stats["models"][str(key)[:180]] = {
+            "provider": provider,
+            "model": model or provider,
+            "count": count,
+            "total_ms": max(0, total_ms),
+            "last_used": str(item.get("last_used") or "")[:40],
+        }
+    stats["total_requests"] = sum(item["count"] for item in stats["models"].values())
+    stats["total_ms"] = sum(item["total_ms"] for item in stats["models"].values())
+    return stats
+
+
+def record_route_stat(
+    provider: str,
+    model: str = "",
+    elapsed_ms: int = 0,
+    *,
+    category: str = "",
+    target: str = "",
+    intent: str = "",
+) -> None:
+    """Increment local usage count and response time for one model. No network calls."""
+    provider_value = str(provider or "unknown").strip().lower()[:48] or "unknown"
+    model_value = str(model or "").strip()[:120] or provider_value
+    try:
+        elapsed = max(0, int(elapsed_ms or 0))
+    except (TypeError, ValueError):
+        elapsed = 0
+    with _WRITE_LOCK:
+        raw = local_ai.read_settings().get("routing_stats")
+        stats = _normalize_routing_stats(raw)
+        key = f"{provider_value}::{model_value.casefold()}"
+        entry = stats["models"].get(key) or {
+            "provider": provider_value,
+            "model": model_value,
+            "count": 0,
+            "total_ms": 0,
+            "last_used": "",
+        }
+        entry["provider"] = provider_value
+        entry["model"] = model_value
+        entry["count"] = int(entry.get("count") or 0) + 1
+        entry["total_ms"] = int(entry.get("total_ms") or 0) + elapsed
+        entry["last_used"] = _now_iso()
+        stats["models"][key] = entry
+        stats["total_requests"] = sum(item["count"] for item in stats["models"].values())
+        stats["total_ms"] = sum(item["total_ms"] for item in stats["models"].values())
+        local_ai.write_settings({"routing_stats": stats})
+
+
+def routing_stats() -> dict[str, Any]:
+    """Public local routing stats: usage count and average time per model."""
+    with _WRITE_LOCK:
+        raw = local_ai.read_settings().get("routing_stats")
+    stats = _normalize_routing_stats(raw)
+    rows: list[dict[str, Any]] = []
+    for key, item in stats["models"].items():
+        provider = item["provider"]
+        model = item["model"]
+        provider_label = _target_display_label(provider)
+        display = provider_label
+        if model and model.casefold() not in {provider.casefold(), provider_label.casefold()}:
+            display = f"{provider_label} · {model}"
+        count = int(item["count"])
+        total_ms = int(item["total_ms"])
+        rows.append(
+            {
+                "key": key,
+                "provider": provider,
+                "provider_label": provider_label,
+                "model": model,
+                "label": display,
+                "count": count,
+                "total_ms": total_ms,
+                "average_ms": int(round(total_ms / count)) if count else 0,
+                "last_used": item["last_used"],
+            }
+        )
+    rows.sort(key=lambda row: (-row["count"], row["label"].casefold()))
+    total_requests = sum(row["count"] for row in rows)
+    total_ms = sum(row["total_ms"] for row in rows)
+    return {
+        "total_requests": total_requests,
+        "total_ms": total_ms,
+        "average_ms": int(round(total_ms / total_requests)) if total_requests else 0,
+        "models": rows,
+        "storage": "local_settings",
+        "telemetry": False,
+        "note": "Routing stats stay in this computer's local settings file. Nothing is sent externally.",
+    }
+
+
+def reset_routing_stats() -> dict[str, Any]:
+    with _WRITE_LOCK:
+        local_ai.write_settings({"routing_stats": None})
+    return routing_stats()
+
+
+
 class RoutingConfigError(ValueError):
     """A routing table update is not valid."""
 
@@ -319,7 +959,8 @@ def get_routing() -> dict[str, dict[str, Any]]:
 
 
 def _write_routing(config: dict[str, dict[str, Any]]) -> None:
-    local_ai.write_settings({"routing": config})
+    with _WRITE_LOCK:
+        local_ai.write_settings({"routing": config})
 
 
 def set_route(
@@ -383,9 +1024,79 @@ def _target_available(target: str, enabled: set[str]) -> bool:
     return target in enabled
 
 
+def _public_intent(intent_id: str, rules: dict[str, dict[str, Any]], enabled: set[str]) -> dict[str, Any]:
+    meta = INTENT_META[intent_id]
+    defaults = default_intent_rules()[intent_id]
+    rule = rules[intent_id]
+    category = INTENT_META[intent_id]["category"]
+    auto_description = {
+        "cad": "Use the local CAD worker route (OpenSCAD or Ollama) from the routing table below.",
+        "slides_docs": "Slide decks stay on the local deck builder; documents follow the General route.",
+    }.get(intent_id, "Use the prompt's category route from the routing table below.")
+    target_options: list[dict[str, Any]] = [
+        {
+            "id": "auto",
+            "label": "Auto · use category route",
+            "badge": "AUTO",
+            "kind": "auto",
+            "description": auto_description,
+            "available": True,
+        }
+    ]
+    target_category = INTENT_TARGET_CATEGORY.get(intent_id)
+    if target_category:
+        for option in CATEGORY_META[target_category]["options"]:
+            if option == "balanced":
+                option_meta = {
+                    "label": "Balanced · Claude / Gemini / ChatGPT",
+                    "badge": "BALANCED",
+                    "kind": "cloud",
+                    "description": "Rotate across enabled Claude, Gemini, and ChatGPT providers, least used first.",
+                }
+            else:
+                option_meta = TARGET_META[option]
+            target_options.append(
+                {
+                    "id": option,
+                    "label": option_meta["label"],
+                    "badge": option_meta["badge"],
+                    "kind": option_meta["kind"],
+                    "description": option_meta["description"],
+                    "available": _target_available(option, enabled),
+                }
+            )
+    return {
+        "id": intent_id,
+        "label": meta["label"],
+        "best_for": meta["best_for"],
+        "description": meta["description"],
+        "category": category,
+        "category_label": CATEGORY_META[category]["label"],
+        "local": bool(meta.get("local")),
+        "local_only": bool(meta.get("local")),
+        "keywords": list(rule["keywords"]),
+        "default_keywords": list(defaults["keywords"]),
+        "keywords_customized": list(rule["keywords"]) != list(defaults["keywords"]),
+        "target": rule["target"],
+        "default_target": "auto",
+        "target_customized": rule["target"] != "auto",
+        "target_options": target_options,
+        "route_note": {
+            "cad": "Stays local. 3D / CAD runs on the local CAD worker route and never calls a cloud provider.",
+            "slides_docs": "Slide decks always build on the local deck builder. Your provider choice applies to document, report, and outline requests.",
+        }.get(
+            intent_id,
+            f"Uses the {CATEGORY_META[target_category]['label']} worker chain in the routing table unless you choose a preferred provider.",
+        )
+        if target_category
+        else "Stays local. 3D / CAD runs on the local CAD worker route and never calls a cloud provider.",
+    }
+
+
 def public_routing() -> dict[str, Any]:
     """Public routing table for Desktop Settings, including targets and defaults."""
     config = get_routing()
+    intent_rules = get_intent_rules()
     enabled = set(providers.enabled_provider_ids())
     categories: list[dict[str, Any]] = []
     for category in CATEGORIES:
@@ -429,12 +1140,21 @@ def public_routing() -> dict[str, Any]:
                 "available": _target_available(target, enabled),
             }
         )
+    intents = [_public_intent(intent_id, intent_rules, enabled) for intent_id in INTENTS]
     return {
         "categories": categories,
+        "intents": intents,
         "routing": config,
         "targets": targets,
         "badge_separator": "·",
-        "classifier": "keyword/slash rules first, local Ollama for ambiguous prompts",
+        "classifier": "lightweight cue-word intent classifier with editable rules; local Ollama for ambiguous categories",
+        "smart_routing": {
+            "rules": intent_rules,
+            "defaults": default_intent_rules(),
+            "telemetry": False,
+            "privacy": "Routing stats stay in this computer's local settings file. Nothing is sent to Proxima or any third party.",
+        },
+        "stats": routing_stats(),
     }
 
 
@@ -497,6 +1217,12 @@ def classify_rules(
     if route_value in ("pptx", "study", "research"):
         return route_value
     text = str(message or "")
+    legacy = _legacy_category(text)
+    return _prefer_editable_intent(legacy, text, get_intent_rules())
+
+
+def _legacy_category(text: str) -> str | None:
+    """Built-in cue rules. Editable Smart Routing cue words can refine cloud routes."""
     if CAD_WORDS.search(text):
         return "cad"
     if PPTX_WORDS.search(text):
@@ -795,6 +1521,7 @@ class OrchestrationResult:
     category: str = ""
     target: str = ""
     route_badge: str = ""
+    routing: dict[str, Any] = field(default_factory=dict)
 
     def public_dict(self) -> dict[str, Any]:
         qa_public = {key: value for key, value in self.qa.items() if key != "final"}
@@ -813,6 +1540,7 @@ class OrchestrationResult:
             "attempted": list(self.attempted),
             "fallback": self.fallback,
             "elapsed_ms": self.elapsed_ms,
+            "routing": dict(self.routing),
         }
 
 
@@ -923,6 +1651,8 @@ async def orchestrate(
         knowledge_context=knowledge_context,
     )
     meta = CATEGORY_META[resolved_category]
+    intent_info = classify_intent(message, category=resolved_category, route=route, explicit=explicit_category)
+    intent_rules = get_intent_rules()
 
     if meta["local"]:
         entry = get_routing()[resolved_category]
@@ -932,7 +1662,7 @@ async def orchestrate(
             f"{meta['label']} runs on the local {TARGET_META[target]['label']}. "
             "No cloud provider or API key is used, and no QA rewrite is needed."
         )
-        return await _local_result(
+        local_outcome = await _local_result(
             request_text,
             context_system=context.system,
             expect_json=expect_json,
@@ -947,9 +1677,20 @@ async def orchestrate(
             route_badge_text=badge,
             provider_override=target,
         )
+        local_outcome.routing = build_routing_meta(
+            message,
+            category=resolved_category,
+            provider=local_outcome.provider,
+            target=target,
+            route=route,
+            model=local_outcome.model,
+        )
+        return local_outcome
 
     enabled = providers.enabled_provider_ids()
-    targets = apply_preferred_target(resolve_targets(resolved_category, enabled), preferred_target, enabled)
+    targets = resolve_targets(resolved_category, enabled)
+    targets = apply_intent_target(targets, intent_rules[intent_info["intent"]]["target"], resolved_category, enabled)
+    targets = apply_preferred_target(targets, preferred_target, enabled)
     attempted: list[dict[str, Any]] = []
     chosen: str | None = None
     chosen_model = ""
@@ -968,7 +1709,7 @@ async def orchestrate(
                 else "No cloud providers are enabled. Ollama answered locally, so no QA rewrite was needed."
             )
             try:
-                return await _local_result(
+                local_outcome = await _local_result(
                     request_text,
                     context_system=context.system,
                     expect_json=expect_json,
@@ -982,6 +1723,15 @@ async def orchestrate(
                     target="ollama",
                     route_badge_text=route_badge(resolved_category, "ollama"),
                 )
+                local_outcome.routing = build_routing_meta(
+                    message,
+                    category=resolved_category,
+                    provider=local_outcome.provider,
+                    target="ollama",
+                    route=route,
+                    model=local_outcome.model,
+                )
+                return local_outcome
             except AIError as exc:
                 if not fallback:
                     raise
@@ -1047,4 +1797,12 @@ async def orchestrate(
         attempted=attempted,
         fallback=False,
         elapsed_ms=_elapsed(started),
+        routing=build_routing_meta(
+            message,
+            category=resolved_category,
+            provider=chosen,
+            target=chosen,
+            route=route,
+            model=chosen_model,
+        ),
     )

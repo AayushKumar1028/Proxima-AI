@@ -53,6 +53,7 @@ except ImportError:  # pragma: no cover - optional dependency
     psutil = None
 
 import ai_context
+import arena
 import document_rag
 import local_ai
 import orchestrator
@@ -871,10 +872,13 @@ _HEAVY_PATHS = frozenset(
         "/api/orchestrate",
         "/api/run-python",
         "/api/chat",
+        "/api/arena",
+        "/api/arena/{arena_id}/synthesize",
     }
 )
 _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/chat/[^/]+/cancel$"), "/api/chat/{job_id}/cancel"),
+    (re.compile(r"^/api/arena/[^/]+/synthesize$"), "/api/arena/{arena_id}/synthesize"),
     (re.compile(r"^/api/providers/[^/]+/test$"), "/api/providers/{provider_id}/test"),
     (re.compile(r"^/api/providers/[^/]+/login$"), "/api/providers/{provider_id}/login"),
     (re.compile(r"^/api/workers/[^/]+/login$"), "/api/workers/{provider_id}/login"),
@@ -2671,7 +2675,10 @@ _previous_lifespan = app.router.lifespan_context
 async def _proxima_lifespan(application: FastAPI):
     init_history_db()
     async with _previous_lifespan(application):
-        yield
+        try:
+            yield
+        finally:
+            arena.clear_all()
 
 
 app.router.lifespan_context = _proxima_lifespan
@@ -6443,6 +6450,331 @@ async def api_chat_artifact(job_id: str, index: int) -> Response:
         "Content-Length": str(len(data)),
     }
     return Response(content=data, media_type=mime, headers=headers)
+
+
+
+# ---- Compare / Arena Mode ---------------------------------------------------
+
+ArenaProviderId = Literal["gemini", "openai", "claude", "perplexity", "grok", "copilot"]
+ARENA_SSE_CHUNK_SIZE = 32
+ARENA_SSE_CHUNK_DELAY = 0.012
+ARENA_SSE_POLL_INTERVAL = 0.08
+ARENA_SSE_KEEPALIVE_SECONDS = 12.0
+ARENA_SSE_TIMEOUT_SECONDS = 420.0
+
+
+class ArenaRequest(BaseModel):
+    """One prompt sent to 2-3 connected providers at the same time."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000)]
+    providers: list[ArenaProviderId] = Field(min_length=2, max_length=3)
+    local_skills: list[LocalSkillContext] = Field(default_factory=list, max_length=12)
+    project: ProjectContext | None = None
+    knowledge: list[KnowledgeChunk] = Field(default_factory=list, max_length=12)
+
+    @field_validator("providers")
+    @classmethod
+    def _unique_arena_providers(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Pick each provider only once.")
+        return value
+
+
+class ArenaSynthesisRequest(BaseModel):
+    """Choose one connected model to combine the arena answers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ArenaProviderId
+
+
+def _arena_http_error(exc: arena.ArenaError) -> HTTPException:
+    return HTTPException(status_code=int(getattr(exc, "status_code", 422)), detail=str(exc))
+
+
+async def _stream_arena_events(arena_id: str, request: Request):
+    """Stream per-provider status, answer deltas, and final metrics."""
+    started = time.monotonic()
+    last_emit = started
+    initial = arena.get_arena(arena_id)
+    if initial is None:
+        yield _sse_event("error", {"message": "This comparison is no longer available."})
+        return
+    yield _sse_event(
+        "arena_start",
+        {
+            "arena_id": initial["arena_id"],
+            "prompt": initial["prompt"],
+            "providers": [
+                {
+                    "provider": run["provider"],
+                    "label": run["label"],
+                    "model": run.get("model") or "",
+                    "status": run["status"],
+                }
+                for run in initial["runs"]
+            ],
+            "created_at": initial.get("created_at"),
+        },
+    )
+    streamed: dict[str, int] = {run["provider"]: 0 for run in initial["runs"]}
+    done_emitted: set[str] = set()
+    last_status: dict[str, str] = {}
+    while True:
+        if await request.is_disconnected():
+            return
+        snapshot = arena.get_arena(arena_id)
+        if snapshot is None:
+            yield _sse_event("error", {"message": "This comparison is no longer available."})
+            return
+        progressed = False
+        for run in snapshot["runs"]:
+            provider = str(run["provider"])
+            status = str(run["status"])
+            if last_status.get(provider) != status:
+                last_status[provider] = status
+                yield _sse_event(
+                    "run_status",
+                    {
+                        "provider": provider,
+                        "status": status,
+                        "label": run.get("label") or "",
+                        "model": run.get("model") or "",
+                    },
+                )
+            if provider in done_emitted:
+                continue
+            if status == "done":
+                text = str(run.get("text") or "")
+                position = streamed.get(provider, 0)
+                if position < len(text):
+                    chunk = text[position : position + ARENA_SSE_CHUNK_SIZE]
+                    streamed[provider] = position + len(chunk)
+                    yield _sse_event("delta", {"provider": provider, "text": chunk})
+                    progressed = True
+                if streamed.get(provider, 0) >= len(text):
+                    done_emitted.add(provider)
+                    yield _sse_event(
+                        "run_done",
+                        {
+                            "provider": provider,
+                            "status": "done",
+                            "label": run.get("label") or "",
+                            "model": run.get("model") or "",
+                            "chars": run.get("chars", len(text)),
+                            "tokens": run.get("tokens", arena.estimate_tokens(text)),
+                            "tokens_estimated": True,
+                            "latency_ms": run.get("latency_ms"),
+                            "text": text,
+                        },
+                    )
+                    progressed = True
+            elif status in ("error", "cancelled"):
+                done_emitted.add(provider)
+                yield _sse_event(
+                    "run_done",
+                    {
+                        "provider": provider,
+                        "status": status,
+                        "label": run.get("label") or "",
+                        "model": run.get("model") or "",
+                        "chars": 0,
+                        "tokens": 0,
+                        "tokens_estimated": True,
+                        "latency_ms": run.get("latency_ms"),
+                        "error": run.get("error") or "This model failed.",
+                    },
+                )
+                progressed = True
+        all_runs_finished = all(run["status"] in arena.TERMINAL_RUN_STATUSES for run in snapshot["runs"])
+        if all_runs_finished and len(done_emitted) == len(snapshot["runs"]):
+            yield _sse_event("arena_done", {"arena_id": arena_id, "status": snapshot.get("status") or "done"})
+            return
+        if progressed:
+            last_emit = time.monotonic()
+            if ARENA_SSE_CHUNK_DELAY > 0:
+                await asyncio.sleep(ARENA_SSE_CHUNK_DELAY)
+            continue
+        now = time.monotonic()
+        if now - started > ARENA_SSE_TIMEOUT_SECONDS:
+            yield _sse_event("error", {"message": "The comparison took too long. Try again."})
+            return
+        if ARENA_SSE_KEEPALIVE_SECONDS > 0 and now - last_emit >= ARENA_SSE_KEEPALIVE_SECONDS:
+            last_emit = now
+            yield ": keepalive\n\n"
+        await asyncio.sleep(ARENA_SSE_POLL_INTERVAL)
+
+
+async def _stream_arena_synthesis_events(arena_id: str, request: Request):
+    """Stream the chosen model's synthesis status, meta, deltas, and done."""
+    started = time.monotonic()
+    last_emit = started
+    last_status: str | None = None
+    streamed = 0
+    meta_emitted = False
+    while True:
+        if await request.is_disconnected():
+            return
+        snapshot = arena.get_arena(arena_id)
+        if snapshot is None:
+            yield _sse_event("error", {"message": "This comparison is no longer available."})
+            return
+        synthesis = snapshot.get("synthesis")
+        if not synthesis:
+            yield _sse_event("error", {"message": "Start synthesis before streaming its answer."})
+            return
+        status = str(synthesis.get("status") or "queued")
+        if status != last_status:
+            last_status = status
+            yield _sse_event(
+                "status",
+                {
+                    "status": status,
+                    "provider": synthesis.get("provider") or "",
+                    "label": synthesis.get("label") or "",
+                },
+            )
+        if status == "done":
+            text = str(synthesis.get("text") or "")
+            if not meta_emitted:
+                meta_emitted = True
+                yield _sse_event(
+                    "meta",
+                    {
+                        "provider": synthesis.get("provider") or "",
+                        "label": synthesis.get("label") or "",
+                        "model": synthesis.get("model") or "",
+                        "latency_ms": synthesis.get("latency_ms"),
+                        "chars": synthesis.get("chars", len(text)),
+                        "tokens": synthesis.get("tokens", arena.estimate_tokens(text)),
+                        "tokens_estimated": True,
+                    },
+                )
+            if streamed < len(text):
+                if await request.is_disconnected():
+                    return
+                chunk = text[streamed : streamed + ARENA_SSE_CHUNK_SIZE]
+                streamed += len(chunk)
+                yield _sse_event("delta", {"text": chunk})
+                last_emit = time.monotonic()
+                if ARENA_SSE_CHUNK_DELAY > 0:
+                    await asyncio.sleep(ARENA_SSE_CHUNK_DELAY)
+                continue
+            yield _sse_event(
+                "done",
+                {
+                    "arena_id": arena_id,
+                    "provider": synthesis.get("provider") or "",
+                    "label": synthesis.get("label") or "",
+                    "model": synthesis.get("model") or "",
+                    "text": text,
+                    "chars": synthesis.get("chars", len(text)),
+                    "tokens": synthesis.get("tokens", arena.estimate_tokens(text)),
+                    "tokens_estimated": True,
+                    "latency_ms": synthesis.get("latency_ms"),
+                },
+            )
+            return
+        if status == "error":
+            yield _sse_event("error", {"message": synthesis.get("error") or "Synthesis failed."})
+            return
+        now = time.monotonic()
+        if now - started > ARENA_SSE_TIMEOUT_SECONDS:
+            yield _sse_event("error", {"message": "Synthesis took too long. Try again."})
+            return
+        if ARENA_SSE_KEEPALIVE_SECONDS > 0 and now - last_emit >= ARENA_SSE_KEEPALIVE_SECONDS:
+            last_emit = now
+            yield ": keepalive\n\n"
+        await asyncio.sleep(ARENA_SSE_POLL_INTERVAL)
+
+
+_SSE_HEADERS = {
+    "Cache-Control": "no-cache, no-transform",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+@app.post("/api/arena", status_code=202)
+async def api_arena_start(req: ArenaRequest) -> dict[str, Any]:
+    """Send one prompt to 2 or 3 connected providers at the same time."""
+    try:
+        project_context = _format_project_context(req.project)
+        local_skills_context = _format_local_skills_context(req.local_skills)
+        knowledge_context, _sources = _format_knowledge_context(req.knowledge)
+        system_prompt = _context_system(
+            req.message,
+            route="chat",
+            skill=None,
+            extra_context=local_skills_context,
+            project_context=project_context,
+            knowledge_context=knowledge_context,
+        )
+        snapshot = arena.create_arena(
+            req.providers,
+            req.message,
+            system_prompt=system_prompt,
+            user_prompt=req.message,
+            enabled_providers=providers.enabled_provider_ids(),
+        )
+        arena.launch_arena(snapshot["arena_id"])
+        return snapshot
+    except arena.ArenaError as exc:
+        raise _arena_http_error(exc) from exc
+
+
+@app.get("/api/arena/{arena_id}")
+async def api_arena_get(arena_id: str) -> dict[str, Any]:
+    """Return the current comparison snapshot (used for polling fallback)."""
+    snapshot = arena.get_arena(arena_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="This comparison is no longer available.")
+    return snapshot
+
+
+@app.get("/api/arena/{arena_id}/stream")
+async def api_arena_stream(arena_id: str, request: Request) -> StreamingResponse:
+    """Stream model status, answer deltas, latency, and counts for one arena."""
+    if arena.get_arena(arena_id) is None:
+        raise HTTPException(status_code=404, detail="This comparison is no longer available.")
+    return StreamingResponse(
+        _stream_arena_events(arena_id, request),
+        media_type="text/event-stream",
+        headers=_SSE_HEADERS,
+    )
+
+
+@app.post("/api/arena/{arena_id}/synthesize", status_code=202)
+async def api_arena_synthesize(arena_id: str, req: ArenaSynthesisRequest) -> dict[str, Any]:
+    """Ask one connected model to combine the strongest parts of every answer."""
+    try:
+        snapshot, _task = arena.launch_synthesis(
+            arena_id,
+            req.provider,
+            enabled_providers=providers.enabled_provider_ids(),
+        )
+        return snapshot
+    except arena.ArenaError as exc:
+        raise _arena_http_error(exc) from exc
+
+
+@app.get("/api/arena/{arena_id}/synthesis/stream")
+async def api_arena_synthesis_stream(arena_id: str, request: Request) -> StreamingResponse:
+    """Stream the synthesized best answer for a comparison."""
+    snapshot = arena.get_arena(arena_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="This comparison is no longer available.")
+    if not snapshot.get("synthesis"):
+        raise HTTPException(status_code=409, detail="Start synthesis before streaming its answer.")
+    return StreamingResponse(
+        _stream_arena_synthesis_events(arena_id, request),
+        media_type="text/event-stream",
+        headers=_SSE_HEADERS,
+    )
+
 
 
 # ---- System metrics ---------------------------------------------------------

@@ -43,6 +43,7 @@ import "../../web/js/prompt-library.js";
 import "../../web/js/project-spaces.js";
 import "../../web/js/local-rag.js";
 import { createKnowledgeShelf } from "./knowledge-shelf.js";
+import { createArenaMode } from "./arena-mode.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
 import {
   buildDebugReport,
@@ -64,6 +65,7 @@ const CHAT_CACHE_STORAGE_KEY = "proxima.desktop.chatCache.v1";
 const chatPptxControllers = new Map();
 const chatPptxDrafts = new Map();
 let knowledgeShelf = null;
+let arenaMode = null;
 function chatPptxStudioKey(message) {
   if (!message.pptxStudioKey || typeof message.pptxStudioKey !== "string") {
     message.pptxStudioKey = `pptx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -6058,6 +6060,7 @@ function renderChat() {
   dom.chatThread.replaceChildren();
   if (!state.chat.messages.length) {
     if (dom.chatEmpty) dom.chatThread.appendChild(dom.chatEmpty);
+    if (arenaMode) arenaMode.mount(dom.chatThread);
     return;
   }
   state.chat.messages.forEach((message) => {
@@ -6116,6 +6119,7 @@ function renderChat() {
     }
     dom.chatThread.appendChild(bubble);
   });
+  if (arenaMode) arenaMode.mount(dom.chatThread);
   dom.chatThread.scrollTop = dom.chatThread.scrollHeight;
 }
 
@@ -6505,11 +6509,115 @@ async function pollChatJob(jobId) {
   throw new Error("The chat job took too long. Check the backend log.");
 }
 
+/* ---- Compare / Arena Mode ------------------------------------------------ */
+
+function setArenaChatBusy(busy, label = "Working…") {
+  state.chat.busy = Boolean(busy);
+  if (busy) {
+    setBusy(dom.chatSend, true, label);
+  } else {
+    setBusy(dom.chatSend, false);
+    if (arenaMode) arenaMode.refresh();
+  }
+  if (!busy && dom.chatInput) dom.chatInput.focus();
+}
+
+function beginArenaPrompt(question) {
+  state.chat.messages.push({ role: "user", text: question });
+  ensureActiveChatRecord();
+  persistChatCache();
+  return state.activeChatId || null;
+}
+
+function appendArenaAssistant(message) {
+  state.chat.messages.push(message);
+  persistChatCache();
+  renderChat();
+  if (dom.chatInput) dom.chatInput.focus();
+}
+
+function initArenaMode() {
+  arenaMode = createArenaMode({
+    htmlEl,
+    apiFetch,
+    errorText,
+    beginPrompt: beginArenaPrompt,
+    appendAssistant: appendArenaAssistant,
+    renderChat,
+    setChatBusy: setArenaChatBusy,
+    isChatBusy: () => Boolean(state.chat.busy),
+    getActiveChatId: () => state.activeChatId || null,
+    chatComposerStatus,
+  });
+  arenaMode.init();
+}
+
+async function handleArenaSubmit() {
+  const message = dom.chatInput ? dom.chatInput.value.trim() : "";
+  const uploading = state.chat.attachments.some((item) => item.status === "uploading" && !item.removed);
+  const ready = state.chat.attachments.filter((item) => item.status === "ready" && item.id && !item.removed);
+  if (uploading) {
+    chatComposerStatus("Wait for the image upload to finish.", "info", 4000);
+    return;
+  }
+  if (ready.length) {
+    chatComposerStatus("Compare mode works with text prompts. Remove image attachments or turn Compare off.", "info", 6500);
+    if (arenaMode) arenaMode.refresh();
+    return;
+  }
+  if (!message) {
+    if (dom.chatInput) dom.chatInput.focus();
+    return;
+  }
+  const chosen = arenaMode ? arenaMode.getSelectedProviders() : [];
+  if (chosen.length < 2) {
+    chatComposerStatus("Pick 2 or 3 connected models in Compare mode before sending.", "info", 6000);
+    if (arenaMode) arenaMode.refresh();
+    return;
+  }
+  state.chat.busy = true;
+  setBusy(dom.chatSend, true, "Comparing…");
+  if (dom.chatInput) dom.chatInput.value = "";
+  chatComposerStatus("", "info", 0);
+  let knowledgeResults = [];
+  let sources = [];
+  try {
+    if (knowledgeShelf) {
+      await knowledgeShelf.ensureLoaded().catch(() => {});
+      knowledgeResults = knowledgeShelf.retrieveForQuestion(message);
+      sources = knowledgeShelf.sourcesForMessage(undefined, knowledgeResults);
+    }
+    const payload = { message, providers: chosen, local_skills: localSkillsForChat() };
+    if (knowledgeResults.length && knowledgeShelf) payload.knowledge = knowledgeShelf.chatPayload(knowledgeResults);
+    const project = activeProject();
+    if (project) {
+      const projectContext = SpacesLib.buildProjectContext(project);
+      if (projectContext) payload.project = projectContext;
+    }
+    await arenaMode.startComparison(payload, { sources });
+  } catch (error) {
+    chatComposerStatus(errorText(error), "error", 8000);
+  } finally {
+    state.chat.busy = false;
+    setBusy(dom.chatSend, false);
+    if (arenaMode) arenaMode.refresh();
+    if (dom.chatInput) dom.chatInput.focus();
+  }
+}
+
 async function handleChatSubmit(event) {
   event.preventDefault();
   if (state.chat.busy) return;
   if (knowledgeShelf && knowledgeShelf.isBusy()) {
     chatComposerStatus("Wait for the current document to finish processing.", "info", 4000);
+    return;
+  }
+  if (arenaMode && arenaMode.hasOpenRun()) {
+    chatComposerStatus("Pick a winner, use the best answer, or clear the comparison before sending another message.", "info", 6000);
+    return;
+  }
+  if (arenaMode && arenaMode.isEnabled()) {
+    await handleArenaSubmit();
     return;
   }
   const message = dom.chatInput ? dom.chatInput.value.trim() : "";
@@ -6923,6 +7031,7 @@ function deleteStoredChat(chatId) {
   }
   state.chats = state.chats.filter((item) => item.id !== chatId);
   if (knowledgeShelf) knowledgeShelf.removeDocsForChats([chatId]);
+  if (arenaMode) arenaMode.onChatsRemoved([chatId]);
   if (state.activeChatId === chatId) {
     state.activeChatId = null;
     state.chat.messages = [];
@@ -6956,6 +7065,7 @@ function chooseWorkspace(projectId, chatId) {
     state.activeChatId = null;
     state.chat.messages = [];
   }
+  if (arenaMode) arenaMode.onActiveChatChange(state.activeChatId || null);
   chatPptxDrafts.clear();
   if (typeof closeDesktopSlashMenu === "function") closeDesktopSlashMenu(false);
   saveActiveWorkspacePref();
@@ -6966,6 +7076,10 @@ function chooseWorkspace(projectId, chatId) {
 function selectProject(projectId) {
   if (state.chat.busy) {
     chatComposerStatus("Wait for the current reply to finish before switching projects.", "info", 4000);
+    return;
+  }
+  if (arenaMode && arenaMode.hasOpenRun()) {
+    chatComposerStatus("Pick a winner, use the best answer, or clear the comparison before switching projects.", "info", 5500);
     return;
   }
   const id = projectId || null;
@@ -6980,6 +7094,10 @@ function selectProjectChat(chatId) {
     chatComposerStatus("Wait for the current reply to finish before switching chats.", "info", 4000);
     return;
   }
+  if (arenaMode && arenaMode.hasOpenRun()) {
+    chatComposerStatus("Pick a winner, use the best answer, or clear the comparison before switching chats.", "info", 5500);
+    return;
+  }
   const chat = state.chats.find((item) => item.id === chatId);
   if (!chat) return;
   chooseWorkspace(chat.projectId || null, chat.id);
@@ -6991,8 +7109,13 @@ function startNewWorkspaceChat(openChatTab = false) {
     chatComposerStatus("Wait for the current reply to finish before starting a new chat.", "info", 4000);
     return;
   }
+  if (arenaMode && arenaMode.hasOpenRun()) {
+    chatComposerStatus("Pick a winner, use the best answer, or clear the comparison before starting a new chat.", "info", 5500);
+    return;
+  }
   state.activeChatId = null;
   state.chat.messages = [];
+  if (arenaMode) arenaMode.onActiveChatChange(null);
   chatPptxDrafts.clear();
   state.chat.attachments.forEach(releaseChatAttachment);
   state.chat.attachments = [];
@@ -7640,6 +7763,7 @@ function confirmDeleteProject() {
   state.projects = state.projects.filter((item) => item.id !== existing.id);
   state.chats = state.chats.filter((chat) => chat.projectId !== existing.id);
   if (knowledgeShelf && removedChatIds.length) knowledgeShelf.removeDocsForChats(removedChatIds);
+  if (arenaMode && removedChatIds.length) arenaMode.onChatsRemoved(removedChatIds);
   if (state.activeProjectId === existing.id) {
     state.activeProjectId = null;
     state.activeChatId = null;
@@ -10725,6 +10849,7 @@ function init() {
   initSettings();
   initDesktopSettings();
   initTabs();
+  initArenaMode();
   initChat();
   initProjectSpaces();
   initLocalKnowledge();

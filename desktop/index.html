@@ -467,6 +467,27 @@
             </div>
           </div>
           <form id="chat-form" class="chat-form">
+            <div class="composer-header" id="composer-header">
+              <div class="composer-header-copy">
+                <span class="composer-header-title">Mode</span>
+                <span class="composer-mode-hint" id="composer-mode-hint">One model answers each prompt.</span>
+              </div>
+              <button type="button" class="compare-toggle" id="compare-toggle" role="switch" aria-checked="false" aria-controls="compare-panel" aria-label="Compare models side by side">
+                <span class="compare-toggle-track" aria-hidden="true"><span class="compare-toggle-thumb"></span></span>
+                <span class="compare-toggle-label">Compare</span>
+              </button>
+            </div>
+            <section class="compare-panel" id="compare-panel" aria-label="Compare models" hidden>
+              <div class="compare-panel-head">
+                <div class="compare-panel-heading">
+                  <p class="compare-panel-kicker">Arena Mode</p>
+                  <h2 class="compare-panel-title">Pick 2 or 3 models to compare</h2>
+                </div>
+                <p class="compare-count" id="compare-count">0 of 3 selected</p>
+              </div>
+              <div class="compare-provider-list" id="compare-provider-list" role="group" aria-label="Providers to compare"></div>
+              <p class="compare-note" id="compare-note" role="status" aria-live="polite"></p>
+            </section>
             <div class="project-composer-context" id="project-composer-context" aria-live="polite" hidden></div>
             <div class="project-composer-context knowledge-composer-context" id="knowledge-composer-context" aria-live="polite" hidden></div>
             <div class="knowledge-chat-docs" id="knowledge-chat-docs" aria-label="Documents attached to this chat" hidden></div>

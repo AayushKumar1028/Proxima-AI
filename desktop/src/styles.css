@@ -2162,7 +2162,8 @@ html[data-first-run-dismissed="true"] .first-run-card {
 .first-run-step:first-child {
   border-top: 0;
 }
-.first-run-step-artifact {
+.first-run-step-artifact,
+.first-run-step-skill {
   grid-template-columns: 20px minmax(0, 1fr);
   align-items: start;
 }
@@ -2186,7 +2187,8 @@ html[data-first-run-dismissed="true"] .first-run-card {
   background: var(--ok-soft);
   color: var(--ok);
 }
-.first-run-step-artifact .first-run-check {
+.first-run-step-artifact .first-run-check,
+.first-run-step-skill .first-run-check {
   margin-top: 1px;
 }
 .first-run-step-head {
@@ -2339,7 +2341,8 @@ html[data-first-run-dismissed="true"] .first-run-card {
     justify-self: start;
     margin-top: 2px;
   }
-  .first-run-step-artifact {
+  .first-run-step-artifact,
+  .first-run-step-skill {
     grid-template-columns: 20px minmax(0, 1fr);
   }
   .first-run-progress {

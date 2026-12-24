@@ -666,7 +666,7 @@
                     <h3 id="first-run-title">Get started in four steps</h3>
                   </div>
                   <div class="first-run-head-actions">
-                    <span class="first-run-progress" id="first-run-progress">0 of 4 done</span>
+                    <span class="first-run-progress" id="first-run-progress" role="status" aria-live="polite" aria-atomic="true">0 of 4 done</span>
                     <button class="icon-btn first-run-dismiss" id="first-run-dismiss" type="button" aria-label="Dismiss first-run checklist" title="Dismiss checklist">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
                     </button>
@@ -683,15 +683,18 @@
                     </div>
                     <button class="first-run-action" type="button" data-first-run-action="provider" aria-haspopup="dialog">Open Providers</button>
                   </li>
-                  <li class="first-run-step" data-first-run-step="skill">
+                  <li class="first-run-step first-run-step-skill" data-first-run-step="skill">
                     <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
                     <div class="first-run-copy">
                       <div class="first-run-step-head">
                         <span class="first-run-step-title">Install a starter Skill or try a built-in one</span>
                         <span class="first-run-done" data-first-run-done="skill" hidden>Done</span>
                       </div>
+                      <div class="first-run-demos" role="group" aria-label="Skill options">
+                        <button class="first-run-action" type="button" data-first-run-action="skill" aria-haspopup="dialog">Add a Skill</button>
+                        <button class="first-run-action" type="button" data-first-run-action="builtin-prompt" aria-haspopup="dialog">Try built-in prompt</button>
+                      </div>
                     </div>
-                    <button class="first-run-action" type="button" data-first-run-action="skill" aria-haspopup="dialog">Add a Skill</button>
                   </li>
                   <li class="first-run-step first-run-step-artifact" data-first-run-step="artifact">
                     <span class="first-run-check" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6 9.5 3.6"/></svg></span>
@@ -760,7 +763,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M12 10v6"/></svg>
                   <span>Add docs</span>
                 </button>
-                <button type="button" class="btn btn-secondary prompt-library-btn" id="chat-prompts" aria-haspopup="dialog" aria-controls="prompt-library-modal" title="Prompt Library & Slash Command Manager">
+                <button type="button" class="btn btn-secondary prompt-library-btn" id="chat-prompts" aria-haspopup="dialog" aria-controls="prompt-library-modal" aria-keyshortcuts="Control+K Meta+K" title="Prompt Library & Slash Command Manager (Ctrl+K)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16l-7-4-7 4V4z"/><path d="M9 8h6M9 11.5h4"/></svg>
                   <span>Prompts</span>
                 </button>
@@ -1318,7 +1321,7 @@
       </header>
       <div class="modal-body shortcuts-body">
         <ul class="shortcuts-list">
-          <li><kbd>Ctrl+K</kbd><span><strong>Command palette</strong><small>Open the Proxima web app and press Ctrl+K to search chats and actions.</small></span></li>
+          <li><kbd>Ctrl+K</kbd><span><strong>Open Prompt Library</strong><small>Search built-in prompts and slash commands. On macOS, press Cmd+K.</small></span></li>
           <li><kbd>Alt+Space</kbd><span><strong>Quick-Launch bar</strong><small>Open the floating input bar from anywhere on this computer. Change the key in Settings → Desktop.</small></span></li>
         </ul>
         <p class="field-hint shortcuts-note">Press Esc to close.</p>

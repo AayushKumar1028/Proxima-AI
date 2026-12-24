@@ -41,7 +41,7 @@ def test_web_first_run_checklist_markup_actions_and_persistence() -> None:
         'data-first-run-action="skill"',
         'data-first-run-action="shortcuts"',
         "Sign in to one AI account locally",
-        "Install a starter Skill or try a built-in one",
+        "Try a built-in prompt",
         "Generate your first artifact",
         "Learn keyboard shortcuts (<kbd>Ctrl+K</kbd>, <kbd>Alt+Space</kbd>)",
         'id="shortcuts-dialog" aria-modal="true" aria-labelledby="shortcuts-title"',
@@ -84,9 +84,12 @@ def test_desktop_first_run_checklist_markup_actions_and_hooks() -> None:
         'data-first-run-done="shortcuts" hidden>Done</span>',
         'data-first-run-action="provider"',
         'data-first-run-action="skill"',
+        'data-first-run-action="builtin-prompt"',
         'data-first-run-action="shortcuts"',
         "Sign in to one AI account locally",
         "Install a starter Skill or try a built-in one",
+        "Try built-in prompt",
+        "Open Prompt Library",
         "Generate your first artifact",
         "Learn keyboard shortcuts (<kbd>Ctrl+K</kbd>, <kbd>Alt+Space</kbd>)",
         'id="shortcuts-modal" hidden',
@@ -129,6 +132,8 @@ def test_first_run_checklist_accessibility_and_theme_tokens() -> None:
         assert text.count('id="first-run-title"') == 1
         for step in ("provider", "skill", "artifact", "shortcuts"):
             assert text.count(f'data-first-run-step="{step}"') >= 1
+    for text in (web, desktop_html):
+        assert 'role="status" aria-live="polite" aria-atomic="true">0 of 4 done</span>' in text
     for css in (web, desktop_css):
         assert "first-run-action:focus-visible" in css or ".first-run-action:focus-visible" in css
         assert 'html[data-first-run-dismissed="true"] .first-run-card' in css

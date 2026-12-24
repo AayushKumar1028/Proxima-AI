@@ -3564,6 +3564,7 @@ function initSettings() {
     dom.settingsPanel.hidden = !willOpen;
     dom.settingsToggle.setAttribute("aria-expanded", String(willOpen));
     if (willOpen) {
+      checklistSettingsTrigger = null;
       activateSettingsTab("connection");
       dom.backendUrl.value = state.connection.primaryUrl;
       if (dom.backendFallbackUrl) dom.backendFallbackUrl.value = state.connection.fallbackUrl;
@@ -3614,7 +3615,9 @@ function initSettings() {
       dom.settingsPanel.hidden = true;
       dom.settingsToggle.setAttribute("aria-expanded", "false");
       stopSystemDiagnostics();
-      dom.settingsToggle.focus();
+      const trigger = checklistSettingsTrigger && checklistSettingsTrigger.isConnected && !checklistSettingsTrigger.closest("[hidden]") ? checklistSettingsTrigger : dom.settingsToggle;
+      checklistSettingsTrigger = null;
+      if (trigger) trigger.focus();
     }
   });
 
@@ -12505,6 +12508,7 @@ function readFirstRunChecklist() {
 }
 
 const firstRunState = readFirstRunChecklist();
+let checklistSettingsTrigger = null;
 
 function saveFirstRunChecklist() {
   try {
@@ -12545,7 +12549,9 @@ function markFirstRunChecklistStep(id) {
 }
 
 function chatHasFirstRunArtifact() {
-  const messages = Array.isArray(state.chat.messages) ? state.chat.messages : [];
+  const active = Array.isArray(state.chat.messages) ? state.chat.messages : [];
+  const saved = Array.isArray(state.chats) ? state.chats.flatMap((chat) => (chat && Array.isArray(chat.messages) ? chat.messages : [])) : [];
+  const messages = active.concat(saved);
   return messages.some((message) => {
     if (!message || message.role !== "assistant") return false;
     if (Array.isArray(message.artifacts) && message.artifacts.length) return true;
@@ -12585,6 +12591,7 @@ function syncFirstRunChecklist() {
 
 function openFirstRunSettings(tab) {
   if (!dom.settingsPanel) return;
+  checklistSettingsTrigger = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   dom.settingsPanel.hidden = false;
   if (dom.settingsToggle) dom.settingsToggle.setAttribute("aria-expanded", "true");
   activateSettingsTab(tab);
@@ -12645,7 +12652,15 @@ function initFirstRunChecklist() {
     const action = button.getAttribute("data-first-run-action");
     if (action === "provider") openFirstRunSettings("providers");
     else if (action === "skill") openSkillModal("add");
+    else if (action === "builtin-prompt") openPromptLibraryModal();
     else if (action === "shortcuts") openFirstRunShortcuts();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (String(event.key).toLowerCase() !== "k") return;
+    if (document.querySelector(".modal-backdrop:not([hidden]), .wizard-backdrop:not([hidden]), #settings-panel:not([hidden])")) return;
+    event.preventDefault();
+    openPromptLibraryModal();
   });
   if (dom.shortcutsModalClose) dom.shortcutsModalClose.addEventListener("click", closeFirstRunShortcuts);
   if (dom.shortcutsModal) {

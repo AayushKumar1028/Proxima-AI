@@ -1,4 +1,4 @@
-"""Quick-Launch floating input bar: Tauri shortcut, window, settings, and SSE streaming."""
+"""Desktop shell UX: Quick-Launch, tray, native notifications, and clipboard Quick-Ask."""
 from __future__ import annotations
 
 import json
@@ -383,3 +383,49 @@ def test_chat_stream_endpoint_unknown_job_and_error_events(client, monkeypatch):
     assert "done" not in names
     error = next(data for name, data in events if name == "error")
     assert "AI is unavailable" in error["message"]
+
+
+def test_desktop_tray_notifications_and_clipboard_quick_ask_contract():
+    """Tray mode, native notifications, and clipboard/screenshot Quick-Ask stay wired."""
+    rust = (DESKTOP / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+    js = (DESKTOP / "src" / "main.js").read_text(encoding="utf-8")
+    html = (DESKTOP / "index.html").read_text(encoding="utf-8")
+    for marker in (
+        "tauri_plugin_notification::init()",
+        'TrayIconBuilder::with_id("main-tray")',
+        "Open Proxima",
+        "New Chat",
+        "Quit Proxima",
+        "Connection: Connected",
+        "Connection: Offline",
+        "desktop_set_minimize_to_tray",
+        "desktop_set_tray_status",
+        "proxima:new-chat",
+    ):
+        assert marker in rust, marker
+    for marker in (
+        "@tauri-apps/plugin-notification",
+        "isPermissionGranted",
+        "requestPermission",
+        "sendNotification",
+        "onNotificationAction",
+        "MINIMIZE_TRAY_STORAGE_KEY",
+        "proxima.desktop.minimizeToTray",
+        "desktop_set_minimize_to_tray",
+        "desktop_set_tray_status",
+        "function quickAskClipboard()",
+        "navigator.clipboard",
+        "screenshot-${stamp}",
+        "quickAskClipboard();",
+        'dom.chatPaste.addEventListener("click", quickAskClipboard)',
+    ):
+        assert marker in js, marker
+    for marker in (
+        "Tray, notifications &amp; Quick-Launch",
+        'id="desktop-minimize-tray"',
+        'id="desktop-tray-status"',
+        'id="chat-paste"',
+        'id="chat-paste-status"',
+        "Paste an image or text from the clipboard (Ctrl+Shift+V)",
+    ):
+        assert marker in html, marker

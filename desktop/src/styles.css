@@ -4562,3 +4562,410 @@ select:focus-visible {
     min-height: 200px;
   }
 }
+
+/* ---- Prompt Library & Slash Command Manager ------------------------------ */
+.prompt-library-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.desktop-slash-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 45;
+  max-height: min(360px, 48vh);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  scrollbar-width: thin;
+}
+.desktop-slash-menu[hidden] {
+  display: none;
+}
+.desktop-slash-group {
+  padding: 8px 9px 4px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.desktop-slash-group:first-child {
+  padding-top: 4px;
+}
+.desktop-slash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.desktop-slash-item:hover,
+.desktop-slash-item.is-active {
+  background: var(--panel-2);
+}
+.desktop-slash-item.is-active {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+}
+.desktop-slash-cmd {
+  flex: none;
+  min-width: 64px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.desktop-slash-item[data-kind="prompt"] .desktop-slash-cmd {
+  color: var(--ok);
+}
+.desktop-slash-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desktop-slash-key {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.prompt-library-card {
+  width: min(780px, 100%);
+}
+.prompt-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pl-search {
+  flex: 1 1 200px;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+}
+.pl-search:focus,
+.pl-select:focus {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.pl-select {
+  min-height: 38px;
+  max-width: 170px;
+  padding: 0 24px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.pl-toolbar-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pl-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pl-note {
+  margin: 0;
+}
+.pl-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+.pl-editor[hidden] {
+  display: none;
+}
+.pl-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pl-builtin-note {
+  color: var(--accent);
+}
+.pl-editor .field {
+  gap: 5px;
+}
+.pl-editor .field > span {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+.pl-editor .field input,
+.pl-editor .field textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+}
+.pl-editor .field textarea {
+  min-height: 120px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.pl-editor .field input:focus,
+.pl-editor .field textarea:focus {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.pl-editor-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pl-var-preview {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-height: 20px;
+}
+.pl-var-chip {
+  padding: 2px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.pl-var-none {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+.prompt-status-line {
+  margin: 0;
+}
+.pl-list {
+  display: grid;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.pl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--input);
+}
+.pl-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pl-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.pl-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pl-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.09em;
+  line-height: 1.55;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pl-badge-pin {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.pl-badge-category {
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.pl-pin-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+.pl-pin-btn:hover {
+  border-color: var(--accent-line);
+  color: var(--ink);
+}
+.pl-pin-btn.is-pinned {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.pl-pin-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pl-card-body {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pl-card-vars {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.pl-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pl-danger {
+  color: var(--danger);
+}
+.pl-danger:hover {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.pl-empty {
+  margin: 0;
+  padding: 16px 4px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--faint);
+}
+.prompt-fill-card {
+  width: min(560px, 100%);
+}
+.prompt-fill-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.prompt-fill-fields {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.prompt-fill-field {
+  display: grid;
+  gap: 5px;
+}
+.prompt-fill-field label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.prompt-fill-field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+.prompt-fill-field input:focus {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.prompt-fill-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .prompt-fill-actions {
+    padding: 12px 16px 16px;
+  }
+  .prompt-library-card {
+    width: 100%;
+  }
+  .pl-list {
+    max-height: 38vh;
+  }
+}

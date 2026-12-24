@@ -60,6 +60,7 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tab-providers" aria-selected="false" aria-controls="settings-pane-providers" data-settings-tab="providers" tabindex="-1">Providers / Setup</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-routing" aria-selected="false" aria-controls="settings-pane-routing" data-settings-tab="routing" tabindex="-1">Routing</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-skills" aria-selected="false" aria-controls="settings-pane-skills" data-settings-tab="skills" tabindex="-1">Skills &amp; MCP</button>
+      <button type="button" class="settings-tab" role="tab" id="settings-tab-prompts" aria-selected="false" aria-controls="settings-pane-prompts" data-settings-tab="prompts" tabindex="-1">Prompts</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-onboarding" aria-selected="false" aria-controls="settings-pane-onboarding" data-settings-tab="onboarding" tabindex="-1">Setup wizard</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tab-about" aria-selected="false" aria-controls="settings-pane-about" data-settings-tab="about" tabindex="-1">System</button>
     </div>
@@ -215,6 +216,27 @@
               <div class="wizard-list" id="settings-host-mcp"></div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-pane" id="settings-pane-prompts" role="tabpanel" aria-labelledby="settings-tab-prompts" hidden>
+      <div class="settings-inner providers-inner">
+        <div class="settings-copy">
+          <p class="eyebrow">Private to this device</p>
+          <h2>Prompt Library &amp; Slash Commands</h2>
+          <p>Create reusable prompts with <code>{{variables}}</code>, assign categories, and share packs as JSON. Saved only on this device in <code>AppData/proxima/prompt-library.json</code>. Type <code>/</code> in the chat composer for built-in commands and your prompts.</p>
+          <div class="routing-card" id="settings-prompts-summary" aria-live="polite">Loading your Prompt Library…</div>
+        </div>
+        <div class="providers-pane">
+          <div class="wizard-manager-head">
+            <div>
+              <h3>Reusable prompts</h3>
+              <p>Built-in commands: <code>/pptx</code> <code>/cad</code> <code>/study</code> <code>/web</code> plus your custom prompts.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-small" id="settings-open-prompts">Open Prompt Library</button>
+          </div>
+          <p class="inline-status" id="settings-prompts-status" role="status" aria-live="polite" hidden></p>
+          <p class="field-hint">Stored in <code>AppData/proxima/prompt-library.json</code>. Works offline. Use Import JSON and Export JSON to share packs with friends.</p>
         </div>
       </div>
     </div>
@@ -408,10 +430,15 @@
             <div class="desktop-site-gallery" id="desktop-site-gallery" aria-label="Website Template Gallery: Portfolio, SaaS Landing Page, Interactive Resume, 3D Product Showcase, Event Microsite" hidden></div>
             <div class="chat-attachments" id="chat-attachments" aria-label="Attached images" aria-live="polite" hidden></div>
             <label class="sr-only" for="chat-input">Message Proxima</label>
-            <textarea id="chat-input" rows="2" maxlength="20000" placeholder="Message Proxima… Try /pptx, /study, /cad, or /research." autocomplete="off"></textarea>
+            <div class="desktop-slash-menu" id="desktop-slash-menu" role="listbox" aria-label="Slash commands and prompts" hidden></div>
+            <textarea id="chat-input" rows="2" maxlength="20000" placeholder="Message Proxima… Type / for commands and prompts: /pptx, /cad, /study, /web." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="desktop-slash-menu" aria-activedescendant=""></textarea>
             <p class="inline-status chat-paste-status" id="chat-paste-status" role="status" aria-live="polite" hidden></p>
             <div class="prompt-row">
               <div class="prompt-actions">
+                <button type="button" class="btn btn-secondary prompt-library-btn" id="chat-prompts" aria-haspopup="dialog" aria-controls="prompt-library-modal" title="Prompt Library & Slash Command Manager">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16l-7-4-7 4V4z"/><path d="M9 8h6M9 11.5h4"/></svg>
+                  <span>Prompts</span>
+                </button>
                 <button type="button" class="btn btn-secondary site-gallery-btn" id="chat-site-gallery" aria-expanded="false" aria-controls="desktop-site-gallery" aria-label="Open Website Builder Template Gallery" title="Website Template Gallery">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
                   <span>Template Gallery</span>
@@ -425,7 +452,7 @@
                   <span class="btn-label">Send</span>
                 </button>
               </div>
-              <span class="form-hint" id="chat-status">Enter to send · Ctrl+Shift+V pastes screenshots or text · local Ollama QA.</span>
+              <span class="form-hint" id="chat-status">Enter to send · type / for commands and prompts · Ctrl+Shift+V pastes text or images.</span>
             </div>
           </form>
         </section>
@@ -814,6 +841,79 @@
     </section>
   </div>
 
+
+  <div class="modal-backdrop" id="prompt-library-modal" hidden>
+    <section class="modal-card prompt-library-card" role="dialog" aria-modal="true" aria-labelledby="prompt-modal-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Private to this device · AppData</p>
+          <h2 id="prompt-modal-title">Prompt Library &amp; Slash Command Manager</h2>
+        </div>
+        <button type="button" class="modal-close" id="prompt-modal-close" aria-label="Close Prompt Library">×</button>
+      </header>
+      <div class="modal-body prompt-modal-body">
+        <div class="pl-toolbar">
+          <label class="sr-only" for="prompt-search">Search prompts</label>
+          <input id="prompt-search" class="pl-search" type="search" placeholder="Search prompts, variables, categories…" autocomplete="off" spellcheck="false">
+          <label class="sr-only" for="prompt-category-filter">Filter prompts by category</label>
+          <select id="prompt-category-filter" class="pl-select"><option value="all">All categories</option></select>
+          <div class="pl-toolbar-actions">
+            <button type="button" class="btn btn-primary btn-small" id="prompt-new">+ New prompt</button>
+            <button type="button" class="btn btn-secondary btn-small" id="prompt-import">Import JSON</button>
+            <button type="button" class="btn btn-secondary btn-small" id="prompt-export">Export JSON</button>
+            <input type="file" id="prompt-import-file" class="pl-file-input" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+          </div>
+        </div>
+        <p class="field-hint pl-note">Saved in <code>AppData/proxima/prompt-library.json</code>. Type <code>/</code> in chat for built-in commands <code>/pptx</code> <code>/cad</code> <code>/study</code> <code>/web</code> and your prompts. Use <code>{{variable}}</code> placeholders to add fill-in fields.</p>
+        <div class="pl-editor" id="prompt-editor" hidden>
+          <div class="pl-editor-head"><strong id="prompt-editor-mode">New prompt</strong><span class="pl-builtin-note" id="prompt-editor-builtin" hidden>Built-in · edits stay on this device</span></div>
+          <label class="field" for="prompt-title-input">
+            <span>Title</span>
+            <input id="prompt-title-input" type="text" maxlength="80" placeholder="Prompt title" autocomplete="off">
+          </label>
+          <label class="field" for="prompt-category-input">
+            <span>Category</span>
+            <input id="prompt-category-input" type="text" maxlength="32" list="prompt-category-options" placeholder="General, Writing, Coding, Study…" autocomplete="off">
+            <datalist id="prompt-category-options"></datalist>
+          </label>
+          <label class="field" for="prompt-body-input">
+            <span>Prompt body</span>
+            <textarea id="prompt-body-input" rows="6" maxlength="4000" spellcheck="false" placeholder="Write the prompt. Add {{topic}}, {{audience}}, or {{language}} where a value should be filled in."></textarea>
+          </label>
+          <div class="pl-var-preview" id="prompt-editor-vars" aria-live="polite"></div>
+          <div class="pl-editor-actions">
+            <button type="button" class="btn btn-primary btn-small" id="prompt-save">Save prompt</button>
+            <button type="button" class="btn btn-secondary btn-small" id="prompt-cancel">Cancel</button>
+          </div>
+        </div>
+        <p class="inline-status prompt-status-line" id="prompt-status" role="status" aria-live="polite" hidden></p>
+        <div class="pl-list" id="prompt-list" role="list" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="prompt-fill-modal" hidden>
+    <section class="modal-card prompt-fill-card" role="dialog" aria-modal="true" aria-labelledby="prompt-fill-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Prompt Library · Fill variables</p>
+          <h2 id="prompt-fill-title">Fill variables</h2>
+        </div>
+        <button type="button" class="modal-close" id="prompt-fill-close" aria-label="Close prompt variable form">×</button>
+      </header>
+      <form id="prompt-fill-form" class="prompt-fill-form" novalidate>
+        <div class="modal-body">
+          <p class="field-hint" id="prompt-fill-note">Fill each field, then insert the prompt into the composer.</p>
+          <div class="prompt-fill-fields" id="prompt-fill-fields"></div>
+          <p class="inline-status" id="prompt-fill-status" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div class="prompt-fill-actions">
+          <button type="button" class="btn btn-secondary btn-small" id="prompt-fill-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-small" id="prompt-fill-insert">Insert into composer</button>
+        </div>
+      </form>
+    </section>
+  </div>
 
   <div class="modal-backdrop" id="skill-modal" hidden>
     <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="skill-modal-title">

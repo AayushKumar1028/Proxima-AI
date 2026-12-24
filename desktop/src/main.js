@@ -39,6 +39,7 @@ import {
   resolveScale,
   transformAnalysis,
 } from "../../web/js/stl-inspector.js";
+import "../../web/js/prompt-library.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
 import {
   buildDebugReport,
@@ -46,6 +47,7 @@ import {
   redactDiagnosticText,
 } from "./diagnostics.js";
 
+const PromptLib = globalThis.ProximaPromptLibrary;
 const DEFAULT_BACKEND_URL = "http://localhost:8000";
 const APP_VERSION_FALLBACK = "1.3.0";
 const UPDATE_CHECK_TIMEOUT_MS = 12000;
@@ -263,6 +265,10 @@ const DOM_IDS = {
   settingsPaneOnboarding: "settings-pane-onboarding",
   settingsPaneAbout: "settings-pane-about",
   settingsPaneSkills: "settings-pane-skills",
+  settingsPanePrompts: "settings-pane-prompts",
+  settingsPromptsSummary: "settings-prompts-summary",
+  settingsOpenPrompts: "settings-open-prompts",
+  settingsPromptsStatus: "settings-prompts-status",
   aboutCurrentVersion: "about-current-version",
   aboutCheckUpdates: "about-check-updates",
   aboutUpdateStatus: "about-update-status",
@@ -350,6 +356,37 @@ const DOM_IDS = {
   chatForm: "chat-form",
   chatAttachments: "chat-attachments",
   chatInput: "chat-input",
+  chatPrompts: "chat-prompts",
+  desktopSlashMenu: "desktop-slash-menu",
+  promptLibraryModal: "prompt-library-modal",
+  promptModalClose: "prompt-modal-close",
+  promptSearch: "prompt-search",
+  promptCategoryFilter: "prompt-category-filter",
+  promptNew: "prompt-new",
+  promptImport: "prompt-import",
+  promptExport: "prompt-export",
+  promptImportFile: "prompt-import-file",
+  promptEditor: "prompt-editor",
+  promptEditorMode: "prompt-editor-mode",
+  promptEditorBuiltin: "prompt-editor-builtin",
+  promptTitleInput: "prompt-title-input",
+  promptCategoryInput: "prompt-category-input",
+  promptCategoryOptions: "prompt-category-options",
+  promptBodyInput: "prompt-body-input",
+  promptEditorVars: "prompt-editor-vars",
+  promptSave: "prompt-save",
+  promptCancel: "prompt-cancel",
+  promptStatus: "prompt-status",
+  promptList: "prompt-list",
+  promptFillModal: "prompt-fill-modal",
+  promptFillTitle: "prompt-fill-title",
+  promptFillClose: "prompt-fill-close",
+  promptFillForm: "prompt-fill-form",
+  promptFillNote: "prompt-fill-note",
+  promptFillFields: "prompt-fill-fields",
+  promptFillStatus: "prompt-fill-status",
+  promptFillCancel: "prompt-fill-cancel",
+  promptFillInsert: "prompt-fill-insert",
   chatPaste: "chat-paste",
   chatPasteStatus: "chat-paste-status",
   chatSend: "chat-send",
@@ -3000,7 +3037,7 @@ async function loadProviders(force = false) {
 }
 
 function activateSettingsTab(name) {
-  const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "about"]);
+  const targets = new Set(["desktop", "providers", "routing", "onboarding", "skills", "prompts", "about"]);
   const target = targets.has(name) ? name : "connection";
   document.querySelectorAll(".settings-tab").forEach((button) => {
     const selected = button.dataset.settingsTab === target;
@@ -3012,6 +3049,7 @@ function activateSettingsTab(name) {
   if (dom.settingsPaneProviders) dom.settingsPaneProviders.hidden = target !== "providers";
   if (dom.settingsPaneRouting) dom.settingsPaneRouting.hidden = target !== "routing";
   if (dom.settingsPaneSkills) dom.settingsPaneSkills.hidden = target !== "skills";
+  if (dom.settingsPanePrompts) dom.settingsPanePrompts.hidden = target !== "prompts";
   if (dom.settingsPaneOnboarding) dom.settingsPaneOnboarding.hidden = target !== "onboarding";
   if (dom.settingsPaneAbout) dom.settingsPaneAbout.hidden = target !== "about";
   if (target === "providers") loadProviders(false);
@@ -3019,6 +3057,10 @@ function activateSettingsTab(name) {
   if (target === "skills") {
     renderLocalPlugins();
     renderHostLibrary();
+  }
+  if (target === "prompts") {
+    ensurePromptLibraryLoaded();
+    renderPromptSettingsSummary();
   }
   if (target === "about") startSystemDiagnostics();
   else stopSystemDiagnostics();
@@ -3058,6 +3100,16 @@ function initSettings() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (dom.promptFillModal && !dom.promptFillModal.hidden) {
+      event.preventDefault();
+      cancelPromptFill();
+      return;
+    }
+    if (dom.promptLibraryModal && !dom.promptLibraryModal.hidden) {
+      event.preventDefault();
+      closePromptLibraryModal(true);
+      return;
+    }
     if (dom.skillModal && !dom.skillModal.hidden) {
       event.preventDefault();
       closeSkillModal();
@@ -6604,6 +6656,862 @@ function initChat() {
   renderChat();
 }
 
+/* ---- Prompt Library & Slash Command Manager (local AppData) -------------- */
+
+const LOCAL_PROMPT_LIBRARY_FILE = "proxima/prompt-library.json";
+const promptLibraryState = {
+  loaded: false,
+  loadingPromise: null,
+  prompts: PromptLib.defaultPrompts(),
+  query: "",
+  category: "all",
+  editingId: null,
+  slashOpen: false,
+  slashItems: [],
+  slashIndex: 0,
+  fill: null,
+  saveChain: Promise.resolve(),
+  loadWarning: "",
+};
+
+function promptModalStatus(message, stateName = "info") {
+  const node = dom.promptStatus;
+  if (!node) return;
+  node.textContent = message || "";
+  if (stateName) node.dataset.state = stateName;
+  else delete node.dataset.state;
+  node.hidden = !message;
+}
+function promptFillStatus(message, stateName = "info") {
+  const node = dom.promptFillStatus;
+  if (!node) return;
+  node.textContent = message || "";
+  if (stateName) node.dataset.state = stateName;
+  else delete node.dataset.state;
+  node.hidden = !message;
+}
+function promptSettingsStatus(message, stateName = "info") {
+  const node = dom.settingsPromptsStatus;
+  if (!node) return;
+  node.textContent = message || "";
+  if (stateName) node.dataset.state = stateName;
+  else delete node.dataset.state;
+  node.hidden = !message;
+}
+function renderPromptVarChips(container, body, emptyText) {
+  if (!container) return;
+  container.replaceChildren();
+  const vars = PromptLib.extractVariables(body);
+  if (!vars.length) {
+    if (emptyText) container.appendChild(htmlEl("span", "pl-var-none", emptyText));
+    return;
+  }
+  vars.forEach((name) => {
+    container.appendChild(htmlEl("code", "pl-var-chip", `{{${name}}}`));
+  });
+}
+function findLocalPrompt(id) {
+  return promptLibraryState.prompts.find((item) => item.id === id) || null;
+}
+function persistPromptLibrary() {
+  const text = JSON.stringify(PromptLib.buildPromptStore(promptLibraryState.prompts), null, 2) + "\n";
+  const next = promptLibraryState.saveChain
+    .catch(() => {})
+    .then(() => appDataWriteText(LOCAL_PROMPT_LIBRARY_FILE, text));
+  promptLibraryState.saveChain = next;
+  return next;
+}
+async function loadPromptLibraryFromAppData() {
+  let raw = null;
+  let readFailed = false;
+  try {
+    raw = await appDataReadText(LOCAL_PROMPT_LIBRARY_FILE);
+  } catch (error) {
+    readFailed = true;
+    promptLibraryState.loadWarning = "Could not read AppData/proxima/prompt-library.json. Defaults are shown.";
+  }
+  let prompts = PromptLib.defaultPrompts();
+  let shouldWrite = false;
+  if (raw) {
+    const parsed = PromptLib.parsePromptStore(raw);
+    if (parsed.ok) {
+      prompts = PromptLib.mergeDefaultPrompts(parsed.prompts);
+      if (prompts.length !== parsed.prompts.length) shouldWrite = true;
+    } else {
+      promptLibraryState.loadWarning = "Saved prompt-library.json could not be read. Defaults are shown and the file was not overwritten.";
+    }
+  } else if (!readFailed) {
+    shouldWrite = true;
+  }
+  promptLibraryState.prompts = prompts;
+  promptLibraryState.loaded = true;
+  if (shouldWrite) {
+    try {
+      await persistPromptLibrary();
+    } catch (error) {
+      promptLibraryState.loadWarning = `Could not save defaults to AppData: ${errorText(error)}`;
+    }
+  }
+  renderPromptLibraryViews();
+  promptSettingsStatus(promptLibraryState.loadWarning, promptLibraryState.loadWarning ? "error" : "info");
+  if (promptLibraryState.slashOpen && dom.chatInput) syncDesktopSlashMenu();
+}
+function ensurePromptLibraryLoaded() {
+  if (promptLibraryState.loaded) return Promise.resolve();
+  if (!promptLibraryState.loadingPromise) {
+    promptLibraryState.loadingPromise = loadPromptLibraryFromAppData().catch((error) => {
+      promptLibraryState.loaded = true;
+      promptLibraryState.loadWarning = `Could not load Prompt Library from AppData: ${errorText(error)}`;
+      renderPromptLibraryViews();
+      promptSettingsStatus(promptLibraryState.loadWarning, "error");
+    });
+  }
+  return promptLibraryState.loadingPromise;
+}
+function syncPromptCategoryOptions() {
+  const categories = PromptLib.listCategories(promptLibraryState.prompts);
+  if (dom.promptCategoryOptions) {
+    dom.promptCategoryOptions.replaceChildren();
+    const seen = new Set();
+    PromptLib.DEFAULT_CATEGORIES.concat(categories).forEach((name) => {
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      const option = document.createElement("option");
+      option.value = name;
+      dom.promptCategoryOptions.appendChild(option);
+    });
+  }
+  if (dom.promptCategoryFilter) {
+    const previous = promptLibraryState.category || "all";
+    const select = dom.promptCategoryFilter;
+    select.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = "All categories";
+    select.appendChild(allOption);
+    categories.forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
+    });
+    const stillThere = previous !== "all" && categories.some((name) => name.toLowerCase() === String(previous).toLowerCase());
+    promptLibraryState.category = previous === "all" || stillThere ? previous : "all";
+    select.value = promptLibraryState.category;
+  }
+}
+function renderPromptLibraryList() {
+  const host = dom.promptList;
+  if (!host) return;
+  host.replaceChildren();
+  if (!promptLibraryState.loaded) {
+    host.appendChild(htmlEl("p", "pl-empty", "Loading your Prompt Library…"));
+    return;
+  }
+  const visible = PromptLib.filterPrompts(
+    PromptLib.sortPrompts(promptLibraryState.prompts),
+    promptLibraryState.query,
+    promptLibraryState.category
+  );
+  if (!promptLibraryState.prompts.length) {
+    host.appendChild(htmlEl("p", "pl-empty", "No prompts yet. Press “+ New prompt” to add your first reusable prompt."));
+    return;
+  }
+  if (!visible.length) {
+    const filterName = promptLibraryState.category === "all" ? "" : ` in ${promptLibraryState.category}`;
+    const queryName = promptLibraryState.query.trim() || "this filter";
+    host.appendChild(htmlEl("p", "pl-empty", `No prompts match “${queryName}”${filterName}.`));
+    return;
+  }
+  visible.forEach((item) => {
+    const card = htmlEl("article", "pl-card");
+    card.setAttribute("role", "listitem");
+    card.dataset.promptId = item.id;
+    card.dataset.category = item.category;
+    const head = htmlEl("div", "pl-card-head");
+    const titleWrap = htmlEl("div", "pl-card-title-wrap");
+    titleWrap.appendChild(htmlEl("h3", "pl-card-title", item.title));
+    titleWrap.appendChild(htmlEl("span", "pl-badge pl-badge-category", item.category));
+    titleWrap.appendChild(htmlEl("span", "pl-badge", item.builtIn ? "Built-in" : "Custom"));
+    if (item.pinned) titleWrap.appendChild(htmlEl("span", "pl-badge pl-badge-pin", "Pinned"));
+    head.appendChild(titleWrap);
+    const pinButton = htmlEl("button", `pl-pin-btn${item.pinned ? " is-pinned" : ""}`, "★");
+    pinButton.type = "button";
+    pinButton.setAttribute("aria-label", `${item.pinned ? "Unpin" : "Pin"} prompt ${item.title}`);
+    pinButton.setAttribute("aria-pressed", item.pinned ? "true" : "false");
+    pinButton.title = item.pinned ? "Unpin prompt" : "Pin prompt";
+    pinButton.addEventListener("click", () => { togglePromptPinned(item.id); });
+    head.appendChild(pinButton);
+    card.appendChild(head);
+    const preview = item.body.length > 240 ? `${item.body.slice(0, 239).trim()}…` : item.body;
+    card.appendChild(htmlEl("p", "pl-card-body", preview));
+    const varsWrap = htmlEl("div", "pl-card-vars");
+    renderPromptVarChips(varsWrap, item.body, "No variables — inserts as-is");
+    card.appendChild(varsWrap);
+    const actions = htmlEl("div", "pl-card-actions");
+    const addAction = (label, className, handler) => {
+      const button = htmlEl("button", `btn ${className} btn-small`, label);
+      button.type = "button";
+      button.setAttribute("aria-label", `${label} prompt ${item.title}`);
+      button.addEventListener("click", handler);
+      actions.appendChild(button);
+      return button;
+    };
+    addAction("Use", "btn-primary", () => { usePromptFromLibrary(item); });
+    addAction("Edit", "btn-secondary", () => { openPromptEditor(item); });
+    addAction("Duplicate", "btn-secondary", () => { duplicatePromptItem(item.id); });
+    const deleteButton = addAction("Delete", "btn-secondary pl-danger", () => { deletePromptItem(item.id); });
+    if (item.builtIn) {
+      deleteButton.disabled = true;
+      deleteButton.title = "Built-in prompts can be edited or duplicated, but not deleted.";
+      deleteButton.setAttribute("aria-label", `Built-in prompt ${item.title} cannot be deleted`);
+    }
+    card.appendChild(actions);
+    host.appendChild(card);
+  });
+}
+function renderPromptSettingsSummary() {
+  const node = dom.settingsPromptsSummary;
+  if (!node) return;
+  if (!promptLibraryState.loaded) {
+    node.textContent = "Loading your Prompt Library…";
+    return;
+  }
+  const prompts = promptLibraryState.prompts;
+  const builtIn = prompts.filter((item) => item.builtIn).length;
+  const custom = prompts.length - builtIn;
+  const pinned = prompts.filter((item) => item.pinned).length;
+  node.textContent = `${prompts.length} ${prompts.length === 1 ? "prompt" : "prompts"} · ${builtIn} built-in · ${custom} custom${pinned ? ` · ${pinned} pinned` : ""} · AppData/proxima/prompt-library.json`;
+}
+function renderPromptLibraryViews() {
+  syncPromptCategoryOptions();
+  renderPromptLibraryList();
+  renderPromptSettingsSummary();
+}
+function syncPromptLibraryViews() {
+  renderPromptLibraryViews();
+  if (promptLibraryState.slashOpen) syncDesktopSlashMenu();
+}
+function updatePromptEditorVars() {
+  if (!dom.promptBodyInput || !dom.promptEditorVars) return;
+  renderPromptVarChips(
+    dom.promptEditorVars,
+    dom.promptBodyInput.value,
+    "No variables yet — add {{topic}} where a value should be filled in."
+  );
+}
+function openPromptEditor(item = null) {
+  if (!dom.promptEditor) return;
+  promptLibraryState.editingId = item ? item.id : null;
+  if (dom.promptTitleInput) dom.promptTitleInput.value = item ? item.title : "";
+  if (dom.promptBodyInput) dom.promptBodyInput.value = item ? item.body : "";
+  if (dom.promptCategoryInput) dom.promptCategoryInput.value = item ? item.category : "";
+  if (dom.promptEditorMode) dom.promptEditorMode.textContent = item ? "Edit prompt" : "New prompt";
+  if (dom.promptEditorBuiltin) {
+    dom.promptEditorBuiltin.hidden = !(item && item.builtIn);
+    dom.promptEditorBuiltin.textContent = "Built-in · edits stay on this device";
+  }
+  updatePromptEditorVars();
+  dom.promptEditor.hidden = false;
+  promptModalStatus("", "");
+  try { dom.promptEditor.scrollIntoView({ block: "nearest" }); } catch { /* optional */ }
+  if (dom.promptTitleInput) dom.promptTitleInput.focus();
+}
+function closePromptEditor() {
+  promptLibraryState.editingId = null;
+  if (dom.promptEditor) dom.promptEditor.hidden = true;
+}
+async function savePromptFromEditor() {
+  const title = dom.promptTitleInput ? dom.promptTitleInput.value.trim() : "";
+  const body = dom.promptBodyInput ? dom.promptBodyInput.value : "";
+  const category = dom.promptCategoryInput ? dom.promptCategoryInput.value.trim() : "";
+  if (!title) {
+    promptModalStatus("Add a prompt title.", "error");
+    if (dom.promptTitleInput) dom.promptTitleInput.focus();
+    return;
+  }
+  if (!body.trim()) {
+    promptModalStatus("Add a prompt body.", "error");
+    if (dom.promptBodyInput) dom.promptBodyInput.focus();
+    return;
+  }
+  const existing = promptLibraryState.editingId ? findLocalPrompt(promptLibraryState.editingId) : null;
+  const otherIds = promptLibraryState.prompts.filter((item) => !existing || item.id !== existing.id).map((item) => item.id);
+  const candidate = PromptLib.normalizePrompt({
+    id: existing ? existing.id : PromptLib.newPromptId(title, otherIds),
+    title,
+    body,
+    category,
+    builtIn: existing ? existing.builtIn : false,
+    pinned: existing ? existing.pinned : false,
+  });
+  if (!candidate) {
+    promptModalStatus("Check the title (max 80 chars) and prompt body (max 4,000 chars).", "error");
+    return;
+  }
+  if (!existing && promptLibraryState.prompts.length >= PromptLib.MAX_PROMPTS) {
+    promptModalStatus(`Prompt limit reached (${PromptLib.MAX_PROMPTS}). Delete a custom prompt before adding more.`, "error");
+    return;
+  }
+  if (existing) {
+    promptLibraryState.prompts = promptLibraryState.prompts.map((item) => (item.id === existing.id ? candidate : item));
+  } else {
+    promptLibraryState.prompts = promptLibraryState.prompts.concat([candidate]);
+  }
+  closePromptEditor();
+  syncPromptLibraryViews();
+  try {
+    await persistPromptLibrary();
+    promptModalStatus(`Saved “${candidate.title}” to AppData/proxima/prompt-library.json.`, "ok");
+  } catch (error) {
+    promptModalStatus(`Saved in this session, but the AppData write failed: ${errorText(error)}`, "error");
+  }
+}
+async function togglePromptPinned(id) {
+  const item = findLocalPrompt(id);
+  if (!item) return;
+  item.pinned = !item.pinned;
+  syncPromptLibraryViews();
+  try {
+    await persistPromptLibrary();
+    promptModalStatus(`${item.pinned ? "Pinned" : "Unpinned"} “${item.title}”.`, "ok");
+  } catch (error) {
+    promptModalStatus(`Could not save the pin change: ${errorText(error)}`, "error");
+  }
+}
+async function duplicatePromptItem(id) {
+  const item = findLocalPrompt(id);
+  if (!item) return;
+  if (promptLibraryState.prompts.length >= PromptLib.MAX_PROMPTS) {
+    promptModalStatus(`Prompt limit reached (${PromptLib.MAX_PROMPTS}). Delete a custom prompt before duplicating.`, "error");
+    return;
+  }
+  const title = `${item.title} copy`.slice(0, PromptLib.TITLE_MAX).trim();
+  const copy = PromptLib.normalizePrompt({
+    id: PromptLib.newPromptId(title, promptLibraryState.prompts.map((entry) => entry.id)),
+    title,
+    body: item.body,
+    category: item.category,
+    builtIn: false,
+    pinned: false,
+  });
+  if (!copy) return;
+  promptLibraryState.prompts = promptLibraryState.prompts.concat([copy]);
+  syncPromptLibraryViews();
+  try {
+    await persistPromptLibrary();
+    promptModalStatus(`Duplicated as “${copy.title}”.`, "ok");
+  } catch (error) {
+    promptModalStatus(`Could not save the duplicate: ${errorText(error)}`, "error");
+  }
+}
+async function deletePromptItem(id) {
+  const item = findLocalPrompt(id);
+  if (!item || item.builtIn) return;
+  const ok = window.confirm(`Delete prompt “${item.title}”? It is removed from AppData/proxima/prompt-library.json.`);
+  if (!ok) return;
+  promptLibraryState.prompts = promptLibraryState.prompts.filter((entry) => entry.id !== id);
+  if (promptLibraryState.editingId === id) closePromptEditor();
+  syncPromptLibraryViews();
+  try {
+    await persistPromptLibrary();
+    promptModalStatus(`Deleted “${item.title}”.`, "ok");
+  } catch (error) {
+    promptModalStatus(`Could not save the deletion: ${errorText(error)}`, "error");
+  }
+}
+async function exportPromptLibrary() {
+  const json = PromptLib.buildPromptExport(promptLibraryState.prompts);
+  const bytes = new TextEncoder().encode(json);
+  try {
+    if (isTauriRuntime()) {
+      const target = await saveBytesWithDialog("proxima-prompt-library.json", bytes, "JSON");
+      if (!target) return;
+      promptModalStatus(`Exported ${promptLibraryState.prompts.length} ${promptLibraryState.prompts.length === 1 ? "prompt" : "prompts"} to ${target}.`, "ok");
+    } else {
+      downloadBytesInBrowser("proxima-prompt-library.json", bytes, "application/json");
+      promptModalStatus(`Exported ${promptLibraryState.prompts.length} ${promptLibraryState.prompts.length === 1 ? "prompt" : "prompts"} as JSON.`, "ok");
+    }
+  } catch (error) {
+    promptModalStatus(`Could not export prompts: ${errorText(error)}`, "error");
+  }
+}
+async function importPromptLibraryText(text) {
+  const parsed = PromptLib.parsePromptImport(text);
+  if (!parsed.ok) {
+    promptModalStatus(parsed.error || "Could not import that JSON file.", "error");
+    return;
+  }
+  const merged = PromptLib.mergeImportedPrompts(promptLibraryState.prompts, parsed.prompts);
+  if (!merged.added) {
+    const message = merged.full
+      ? `Prompt limit reached (${PromptLib.MAX_PROMPTS}). No prompts were imported.`
+      : `No new prompts were imported. ${(merged.skipped || 0) + (parsed.skipped || 0)} duplicate or invalid item(s) skipped.`;
+    promptModalStatus(message, "error");
+    return;
+  }
+  promptLibraryState.prompts = merged.prompts;
+  syncPromptLibraryViews();
+  const skipped = (merged.skipped || 0) + (parsed.skipped || 0);
+  try {
+    await persistPromptLibrary();
+    promptModalStatus(
+      `Imported ${merged.added} ${merged.added === 1 ? "prompt" : "prompts"}${skipped ? ` · ${skipped} skipped` : ""}${merged.full ? " · prompt limit reached" : ""}.`,
+      merged.full ? "error" : "ok"
+    );
+  } catch (error) {
+    promptModalStatus(`Imported in this session, but the AppData write failed: ${errorText(error)}`, "error");
+  }
+}
+function openPromptLibraryModal() {
+  if (!dom.promptLibraryModal) return;
+  closeDesktopSlashMenu(false);
+  ensurePromptLibraryLoaded();
+  closePromptEditor();
+  promptLibraryState.query = "";
+  promptLibraryState.category = "all";
+  if (dom.promptSearch) dom.promptSearch.value = "";
+  promptModalStatus("", "");
+  renderPromptLibraryViews();
+  dom.promptLibraryModal.hidden = false;
+  if (dom.promptSearch) dom.promptSearch.focus();
+}
+function closePromptLibraryModal(restoreFocus = false) {
+  if (!dom.promptLibraryModal || dom.promptLibraryModal.hidden) return;
+  closePromptEditor();
+  promptLibraryState.query = "";
+  if (dom.promptSearch) dom.promptSearch.value = "";
+  promptModalStatus("", "");
+  dom.promptLibraryModal.hidden = true;
+  if (restoreFocus && dom.chatPrompts) dom.chatPrompts.focus();
+}
+function closePromptFillModal(clearOnly = true) {
+  promptLibraryState.fill = null;
+  if (dom.promptFillModal) dom.promptFillModal.hidden = true;
+  if (dom.promptFillFields) dom.promptFillFields.replaceChildren();
+  promptFillStatus("", "");
+  if (!clearOnly && dom.chatInput) dom.chatInput.focus();
+}
+function cancelPromptFill() {
+  if (!dom.promptFillModal || dom.promptFillModal.hidden) return;
+  const previous = promptLibraryState.fill ? promptLibraryState.fill.previousComposer : null;
+  closePromptFillModal(true);
+  if (dom.chatInput && previous !== null) {
+    dom.chatInput.value = previous;
+    dom.chatInput.focus();
+    try { dom.chatInput.setSelectionRange(previous.length, previous.length); } catch { /* optional */ }
+  }
+}
+function openPromptFillModal(item, vars) {
+  if (!dom.promptFillModal || !dom.promptFillFields) return;
+  promptLibraryState.fill = {
+    item,
+    vars,
+    values: {},
+    previousComposer: dom.chatInput ? dom.chatInput.value : "",
+  };
+  if (dom.promptFillTitle) dom.promptFillTitle.textContent = item.title;
+  if (dom.promptFillNote) {
+    dom.promptFillNote.textContent = `Fill ${vars.length} ${vars.length === 1 ? "field" : "fields"} for this ${item.category || "General"} prompt. Empty fields insert as blank text.`;
+  }
+  promptFillStatus("", "");
+  const host = dom.promptFillFields;
+  host.replaceChildren();
+  const inputs = [];
+  vars.forEach((name, index) => {
+    const wrap = htmlEl("div", "prompt-fill-field");
+    const inputId = `prompt-fill-input-${index}`;
+    const label = htmlEl("label", "", `{{${name}}}`);
+    label.htmlFor = inputId;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = inputId;
+    input.name = name;
+    input.dataset.variable = name;
+    input.maxLength = 4000;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = `Value for ${name}`;
+    input.addEventListener("input", () => {
+      if (promptLibraryState.fill) promptLibraryState.fill.values[name] = input.value;
+      promptFillStatus("", "");
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        if (index < inputs.length - 1) {
+          inputs[index + 1].focus();
+          inputs[index + 1].select();
+        } else {
+          submitPromptFill();
+        }
+      }
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(input);
+    host.appendChild(wrap);
+    inputs.push(input);
+  });
+  dom.promptFillModal.hidden = false;
+  if (inputs[0]) {
+    inputs[0].focus();
+    inputs[0].select();
+  } else if (dom.promptFillInsert) {
+    dom.promptFillInsert.focus();
+  }
+}
+function submitPromptFill() {
+  const fill = promptLibraryState.fill;
+  if (!fill || !dom.chatInput) return;
+  const values = {};
+  fill.vars.forEach((name) => {
+    values[name] = String(fill.values[name] == null ? "" : fill.values[name]).trim();
+  });
+  const text = PromptLib.renderPrompt(fill.item.body, values);
+  if (text.length > 20000) {
+    promptFillStatus("Filled prompt is too long. Keep it under 20,000 characters.", "error");
+    return;
+  }
+  const title = fill.item.title;
+  closePromptFillModal(true);
+  dom.chatInput.value = text;
+  dom.chatInput.focus();
+  try { dom.chatInput.setSelectionRange(text.length, text.length); } catch { /* optional */ }
+  chatComposerStatus(`Prompt inserted: ${title}`, "ok", 3000);
+}
+function closeDesktopSlashMenu(restoreFocus = false) {
+  if (!promptLibraryState.slashOpen && (!dom.desktopSlashMenu || dom.desktopSlashMenu.hidden)) return;
+  promptLibraryState.slashOpen = false;
+  promptLibraryState.slashItems = [];
+  promptLibraryState.slashIndex = 0;
+  if (dom.desktopSlashMenu) {
+    dom.desktopSlashMenu.hidden = true;
+    dom.desktopSlashMenu.replaceChildren();
+  }
+  if (dom.chatInput) {
+    dom.chatInput.setAttribute("aria-expanded", "false");
+    dom.chatInput.setAttribute("aria-activedescendant", "");
+  }
+  if (restoreFocus && dom.chatInput) dom.chatInput.focus();
+}
+function highlightDesktopSlash() {
+  if (!dom.desktopSlashMenu) return;
+  let activeId = "";
+  [...dom.desktopSlashMenu.querySelectorAll(".desktop-slash-item")].forEach((item, index) => {
+    const active = index === promptLibraryState.slashIndex;
+    item.classList.toggle("is-active", active);
+    item.setAttribute("aria-selected", active ? "true" : "false");
+    if (active) {
+      activeId = item.id || "";
+      if (typeof item.scrollIntoView === "function") item.scrollIntoView({ block: "nearest" });
+    }
+  });
+  if (dom.chatInput) dom.chatInput.setAttribute("aria-activedescendant", activeId);
+}
+function renderDesktopSlashMenu() {
+  if (!dom.desktopSlashMenu) return;
+  const host = dom.desktopSlashMenu;
+  host.replaceChildren();
+  let lastGroup = "";
+  promptLibraryState.slashItems.forEach((item, index) => {
+    const group = item.group || (item.kind === "prompt" ? "Your prompts" : "Built-in commands");
+    if (group !== lastGroup) {
+      const label = htmlEl("div", "desktop-slash-group", group);
+      label.setAttribute("role", "presentation");
+      host.appendChild(label);
+      lastGroup = group;
+    }
+    const active = index === promptLibraryState.slashIndex;
+    const option = htmlEl("button", `desktop-slash-item${active ? " is-active" : ""}`);
+    option.type = "button";
+    option.id = `desktop-slash-option-${index}`;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", active ? "true" : "false");
+    option.tabIndex = -1;
+    if (item.kind === "prompt") {
+      const prompt = item.prompt;
+      const vars = PromptLib.extractVariables(prompt.body);
+      option.dataset.kind = "prompt";
+      option.dataset.promptId = prompt.id;
+      option.appendChild(htmlEl("span", "desktop-slash-cmd", "{{ }}"));
+      let desc = `${prompt.title} · ${prompt.category}`;
+      if (vars.length) desc += ` · ${vars.map((name) => `{{${name}}}`).join(" ")}`;
+      option.appendChild(htmlEl("span", "desktop-slash-desc", desc));
+      option.appendChild(htmlEl("span", "desktop-slash-key", vars.length ? `${vars.length} ${vars.length === 1 ? "var" : "vars"}` : "Insert"));
+    } else {
+      option.dataset.kind = "command";
+      option.dataset.cmd = item.cmd;
+      option.appendChild(htmlEl("span", "desktop-slash-cmd", `/${item.cmd}`));
+      option.appendChild(htmlEl("span", "desktop-slash-desc", item.desc));
+      option.appendChild(htmlEl("span", "desktop-slash-key", "Enter"));
+    }
+    option.addEventListener("mousedown", (event) => { event.preventDefault(); chooseDesktopSlash(item); });
+    option.addEventListener("click", (event) => { event.preventDefault(); chooseDesktopSlash(item); });
+    host.appendChild(option);
+  });
+  highlightDesktopSlash();
+}
+function buildDesktopSlashItems(raw) {
+  const text = String(raw == null ? "" : raw);
+  const templateMatch = /^\/t(?:\s+([\s\S]*))?$/i.exec(text);
+  if (templateMatch) {
+    return PromptLib.sortPrompts(PromptLib.filterPrompts(promptLibraryState.prompts, templateMatch[1] || "", "all")).map((item) => ({
+      kind: "prompt",
+      prompt: item,
+      group: "Your prompts",
+    }));
+  }
+  const match = /^\/([a-z0-9]*)$/i.exec(text);
+  if (!match) return [];
+  const prefix = match[1].toLowerCase();
+  const commands = PromptLib.filterBuiltinCommands(prefix).map((item) => ({
+    kind: "command",
+    cmd: item.cmd,
+    desc: item.desc,
+    tool: item.tool,
+    group: "Built-in commands",
+  }));
+  const promptItems = PromptLib.filterSlashPrompts(promptLibraryState.prompts, prefix)
+    .map((item) => ({ kind: "prompt", prompt: item, group: "Your prompts" }));
+  const items = commands.concat(promptItems);
+  if (!items.length) return [];
+  if (prefix && commands.length === 1 && commands[0].cmd === prefix && !promptItems.length) return [];
+  return items;
+}
+function syncDesktopSlashMenu() {
+  if (!dom.chatInput || !dom.desktopSlashMenu) return;
+  const items = buildDesktopSlashItems(dom.chatInput.value);
+  if (!items.length) {
+    closeDesktopSlashMenu(false);
+    return;
+  }
+  const previousId = promptLibraryState.slashItems[promptLibraryState.slashIndex]
+    ? (promptLibraryState.slashItems[promptLibraryState.slashIndex].kind === "command"
+        ? `cmd:${promptLibraryState.slashItems[promptLibraryState.slashIndex].cmd}`
+        : `prompt:${promptLibraryState.slashItems[promptLibraryState.slashIndex].prompt.id}`)
+    : "";
+  const nextIndex = items.findIndex((item) => (item.kind === "command" ? `cmd:${item.cmd}` : `prompt:${item.prompt.id}`) === previousId);
+  promptLibraryState.slashItems = items;
+  promptLibraryState.slashIndex = nextIndex >= 0 ? nextIndex : Math.min(promptLibraryState.slashIndex, items.length - 1);
+  if (promptLibraryState.slashIndex < 0) promptLibraryState.slashIndex = 0;
+  promptLibraryState.slashOpen = true;
+  dom.desktopSlashMenu.hidden = false;
+  dom.chatInput.setAttribute("aria-expanded", "true");
+  renderDesktopSlashMenu();
+}
+function chooseDesktopSlash(item) {
+  if (!item || !dom.chatInput) return;
+  if (item.kind === "prompt") {
+    closeDesktopSlashMenu(false);
+    applyDesktopPrompt(item.prompt);
+    return;
+  }
+  dom.chatInput.value = `/${item.cmd} `;
+  closeDesktopSlashMenu(false);
+  dom.chatInput.focus();
+  try { dom.chatInput.setSelectionRange(dom.chatInput.value.length, dom.chatInput.value.length); } catch { /* optional */ }
+}
+function applyDesktopPrompt(item) {
+  if (!item || !dom.chatInput) return;
+  closeDesktopSlashMenu(false);
+  closePromptLibraryModal(false);
+  const vars = PromptLib.extractVariables(item.body);
+  if (vars.length) {
+    openPromptFillModal(item, vars);
+    return;
+  }
+  closePromptFillModal(true);
+  dom.chatInput.value = item.body;
+  dom.chatInput.focus();
+  try { dom.chatInput.setSelectionRange(item.body.length, item.body.length); } catch { /* optional */ }
+  chatComposerStatus(`Prompt inserted: ${item.title}`, "ok", 3000);
+}
+function usePromptFromLibrary(item) {
+  if (!item) return;
+  applyDesktopPrompt(item);
+}
+function trapPromptModalFocus(event, modal) {
+  if (event.key !== "Tab" || !modal || modal.hidden) return;
+  const focusables = [...modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((node) => node.getClientRects().length > 0 && !node.hidden && window.getComputedStyle(node).visibility !== "hidden");
+  if (!focusables.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey) {
+    if (active === first || !modal.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !modal.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+function initPromptLibrary() {
+  if (!dom.promptLibraryModal || !dom.promptFillModal) return;
+  closeDesktopSlashMenu(false);
+  if (dom.chatPrompts) dom.chatPrompts.addEventListener("click", openPromptLibraryModal);
+  if (dom.settingsOpenPrompts) {
+    dom.settingsOpenPrompts.addEventListener("click", () => {
+      if (dom.settingsPanel) {
+        dom.settingsPanel.hidden = true;
+        if (dom.settingsToggle) dom.settingsToggle.setAttribute("aria-expanded", "false");
+        stopSystemDiagnostics();
+      }
+      openPromptLibraryModal();
+    });
+  }
+  if (dom.promptModalClose) dom.promptModalClose.addEventListener("click", () => closePromptLibraryModal(true));
+  dom.promptLibraryModal.addEventListener("click", (event) => {
+    if (event.target === dom.promptLibraryModal) closePromptLibraryModal(true);
+  });
+  if (dom.promptSearch) {
+    dom.promptSearch.addEventListener("input", () => {
+      promptLibraryState.query = dom.promptSearch.value || "";
+      renderPromptLibraryList();
+    });
+  }
+  if (dom.promptCategoryFilter) {
+    dom.promptCategoryFilter.addEventListener("change", () => {
+      promptLibraryState.category = dom.promptCategoryFilter.value || "all";
+      renderPromptLibraryList();
+    });
+  }
+  if (dom.promptNew) dom.promptNew.addEventListener("click", () => openPromptEditor(null));
+  if (dom.promptCancel) dom.promptCancel.addEventListener("click", () => { closePromptEditor(); promptModalStatus("", ""); });
+  if (dom.promptSave) dom.promptSave.addEventListener("click", savePromptFromEditor);
+  if (dom.promptTitleInput) {
+    dom.promptTitleInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        if (dom.promptBodyInput) dom.promptBodyInput.focus();
+      }
+    });
+  }
+  if (dom.promptBodyInput) {
+    dom.promptBodyInput.addEventListener("input", updatePromptEditorVars);
+    dom.promptBodyInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+        event.preventDefault();
+        savePromptFromEditor();
+      }
+    });
+  }
+  if (dom.promptExport) dom.promptExport.addEventListener("click", exportPromptLibrary);
+  if (dom.promptImport && dom.promptImportFile) {
+    dom.promptImport.addEventListener("click", () => dom.promptImportFile.click());
+    dom.promptImportFile.addEventListener("change", () => {
+      const file = dom.promptImportFile.files && dom.promptImportFile.files[0];
+      if (!file) return;
+      const finish = (text) => {
+        importPromptLibraryText(text).finally(() => {
+          try { dom.promptImportFile.value = ""; } catch { /* optional */ }
+        });
+      };
+      if (typeof file.text === "function") {
+        file.text().then(finish).catch(() => {
+          promptModalStatus("Could not read that JSON file.", "error");
+          try { dom.promptImportFile.value = ""; } catch { /* optional */ }
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => finish(String(reader.result || ""));
+        reader.onerror = () => {
+          promptModalStatus("Could not read that JSON file.", "error");
+          try { dom.promptImportFile.value = ""; } catch { /* optional */ }
+        };
+        reader.readAsText(file);
+      }
+    });
+  }
+  if (dom.promptFillClose) dom.promptFillClose.addEventListener("click", cancelPromptFill);
+  if (dom.promptFillCancel) dom.promptFillCancel.addEventListener("click", cancelPromptFill);
+  if (dom.promptFillForm) {
+    dom.promptFillForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitPromptFill();
+    });
+  }
+  dom.promptFillModal.addEventListener("click", (event) => {
+    if (event.target === dom.promptFillModal) cancelPromptFill();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    if (dom.promptFillModal && !dom.promptFillModal.hidden) trapPromptModalFocus(event, dom.promptFillModal);
+    else if (dom.promptLibraryModal && !dom.promptLibraryModal.hidden) trapPromptModalFocus(event, dom.promptLibraryModal);
+  }, true);
+  if (dom.chatInput && dom.desktopSlashMenu) {
+    dom.chatInput.addEventListener("input", () => {
+      promptLibraryState.slashIndex = 0;
+      syncDesktopSlashMenu();
+    });
+    dom.chatInput.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (!promptLibraryState.slashOpen || !promptLibraryState.slashItems.length) return;
+      const items = promptLibraryState.slashItems;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        promptLibraryState.slashIndex = (promptLibraryState.slashIndex + 1) % items.length;
+        highlightDesktopSlash();
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        promptLibraryState.slashIndex = (promptLibraryState.slashIndex - 1 + items.length) % items.length;
+        highlightDesktopSlash();
+        return;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        promptLibraryState.slashIndex = 0;
+        highlightDesktopSlash();
+        return;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        promptLibraryState.slashIndex = items.length - 1;
+        highlightDesktopSlash();
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        chooseDesktopSlash(items[promptLibraryState.slashIndex]);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeDesktopSlashMenu(false);
+      }
+    }, true);
+    dom.chatInput.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (promptLibraryState.slashOpen && document.activeElement !== dom.chatInput) closeDesktopSlashMenu(false);
+      }, 120);
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!promptLibraryState.slashOpen) return;
+      if (dom.desktopSlashMenu && dom.desktopSlashMenu.contains(event.target)) return;
+      if (event.target === dom.chatInput) return;
+      closeDesktopSlashMenu(false);
+    });
+  }
+  if (dom.chatForm) {
+    dom.chatForm.addEventListener("submit", () => closeDesktopSlashMenu(false));
+  }
+  renderPromptLibraryViews();
+  ensurePromptLibraryLoaded();
+}
+
 /* ---- First-launch onboarding wizard -------------------------------------- */
 
 function setActionBusy(button, busy, label = "Working…") {
@@ -8772,6 +9680,7 @@ function init() {
   initDesktopSettings();
   initTabs();
   initChat();
+  initPromptLibrary();
   initWizard();
   initPlugins();
   initRewrite();

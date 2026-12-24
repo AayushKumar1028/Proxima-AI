@@ -4178,6 +4178,10 @@ SLASH_COMMANDS = {
     "3d": "model",
     "stl": "model",
     "openscad": "model",
+    "web": "web",
+    "website": "web",
+    "site": "web",
+    "html": "web",
     "research": "research",
     "brief": "research",
     "python": "python",
@@ -4438,6 +4442,15 @@ def _plan_chat(
         return {"route": "research", "params": params}
     if route == "python":
         return {"route": "python", "params": _python_params(body)}
+    if route == "web":
+        if not _clean_text(body):
+            raise HTTPException(status_code=422, detail="Add a website request after /web.")
+        return {
+            "route": "chat",
+            "params": {"message": str(body).strip()[:4000]},
+            "category": "general",
+            "skill": "web-design",
+        }
     chat_category = explicit_category
     if chat_category is None and forced_chat:
         chat_category = "general"
@@ -4534,10 +4547,15 @@ async def _execute_chat(
     category: str | None = None,
     attachment_context: str = "",
     local_skills_context: str = "",
+    skill: str | None = None,
 ) -> RouteOutcome:
     effective_message = _with_attachment_context(message, attachment_context)
+    website_request = skill == "web-design"
     if mode == "desktop":
-        resolved_category = await orchestrator.classify_category(message, route="chat", category=category)
+        if website_request:
+            resolved_category = "general"
+        else:
+            resolved_category = await orchestrator.classify_category(message, route="chat", category=category)
         if resolved_category == "cad":
             # Ambiguous chat prompt classified as CAD -> compile on the local OpenSCAD worker.
             return await _execute_model(
@@ -4571,6 +4589,7 @@ async def _execute_chat(
             effective_message,
             route="chat",
             category=resolved_category,
+            skill=skill,
             memory_block=_memory_block(),
             extra_context=local_skills_context,
         )
@@ -4591,7 +4610,11 @@ async def _execute_chat(
         return RouteOutcome(payload, [], orch.provider, orch.badge, orch.route_badge)
     prompt = _chat_prompt(effective_message)
     result = await _web_generate(
-        prompt, message=message, route="chat", skill=None, extra_context=local_skills_context
+        prompt,
+        message=message,
+        route="web" if website_request else "chat",
+        skill=skill,
+        extra_context=local_skills_context,
     )
     badge = _local_badge(result.provider)
     payload = {
@@ -4862,6 +4885,7 @@ def _public_chat_job(job: dict[str, Any]) -> dict[str, Any]:
     return {
         "job_id": job["job_id"],
         "route": job["route"],
+        "skill": job.get("skill", ""),
         "status": job["status"],
         "message": job["message"],
         "attachments": copy.deepcopy(job.get("attachments", [])),
@@ -4892,6 +4916,7 @@ def _create_chat_job(
     job: dict[str, Any] = {
         "job_id": job_id,
         "route": plan["route"],
+        "skill": plan.get("skill") or "",
         "status": "queued",
         "message": message,
         "attachments": copy.deepcopy(list(attachments or [])),
@@ -4988,6 +5013,7 @@ async def _execute_chat_route(
             plan.get("category"),
             attachment_context=attachment_context,
             local_skills_context=local_skills_context,
+            skill=plan.get("skill"),
         )
     if route == "research":
         return await _execute_research_brief(

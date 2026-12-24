@@ -804,6 +804,32 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .tpl-danger{color:var(--danger)}
 .tpl-danger:hover{border-color:var(--danger-border);background:var(--danger-soft)}
 .tpl-empty{padding:16px 2px;font-family:var(--mono);font-size:10.5px;line-height:1.6;color:var(--faint)}
+.tpl-toolbar{flex-wrap:wrap}
+.tpl-toolbar .tpl-search{flex:1 1 190px}
+.tpl-toolbar-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tpl-toolbar select{height:36px;max-width:160px;padding:0 26px 0 10px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink);font-family:var(--mono);font-size:10px;letter-spacing:.04em;outline:none}
+.tpl-toolbar select:focus-visible{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
+.tpl-import-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.tpl-badge-category{border-color:var(--line-strong);background:var(--surface);color:var(--muted)}
+.slash-group-label{padding:8px 10px 4px;font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.slash-group-label:first-child{padding-top:5px}
+.slash-item[data-kind="prompt"] .slash-cmd{color:var(--accent-text)}
+.memory-status[data-state="warn"]{color:var(--muted)}
+.prompt-fill-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line-strong);border-radius:14px;background:var(--bg);color:var(--ink);overflow:hidden}
+.prompt-fill-dialog::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.prompt-fill-form{display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 24px)}
+.prompt-fill-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.prompt-fill-kicker{display:block;margin-bottom:4px;font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
+.prompt-fill-head h2{margin:0;font-family:var(--display);font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere}
+.prompt-fill-body{display:grid;gap:12px;padding:14px 18px;overflow-y:auto;min-height:0}
+.prompt-fill-note{margin:0;font-size:12px;line-height:1.55;color:var(--muted)}
+.prompt-fill-fields{display:grid;gap:11px}
+.prompt-fill-field{display:grid;gap:5px}
+.prompt-fill-field label{font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--accent-text)}
+.prompt-fill-field input{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px;outline:none}
+.prompt-fill-field input:focus{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
+.prompt-fill-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:12px 18px 16px;border-top:1px solid var(--line)}
+@media (max-width:600px){.prompt-fill-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.prompt-fill-form{max-height:calc(100dvh - 16px)}.prompt-fill-head,.prompt-fill-body,.prompt-fill-actions{padding-left:13px;padding-right:13px}}
 .template-menu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:37;max-height:320px;overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);scrollbar-width:thin}
 .template-menu[hidden]{display:none}
 #site-template-gallery{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:38;max-height:min(480px,68vh);overflow-y:auto;scrollbar-width:thin}
@@ -1877,17 +1903,16 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           <button class="mode-option" type="button" role="option" data-mode="model" aria-selected="false"><span class="mode-option-name">3D CAD</span><span class="mode-option-desc">Design and compile a printable STL</span></button>
           <button class="mode-option" type="button" role="option" data-mode="research" aria-selected="false"><span class="mode-option-name">Research</span><span class="mode-option-desc">Run a background research brief</span></button>
           <button class="mode-option" type="button" role="option" data-mode="python" aria-selected="false"><span class="mode-option-name">Python</span><span class="mode-option-desc">Run a snippet in the local sandbox</span></button>
-          <p class="mode-menu-note">Tip: type /pptx, /study, /cad, /research, /python, or /chat at the start of a message.</p>
+          <p class="mode-menu-note">Tip: type / for commands and prompts: /pptx, /cad, /study, /web, /research, /python, or /chat.</p>
         </div>
-        <div class="template-menu" id="template-menu" role="menu" aria-label="Prompt templates" hidden></div>
-        <div class="template-fill" id="template-fill" aria-label="Fill template variables" hidden></div>
+        <div class="template-menu" id="template-menu" role="menu" aria-label="Prompt Library picker" hidden></div>
         <div class="site-gallery-host" id="site-template-gallery" aria-label="Website Template Gallery: Portfolio, SaaS Landing Page, Interactive Resume, 3D Product Showcase, Event Microsite" hidden></div>
         <form class="form composer" id="chat-form">
           <div class="composer-box" id="composer-box">
             <div class="attachment-chips" id="attachment-chips" aria-label="Attached files" aria-live="polite" hidden></div>
             <div class="attachment-drop-hint" id="attachment-drop-hint" aria-hidden="true">Drop files to attach · PDF, DOCX, TXT, MD, CSV, PY, images</div>
             <label class="sr-only" for="chat-input">Message Proxima</label>
-            <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="20000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash-menu" aria-haspopup="listbox"></textarea>
+            <textarea class="prompt-input" id="chat-input" name="message" rows="1" maxlength="20000" placeholder="Message Proxima…" autocomplete="off" enterkeyhint="send" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="slash-menu" aria-haspopup="listbox" aria-activedescendant=""></textarea>
             <div class="voice-listening" id="voice-listening" role="status" aria-live="polite" hidden>
               <span class="voice-pulse" aria-hidden="true"></span>
               <span class="voice-listening-text">Listening…</span>
@@ -1900,9 +1925,9 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
                   <span id="mode-label">Auto</span>
                   <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <button class="attach-btn template-btn" id="template-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="template-menu" aria-label="Open prompt templates" title="Prompt templates">
+                <button class="attach-btn template-btn" id="template-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="template-menu" aria-label="Open Prompt Library" title="Prompt Library & slash command manager">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                  <span>Templates</span>
+                  <span>Prompts</span>
                 </button>
                 <button class="attach-btn site-gallery-btn" id="site-gallery-button" type="button" aria-expanded="false" aria-controls="site-template-gallery" aria-label="Open Website Builder Template Gallery" title="Website Template Gallery">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
@@ -1932,7 +1957,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           <p class="voice-note" id="voice-note" role="status" aria-live="polite" hidden></p>
         </form>
         <div class="composer-meta">
-          <p class="form-note">Auto-routes to slides, study, CAD, research, Python, or chat. Drop files or press Attach. Type / or /t for templates.</p>
+          <p class="form-note">Auto-routes to slides, study, CAD, websites, research, Python, or chat. Drop files or press Attach. Type / for commands and prompts, or open the Prompt Library.</p>
           <p class="key-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
         </div>
       </div>
@@ -2076,6 +2101,29 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   </aside>
 </div>
 
+<dialog class="dialog prompt-fill-dialog" id="template-fill" aria-labelledby="template-fill-title">
+  <form class="prompt-fill-form" id="template-fill-form" method="dialog" novalidate>
+    <div class="prompt-fill-head">
+      <div>
+        <span class="prompt-fill-kicker">Prompt Library · fill variables</span>
+        <h2 id="template-fill-title">Fill variables</h2>
+      </div>
+      <button class="icon-btn tpl-fill-cancel" id="template-fill-close" type="button" aria-label="Close prompt variable form">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="prompt-fill-body">
+      <p class="prompt-fill-note" id="template-fill-note">Fill each field, then insert the prompt into the composer.</p>
+      <div class="prompt-fill-fields" id="template-fill-fields"></div>
+      <p class="memory-status" id="template-fill-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="prompt-fill-actions">
+      <button class="btn btn-secondary btn-small" id="template-fill-cancel" type="button">Cancel</button>
+      <button class="btn btn-primary btn-small" id="template-fill-insert" type="submit">Insert into composer</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
   <div class="dialog-head">
     <h2 id="settings-title">Settings</h2>
@@ -2085,7 +2133,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   </div>
   <div class="dialog-tabs" role="tablist" aria-label="Settings sections">
     <button class="dialog-tab" role="tab" id="settings-tab-general" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general" type="button">General</button>
-    <button class="dialog-tab" role="tab" id="settings-tab-templates" aria-selected="false" aria-controls="settings-panel-templates" data-settings-tab="templates" type="button" tabindex="-1">Templates</button>
+    <button class="dialog-tab" role="tab" id="settings-tab-templates" aria-selected="false" aria-controls="settings-panel-templates" data-settings-tab="templates" type="button" tabindex="-1">Prompt Library</button>
     <button class="dialog-tab" role="tab" id="settings-tab-memory" aria-selected="false" aria-controls="settings-panel-memory" data-settings-tab="memory" type="button" tabindex="-1">Memory</button>
     <button class="dialog-tab" role="tab" id="settings-tab-local" aria-selected="false" aria-controls="settings-panel-local" data-settings-tab="local" type="button" tabindex="-1">Local AI</button>
     <button class="dialog-tab" role="tab" id="settings-tab-system" aria-selected="false" aria-controls="settings-panel-system" data-settings-tab="system" type="button" tabindex="-1">System</button>
@@ -2121,20 +2169,29 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     <div class="tpl-toolbar">
       <div class="history-search tpl-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input id="template-search" type="search" placeholder="Search templates…" aria-label="Search templates" autocomplete="off" spellcheck="false">
+        <input id="template-search" type="search" placeholder="Search prompts, variables, categories…" aria-label="Search prompts" autocomplete="off" spellcheck="false">
       </div>
-      <button class="btn btn-primary btn-small" id="template-new" type="button">+ New template</button>
+      <select id="template-category-filter" aria-label="Filter prompts by category"><option value="all">All categories</option></select>
+      <div class="tpl-toolbar-actions">
+        <button class="btn btn-primary btn-small" id="template-new" type="button">+ New prompt</button>
+        <button class="btn btn-secondary btn-small" id="template-import" type="button" aria-label="Import prompt pack JSON">Import JSON</button>
+        <button class="btn btn-secondary btn-small" id="template-export" type="button" aria-label="Export prompt library as JSON">Export JSON</button>
+        <input class="tpl-import-input" id="template-import-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+      </div>
     </div>
-    <p class="memory-note">Reusable prompts for chat and tools. Type <code>{{variable}}</code> to add a fill-in field. Templates sync to <code>backend/templates.json</code> and stay cached in this browser.</p>
+    <p class="memory-note"><strong>Prompt Library &amp; Slash Command Manager.</strong> Create reusable prompts with <code>{{variables}}</code>, assign a category, then pick them from slash <code>/</code> or the Prompts button. Everything stays in this browser's local storage. Share packs with <strong>Export JSON</strong> and <strong>Import JSON</strong>.</p>
     <div class="tpl-editor" id="template-editor" hidden>
-      <div class="tpl-editor-head"><span id="template-editor-mode">New template</span><span class="tpl-builtin-note" id="template-editor-builtin" hidden>Built-in · edits sync everywhere</span></div>
+      <div class="tpl-editor-head"><span id="template-editor-mode">New prompt</span><span class="tpl-builtin-note" id="template-editor-builtin" hidden>Built-in · edits stay in this browser</span></div>
       <label class="field-label" for="template-title-input">Title</label>
-      <input id="template-title-input" class="memory-input memory-input-single" type="text" maxlength="80" placeholder="Template title" autocomplete="off">
+      <input id="template-title-input" class="memory-input memory-input-single" type="text" maxlength="80" placeholder="Prompt title" autocomplete="off">
+      <label class="field-label" for="template-category-input">Category</label>
+      <input id="template-category-input" class="memory-input memory-input-single" type="text" maxlength="32" list="template-category-options" placeholder="General, Writing, Coding, Study…" autocomplete="off">
+      <datalist id="template-category-options"></datalist>
       <label class="field-label tpl-body-label" for="template-body-input">Prompt body</label>
-      <textarea id="template-body-input" class="memory-input tpl-body-input" rows="6" maxlength="4000" spellcheck="false" placeholder="Write the prompt. Add {{topic}} or {{error}} where a value should be filled in."></textarea>
+      <textarea id="template-body-input" class="memory-input tpl-body-input" rows="6" maxlength="4000" spellcheck="false" placeholder="Write the prompt. Add {{topic}}, {{audience}}, or {{language}} where a value should be filled in."></textarea>
       <div class="tpl-var-preview" id="template-editor-vars" aria-live="polite"></div>
       <div class="memory-actions">
-        <button class="btn btn-primary btn-small" id="template-save" type="button">Save template</button>
+        <button class="btn btn-primary btn-small" id="template-save" type="button">Save prompt</button>
         <button class="btn btn-secondary btn-small" id="template-cancel" type="button">Cancel</button>
       </div>
     </div>
@@ -2231,6 +2288,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 <div class="sr-only" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/vendor/pptxgen/pptxgen.bundle.js"></script>
+<script src="/js/prompt-library.js"></script>
 <script>
 (function () {
   'use strict';
@@ -2826,21 +2884,24 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     study: { label: 'Study kit', badge: 'STUDY', pending: 'Building your study kit in the background…', sub: 'Notes, flashcards, and a quiz are on the way.', stopped: 'Stopped. Edit the topic and send again.' },
     model: { label: '3D CAD', badge: '3D CAD', pending: 'Designing your 3D part in the background…', sub: 'OpenSCAD compiles the part, then checks the STL.', stopped: 'Stopped. Adjust the part and send again.' },
     research: { label: 'Research brief', badge: 'RESEARCH', pending: 'Running your research brief in the background…', sub: 'The job keeps running on the server. Switch chats or keep typing.', stopped: 'Stopped. The background job is cancelled.' },
-    python: { label: 'Python', badge: 'PYTHON', pending: 'Running your Python snippet…', sub: 'Local sandbox · 10 second limit · stdout, errors, and plots.', stopped: 'Stopped. The Python process was killed.' }
+    python: { label: 'Python', badge: 'PYTHON', pending: 'Running your Python snippet…', sub: 'Local sandbox · 10 second limit · stdout, errors, and plots.', stopped: 'Stopped. The Python process was killed.' },
+    web: { label: 'Web design', badge: 'WEB', pending: 'Building your website in the background…', sub: 'Uses the Proxima website stack and reusable prompt library.', stopped: 'Stopped. Edit the website request and send again.' }
   };
-  var MODE_LABELS = { auto: 'Auto', chat: 'Chat', pptx: 'PowerPoint', study: 'Study kit', model: '3D CAD', research: 'Research', python: 'Python' };
+  var MODE_LABELS = { auto: 'Auto', chat: 'Chat', pptx: 'PowerPoint', study: 'Study kit', model: '3D CAD', research: 'Research', python: 'Python', web: 'Web design' };
   var SLASH_MAP = {
     pptx: 'pptx', slides: 'pptx', deck: 'pptx', powerpoint: 'pptx',
     study: 'study', flashcards: 'study', flashcard: 'study', quiz: 'study',
     cad: 'model', model: 'model', '3d': 'model', stl: 'model', openscad: 'model',
+    web: 'web', website: 'web', site: 'web', html: 'web',
     research: 'research', brief: 'research',
     python: 'python', py: 'python', code: 'python',
     chat: 'chat', ask: 'chat'
   };
   var SLASH_COMMANDS = [
     { cmd: 'pptx', desc: 'Build a slide deck (.pptx)' },
-    { cmd: 'study', desc: 'Make a study kit with flashcards and a quiz' },
     { cmd: 'cad', desc: 'Design and compile a 3D STL part' },
+    { cmd: 'study', desc: 'Make a study kit with flashcards and a quiz' },
+    { cmd: 'web', desc: 'Build a responsive website with the web stack' },
     { cmd: 'research', desc: 'Run a background research brief' },
     { cmd: 'python', desc: 'Run a Python snippet in the local sandbox' },
     { cmd: 'chat', desc: 'Plain chat reply, no tool' }
@@ -2851,7 +2912,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     study: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M10.5 8.5h6M10.5 12h4"/></svg>',
     model: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
     research: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg>',
-    python: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>'
+    python: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>',
+    web: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7.5 6.5h.01M10.5 6.5h.01"/><path d="M8 14l2.5 2.5L8 19M13 19h3"/></svg>'
   };
   var BRAND_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="#D97757"/><path d="M8.5 16.5v-9h3.8a2.8 2.8 0 0 1 0 5.6H10" stroke="#0e0e0e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -2988,6 +3050,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (!code) return { error: 'Add Python code after /' + (slash ? slash.command : 'python') + '.' };
       if (code.length > 20000) return { error: 'Python code must be 20,000 characters or less.' };
       return { tool: tool, payload: { code: code } };
+    }
+    if (tool === 'web') {
+      if (!cleanText(body)) return { error: 'Add a website request after /' + (slash ? slash.command : 'web') + '.' };
+      if (String(text).length > 20000) return { error: 'Website request must be 20,000 characters or less.' };
+      return { tool: tool, payload: { message: String(text).trim().slice(0, 20000) } };
     }
     return { tool: 'chat', payload: { message: String(body || text).trim().slice(0, 4000) } };
   }
@@ -4327,38 +4394,59 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (!slashOpen) return;
     slashOpen = false;
     slashItems = [];
+    slashIndex = 0;
     if (slashMenu) { slashMenu.hidden = true; clear(slashMenu); }
-    if (chatInput) chatInput.setAttribute('aria-expanded', 'false');
+    if (chatInput) {
+      chatInput.setAttribute('aria-expanded', 'false');
+      chatInput.setAttribute('aria-activedescendant', '');
+    }
     if (restoreFocus && chatInput) chatInput.focus();
   }
   function highlightSlash() {
     if (!slashMenu) return;
+    var activeId = '';
     $$('.slash-item', slashMenu).forEach(function (item, index) {
       var active = index === slashIndex;
       item.classList.toggle('is-active', active);
       item.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active) {
+        activeId = item.id || '';
+        if (typeof item.scrollIntoView === 'function') item.scrollIntoView({ block: 'nearest' });
+      }
     });
+    if (chatInput) chatInput.setAttribute('aria-activedescendant', activeId);
   }
   function renderSlashMenu() {
     if (!slashMenu) return;
     clear(slashMenu);
+    var lastGroup = '';
     slashItems.forEach(function (item, index) {
+      var group = item.group || (item.kind === 'template' ? 'Your prompts' : 'Built-in commands');
+      if (group !== lastGroup) {
+        var groupLabel = el('div', 'slash-group-label', group);
+        groupLabel.setAttribute('role', 'presentation');
+        slashMenu.appendChild(groupLabel);
+        lastGroup = group;
+      }
       var option = el('button', 'slash-item' + (index === slashIndex ? ' is-active' : ''));
       option.type = 'button';
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', index === slashIndex ? 'true' : 'false');
+      option.tabIndex = -1;
       if (item.kind === 'template') {
         var tpl = item.template;
         var vars = templateVariables(tpl.body);
         option.id = 'slash-option-tpl-' + tpl.id;
+        option.dataset.kind = 'prompt';
         option.dataset.templateId = tpl.id;
-        option.appendChild(el('span', 'slash-cmd', '/t'));
-        var desc = tpl.title;
+        option.appendChild(el('span', 'slash-cmd', '{{ }}'));
+        var desc = tpl.title + (tpl.category ? ' · ' + tpl.category : '');
         if (vars.length) desc += ' · ' + vars.map(function (name) { return '{{' + name + '}}'; }).join(' ');
         option.appendChild(el('span', 'slash-desc', desc));
         option.appendChild(el('span', 'slash-key', vars.length ? (vars.length + (vars.length === 1 ? ' var' : ' vars')) : 'Insert'));
       } else {
         option.id = 'slash-option-' + item.cmd;
+        option.dataset.kind = 'command';
         option.dataset.cmd = item.cmd;
         option.appendChild(el('span', 'slash-cmd', '/' + item.cmd));
         option.appendChild(el('span', 'slash-desc', item.desc));
@@ -4368,6 +4456,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       option.addEventListener('click', function (event) { event.preventDefault(); chooseSlash(item); });
       slashMenu.appendChild(option);
     });
+    highlightSlash();
   }
   function syncSlashMenu() {
     if (!chatInput || !slashMenu) return;
@@ -4381,15 +4470,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       var match = /^\/([a-z0-9]*)$/i.exec(raw);
       if (!match) { closeSlashMenu(false); return; }
       var prefix = match[1].toLowerCase();
-      var commandItems = SLASH_COMMANDS.filter(function (item) { return item.cmd.indexOf(prefix) === 0; }).map(function (item) {
-        return { kind: 'command', cmd: item.cmd, desc: item.desc };
+      var commandItems = PromptLib.filterBuiltinCommands(prefix).map(function (item) {
+        return { kind: 'command', cmd: item.cmd, desc: item.desc, group: 'Built-in commands' };
       });
-      if (prefix === '') {
-        items = commandItems.concat(getSlashTemplateItems(''));
-      } else {
-        items = commandItems;
-        if (!items.length || (items.length === 1 && items[0].cmd === prefix)) { closeSlashMenu(false); return; }
-      }
+      var promptItems = PromptLib.filterSlashPrompts(templates, prefix).map(function (item) {
+        return { kind: 'template', template: item, group: 'Your prompts' };
+      });
+      items = commandItems.concat(promptItems);
+      if (!items.length) { closeSlashMenu(false); return; }
+      if (prefix && commandItems.length === 1 && commandItems[0].cmd === prefix && !promptItems.length) { closeSlashMenu(false); return; }
     }
     if (menuOpen) closeModeMenu(false);
     if (templateMenuOpen && typeof closeTemplateMenu === 'function') closeTemplateMenu(false);
@@ -4434,6 +4523,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (slashOpen && slashItems.length) {
         if (event.key === 'ArrowDown') { event.preventDefault(); slashIndex = (slashIndex + 1) % slashItems.length; highlightSlash(); return; }
         if (event.key === 'ArrowUp') { event.preventDefault(); slashIndex = (slashIndex - 1 + slashItems.length) % slashItems.length; highlightSlash(); return; }
+        if (event.key === 'Home') { event.preventDefault(); slashIndex = 0; highlightSlash(); return; }
+        if (event.key === 'End') { event.preventDefault(); slashIndex = slashItems.length - 1; highlightSlash(); return; }
         if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); chooseSlash(slashItems[slashIndex]); return; }
         if (event.key === 'Escape') { event.preventDefault(); closeSlashMenu(false); return; }
       }
@@ -7025,7 +7116,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       else body.appendChild(el('p', 'msg-meta is-warn', 'The file is no longer available. Run the prompt again.'));
       return;
     }
-    body.appendChild(buildEyebrow('Chat', msg.provider, messageRouteBadge(msg)));
+    if (msg.tool === 'web') body.appendChild(buildEyebrow('Web design', msg.provider, messageRouteBadge(msg)));
+    else body.appendChild(buildEyebrow('Chat', msg.provider, messageRouteBadge(msg)));
     var chatBody = el('div', 'msg-content md');
     renderMarkdownInto(chatBody, msg.text || result.markdown || '');
     if (!msg.text && !result.markdown) chatBody.appendChild(el('p', '', 'The reply was empty. Try again.'));
@@ -9403,8 +9495,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     msg.error = null;
     msg.notice = null;
     msg.elapsedMs = job.elapsed_ms;
-    if (job.route) { msg.tool = job.route; msg.route = job.route; }
-    if (msg.tool === 'chat') {
+    if (job.route) {
+      var doneTool = job.skill === 'web-design' ? 'web' : job.route;
+      msg.tool = doneTool;
+      msg.route = doneTool;
+    }
+    if (msg.tool === 'chat' || msg.tool === 'web') {
       msg.text = result.markdown || result.reply || '';
     } else if (msg.tool === 'research') {
       msg.text = result.markdown || '';
@@ -9461,9 +9557,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         run.jobId = current.job_id;
         msg.jobId = current.job_id;
         msg.job = true;
-        if (current.route && current.route !== msg.tool) {
-          msg.tool = current.route;
-          msg.route = current.route;
+        var postedTool = current.skill === 'web-design' ? 'web' : current.route;
+        if (postedTool && postedTool !== msg.tool) {
+          msg.tool = postedTool;
+          msg.route = postedTool;
           refreshMessage(chat, msg, false);
         }
         persistChats();
@@ -13305,11 +13402,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   if (logsCopyButton) logsCopyButton.addEventListener('click', copyLogs);
   if (logsClearButton) logsClearButton.addEventListener('click', clearLogs);
 
-  /* ---- Prompt templates: Settings tab, composer picker, slash /t, localStorage sync ---- */
-  var TEMPLATES_CACHE_KEY = 'proxima-templates';
-  var TEMPLATE_RECENT_KEY = 'proxima-template-recent';
-  var TEMPLATE_TITLE_MAX = 80;
-  var TEMPLATE_BODY_MAX = 4000;
+  /* ---- Prompt templates → Prompt Library & Slash Command Manager: local prompts, categories, import/export, variable modal ---- */
+  var PromptLib = window.ProximaPromptLibrary;
+  var TEMPLATES_CACHE_KEY = 'proxima-prompt-library.v1';
+  var LEGACY_TEMPLATES_KEY = 'proxima-templates';
+  var TEMPLATE_RECENT_KEY = 'proxima-prompt-recent';
+  var LEGACY_TEMPLATE_RECENT_KEY = 'proxima-template-recent';
+  var TEMPLATE_TITLE_MAX = PromptLib.TITLE_MAX;
+  var TEMPLATE_BODY_MAX = PromptLib.BODY_MAX;
   var DEFAULT_TEMPLATES = [
     { id: 'explain-simply', title: 'Explain Simply', body: 'Explain {{topic}} clearly for a high-school student using one concrete analogy and a 3-bullet summary.', builtIn: true, pinned: false },
     { id: 'debug-traceback', title: 'Debug Traceback', body: 'Analyze this error traceback, identify the exact root cause, and give the minimal fix:\n\n```\n{{error}}\n```', builtIn: true, pinned: false },
@@ -13318,31 +13418,45 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     { id: 'compare-options', title: 'Compare Options', body: '/research Compare {{option_a}} vs {{option_b}} in a concise table covering pros, cons, cost, and best use case.', builtIn: true, pinned: false },
     { id: 'build-website', title: 'Build Website', body: "Build a complete, responsive website for {{brand_or_product}} with the main goal: {{goal}}. Automatically include the full Proxima 5-part creative & motion stack: p5.js 2.4.0 generative canvas background, Three.js r188+ WebGPURenderer hero with WebGL 2 fallback, GSAP 3.15.1 ScrollTrigger + SplitText choreography, Magic UI component patterns, and Motion v15 micro-interactions. Add the prefers-reduced-motion guard, cap devicePixelRatio at 2, pause offscreen loops with IntersectionObserver, keep GSAP on scroll/timelines and Motion on component state/gestures with no same-property conflicts, and return complete working single-file HTML (or React + Tailwind with real Magic UI components if requested) using verified CDN URLs and zero console errors.", builtIn: true, pinned: false }
   ];
+  var DEFAULT_TEMPLATE_CATEGORIES = {
+    'explain-simply': 'Learning',
+    'debug-traceback': 'Coding',
+    'study-kit-from-notes': 'Study',
+    '3d-print-bracket': 'CAD',
+    'compare-options': 'Research',
+    'build-website': 'Website'
+  };
   var TEMPLATE_PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5z"/><path d="M12 14v6"/></svg>';
   function cloneDefaultTemplates() {
     return DEFAULT_TEMPLATES.map(function (item) {
-      return { id: item.id, title: item.title, body: item.body, builtIn: true, pinned: false };
+      return {
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        category: DEFAULT_TEMPLATE_CATEGORIES[item.id] || 'General',
+        builtIn: true,
+        pinned: false
+      };
     });
   }
   function normalizeTemplate(entry) {
-    if (!entry || typeof entry !== 'object') return null;
-    if (typeof entry.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(entry.id)) return null;
-    if (typeof entry.title !== 'string' || typeof entry.body !== 'string') return null;
-    var title = entry.title.trim();
-    var body = entry.body.split('\r\n').join('\n').split('\r').join('\n').trim();
-    if (!title || !body || title.length > TEMPLATE_TITLE_MAX || body.length > TEMPLATE_BODY_MAX) return null;
-    return { id: entry.id, title: title, body: body, builtIn: entry.builtIn === true, pinned: entry.pinned === true };
+    return PromptLib.normalizePrompt(entry);
   }
   function loadCachedTemplates() {
     try {
       var raw = window.localStorage.getItem(TEMPLATES_CACHE_KEY);
+      if (!raw) raw = window.localStorage.getItem(LEGACY_TEMPLATES_KEY);
       if (!raw) return null;
       var parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return null;
+      var source = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.prompts) ? parsed.prompts : (parsed && Array.isArray(parsed.templates) ? parsed.templates : null));
+      if (!source) return null;
       var clean = [];
-      parsed.forEach(function (item) {
-        var normalized = normalizeTemplate(item);
-        if (normalized) clean.push(normalized);
+      var seen = {};
+      source.forEach(function (entry) {
+        var normalized = normalizeTemplate(entry);
+        if (!normalized || seen[normalized.id]) return;
+        seen[normalized.id] = true;
+        clean.push(normalized);
       });
       var hasBuiltIn = clean.some(function (item) { return item.builtIn === true; });
       if (hasBuiltIn) {
@@ -13350,19 +13464,30 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         clean.forEach(function (item) { cachedIds[item.id] = true; });
         DEFAULT_TEMPLATES.forEach(function (item) {
           if (!cachedIds[item.id]) {
-            clean.push({ id: item.id, title: item.title, body: item.body, builtIn: true, pinned: false });
+            var builtIn = normalizeTemplate(item);
+            if (builtIn) {
+              clean.push(builtIn);
+              cachedIds[builtIn.id] = true;
+            }
           }
         });
       }
-      return clean;
+      return clean.length ? clean.slice(0, PromptLib.MAX_PROMPTS) : null;
     } catch (error) { return null; }
   }
   function persistTemplateCache() {
-    try { window.localStorage.setItem(TEMPLATES_CACHE_KEY, JSON.stringify(templates)); } catch (error) { /* storage can be full or blocked */ }
+    try {
+      window.localStorage.setItem(TEMPLATES_CACHE_KEY, JSON.stringify(PromptLib.buildPromptStore(templates)));
+      window.localStorage.setItem(LEGACY_TEMPLATES_KEY, JSON.stringify(templates));
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
   function loadRecentTemplateIds() {
     try {
-      var parsed = JSON.parse(window.localStorage.getItem(TEMPLATE_RECENT_KEY) || '[]');
+      var raw = window.localStorage.getItem(TEMPLATE_RECENT_KEY) || window.localStorage.getItem(LEGACY_TEMPLATE_RECENT_KEY) || '[]';
+      var parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
       return parsed.filter(function (id) { return typeof id === 'string'; }).slice(0, 8);
     } catch (error) { return []; }
@@ -13370,8 +13495,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   var templates = loadCachedTemplates() || cloneDefaultTemplates();
   var templatesLoaded = false;
   var templatesLoading = false;
-  var templateRequestSeq = 0;
   var templateQuery = '';
+  var templateCategoryFilter = 'all';
   var editingTemplateId = null;
   var templateMenuOpen = false;
   var templateButtonPointerDown = false;
@@ -13381,15 +13506,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   var recentTemplateIds = loadRecentTemplateIds();
 
   function templateVariables(body) {
-    var vars = [];
-    var seen = {};
-    var re = /[{][{]([A-Za-z0-9_-]+)[}][}]/g;
-    var match;
-    while ((match = re.exec(String(body || ''))) !== null) {
-      var name = match[1];
-      if (!seen[name]) { seen[name] = true; vars.push(name); }
-    }
-    return vars;
+    return PromptLib.extractVariables(body);
   }
   function renderTemplateVars(container, body, noneText, prefixText) {
     if (!container) return;
@@ -13411,10 +13528,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     return null;
   }
   function sortedTemplatesForDisplay() {
-    return templates.map(function (item, index) { return { item: item, index: index }; }).sort(function (a, b) {
-      var pinDiff = (b.item.pinned ? 1 : 0) - (a.item.pinned ? 1 : 0);
-      return pinDiff || (a.index - b.index);
-    }).map(function (entry) { return entry.item; });
+    return PromptLib.sortPrompts(templates);
   }
   function recentTemplates() {
     var out = [];
@@ -13426,18 +13540,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   }
   function rememberTemplateUse(id) {
     recentTemplateIds = [id].concat(recentTemplateIds.filter(function (value) { return value !== id; })).slice(0, 6);
-    try { window.localStorage.setItem(TEMPLATE_RECENT_KEY, JSON.stringify(recentTemplateIds)); } catch (error) { /* ignore */ }
+    try {
+      window.localStorage.setItem(TEMPLATE_RECENT_KEY, JSON.stringify(recentTemplateIds));
+      window.localStorage.setItem(LEGACY_TEMPLATE_RECENT_KEY, JSON.stringify(recentTemplateIds));
+    } catch (error) { /* ignore */ }
   }
   function getSlashTemplateItems(query) {
-    var q = String(query || '').trim().toLowerCase();
-    var list = sortedTemplatesForDisplay();
-    if (q) {
-      list = list.filter(function (item) {
-        var haystack = (item.title + ' ' + item.body + ' ' + templateVariables(item.body).join(' ')).toLowerCase();
-        return haystack.indexOf(q) !== -1;
-      });
-    }
-    return list.map(function (item) { return { kind: 'template', template: item }; });
+    var list = PromptLib.sortPrompts(PromptLib.filterPrompts(templates, query, 'all'));
+    return list.map(function (item) { return { kind: 'template', template: item, group: 'Your prompts' }; });
   }
   function setTemplateStatus(message, state) {
     var node = $('template-status');
@@ -13446,58 +13556,53 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (state) node.dataset.state = state;
     else delete node.dataset.state;
   }
-  function applyTemplatesFromResponse(data) {
-    templateRequestSeq += 1;
-    if (data && Array.isArray(data.templates)) {
-      var clean = [];
-      data.templates.forEach(function (item) {
-        var normalized = normalizeTemplate(item);
-        if (normalized) clean.push(normalized);
+  function syncCategoryOptions() {
+    var select = $('template-category-filter');
+    var datalist = $('template-category-options');
+    var categories = PromptLib.listCategories(templates);
+    if (datalist) {
+      clear(datalist);
+      var seen = {};
+      PromptLib.DEFAULT_CATEGORIES.concat(categories).forEach(function (name) {
+        if (!name || seen[name]) return;
+        seen[name] = true;
+        var option = el('option');
+        option.value = name;
+        datalist.appendChild(option);
       });
-      templates = clean;
-      templatesLoaded = true;
-      persistTemplateCache();
     }
-    renderTemplateList();
-    renderTemplateMenu();
+    if (select) {
+      var current = templateCategoryFilter;
+      clear(select);
+      var allOption = el('option', null, 'All categories');
+      allOption.value = 'all';
+      select.appendChild(allOption);
+      categories.forEach(function (name) {
+        var option = el('option', null, name);
+        option.value = name;
+        select.appendChild(option);
+      });
+      var stillThere = current !== 'all' && categories.some(function (name) { return name.toLowerCase() === String(current).toLowerCase(); });
+      templateCategoryFilter = current === 'all' || stillThere ? current : 'all';
+      select.value = templateCategoryFilter;
+    }
   }
   async function loadTemplates(force) {
     if (templatesLoading) return;
     if (templatesLoaded && !force) return;
-    var requestId = templateRequestSeq + 1;
-    templateRequestSeq = requestId;
     templatesLoading = true;
-    setTemplateStatus('Loading templates…', 'loading');
-    try {
-      var response = await apiFetch('/api/templates', { cache: 'no-store' });
-      if (!response.ok) throw new Error(await errorMessage(response));
-      var data = await response.json();
-      if (requestId !== templateRequestSeq) return;
-      var clean = [];
-      (Array.isArray(data.templates) ? data.templates : []).forEach(function (item) {
-        var normalized = normalizeTemplate(item);
-        if (normalized) clean.push(normalized);
-      });
-      templates = clean;
-      templatesLoaded = true;
-      persistTemplateCache();
-      renderTemplateList();
-      var focusedMenuId = templateMenuOpen && document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.templateId || '' : '';
-      var menuHadFocus = !!(templateMenuOpen && document.activeElement && templateMenu && templateMenu.contains(document.activeElement));
-      renderTemplateMenu();
-      if (templateMenuOpen) {
-        var focusTarget = focusedMenuId && templateMenu ? templateMenu.querySelector('[data-template-id="' + focusedMenuId + '"]') : null;
-        if (!focusTarget && templateMenu) focusTarget = templateMenu.querySelector('.tpl-menu-item');
-        if (focusTarget && (menuHadFocus || document.activeElement === document.body)) focusTarget.focus();
-      }
-      setTemplateStatus(clean.length + (clean.length === 1 ? ' template' : ' templates') + ' synced with backend/templates.json.', 'ok');
-    } catch (error) {
-      if (requestId !== templateRequestSeq) return;
-      renderTemplateList();
-      if (webConnection.mode === 'offline') setTemplateStatus('Offline · showing cached local templates.', 'warn');
-      else setTemplateStatus('Backend offline — showing local templates. ' + (error && error.message ? error.message : ''), 'error');
-    } finally {
-      templatesLoading = false;
+    var cached = loadCachedTemplates();
+    if (cached) templates = cached;
+    templatesLoaded = true;
+    templatesLoading = false;
+    var stored = persistTemplateCache();
+    syncCategoryOptions();
+    renderTemplateList();
+    renderTemplateMenu();
+    if (stored) {
+      setTemplateStatus(templates.length + (templates.length === 1 ? ' prompt' : ' prompts') + ' · saved in this browser', 'ok');
+    } else {
+      setTemplateStatus(templates.length + (templates.length === 1 ? ' prompt' : ' prompts') + ' · browser storage is unavailable; changes will not survive reload.', 'error');
     }
   }
   function renderTemplateList() {
@@ -13505,48 +13610,46 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (!listNode) return;
     clear(listNode);
     if (!templates.length) {
-      listNode.appendChild(el('p', 'tpl-empty', 'No templates yet. Press “+ New template” to add your first reusable prompt.'));
+      listNode.appendChild(el('p', 'tpl-empty', 'No prompts yet. Press “+ New prompt” to add your first reusable prompt.'));
       return;
     }
-    var q = templateQuery.trim().toLowerCase();
-    var visible = sortedTemplatesForDisplay().filter(function (item) {
-      if (!q) return true;
-      var haystack = (item.title + ' ' + item.body + ' ' + templateVariables(item.body).join(' ')).toLowerCase();
-      return haystack.indexOf(q) !== -1;
-    });
+    var visible = PromptLib.filterPrompts(sortedTemplatesForDisplay(), templateQuery, templateCategoryFilter);
     if (!visible.length) {
-      listNode.appendChild(el('p', 'tpl-empty', 'No templates match “' + templateQuery.trim() + '”.'));
+      var filterName = templateCategoryFilter === 'all' ? '' : ' in ' + templateCategoryFilter;
+      listNode.appendChild(el('p', 'tpl-empty', 'No prompts match “' + (templateQuery.trim() || 'this filter') + '”' + filterName + '.'));
       return;
     }
     visible.forEach(function (item) {
       var card = el('article', 'tpl-card');
       card.setAttribute('role', 'listitem');
       card.dataset.templateId = item.id;
+      card.dataset.category = item.category;
       var head = el('div', 'tpl-card-head');
       var titleWrap = el('div', 'tpl-card-title-wrap');
       titleWrap.appendChild(el('h3', 'tpl-card-title', item.title));
-      if (item.builtIn) titleWrap.appendChild(el('span', 'tpl-badge', 'Built-in'));
+      titleWrap.appendChild(el('span', 'tpl-badge tpl-badge-category', item.category));
+      titleWrap.appendChild(el('span', 'tpl-badge', item.builtIn ? 'Built-in' : 'Custom'));
       if (item.pinned) titleWrap.appendChild(el('span', 'tpl-badge tpl-badge-pin', 'Pinned'));
       head.appendChild(titleWrap);
       var pinButton = el('button', 'icon-btn tpl-pin-btn' + (item.pinned ? ' is-pinned' : ''));
       pinButton.type = 'button';
       pinButton.innerHTML = TEMPLATE_PIN_SVG;
-      pinButton.setAttribute('aria-label', (item.pinned ? 'Unpin ' : 'Pin ') + item.title);
+      pinButton.setAttribute('aria-label', (item.pinned ? 'Unpin prompt ' : 'Pin prompt ') + item.title);
       pinButton.setAttribute('aria-pressed', item.pinned ? 'true' : 'false');
-      pinButton.title = item.pinned ? 'Unpin template' : 'Pin template';
+      pinButton.title = item.pinned ? 'Unpin prompt' : 'Pin prompt';
       pinButton.addEventListener('click', function () { toggleTemplatePin(item.id); });
       head.appendChild(pinButton);
       card.appendChild(head);
-      var previewBody = item.body.length > 220 ? item.body.slice(0, 219).trim() + '…' : item.body;
+      var previewBody = item.body.length > 240 ? item.body.slice(0, 239).trim() + '…' : item.body;
       card.appendChild(el('p', 'tpl-card-body', previewBody));
       var varsWrap = el('div', 'tpl-card-vars');
-      renderTemplateVars(varsWrap, item.body, 'No variables — inserts as-is');
+      renderTemplateVars(varsWrap, item.body, 'No variables — inserts as-is', 'Variables');
       card.appendChild(varsWrap);
       var actions = el('div', 'tpl-card-actions');
       function addAction(label, className, handler) {
         var button = el('button', 'btn ' + className, label);
         button.type = 'button';
-        button.setAttribute('aria-label', label + ' template ' + item.title);
+        button.setAttribute('aria-label', label + ' prompt ' + item.title);
         button.addEventListener('click', handler);
         actions.appendChild(button);
         return button;
@@ -13557,8 +13660,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       var deleteButton = addAction('Delete', 'btn-secondary tpl-danger', function () { deleteTemplate(item.id); });
       if (item.builtIn) {
         deleteButton.disabled = true;
-        deleteButton.title = 'Built-in templates can be edited or duplicated, but not deleted.';
-        deleteButton.setAttribute('aria-label', 'Built-in template ' + item.title + ' cannot be deleted');
+        deleteButton.title = 'Built-in prompts can be edited or duplicated, but not deleted.';
+        deleteButton.setAttribute('aria-label', 'Built-in prompt ' + item.title + ' cannot be deleted');
       }
       card.appendChild(actions);
       listNode.appendChild(card);
@@ -13572,7 +13675,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var bodyInput = $('template-body-input');
     var preview = $('template-editor-vars');
     if (!bodyInput || !preview) return;
-    renderTemplateVars(preview, bodyInput.value, 'No {{variables}} yet — add one like {{topic}}', 'Will prompt');
+    renderTemplateVars(preview, bodyInput.value, 'No variables yet — add {{topic}} where a value should be filled in.', 'Detected fields');
   }
   function openTemplateEditor(item) {
     var editor = $('template-editor');
@@ -13580,136 +13683,214 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     editingTemplateId = item ? item.id : null;
     var titleInput = $('template-title-input');
     var bodyInput = $('template-body-input');
+    var categoryInput = $('template-category-input');
+    var modeNode = $('template-editor-mode');
+    var builtinNode = $('template-editor-builtin');
     if (titleInput) titleInput.value = item ? item.title : '';
     if (bodyInput) bodyInput.value = item ? item.body : '';
-    var modeNode = $('template-editor-mode');
-    if (modeNode) modeNode.textContent = item ? 'Edit template' : 'New template';
-    var builtinNode = $('template-editor-builtin');
-    if (builtinNode) builtinNode.hidden = !(item && item.builtIn);
+    if (categoryInput) categoryInput.value = item ? item.category : '';
+    if (modeNode) modeNode.textContent = item ? 'Edit prompt' : 'New prompt';
+    if (builtinNode) {
+      builtinNode.hidden = !(item && item.builtIn);
+      builtinNode.textContent = 'Built-in · edits stay in this browser';
+    }
     updateEditorVars();
     editor.hidden = false;
     setTemplateStatus('', '');
+    try { editor.scrollIntoView({ block: 'nearest' }); } catch (error) { /* optional */ }
     if (titleInput) titleInput.focus();
-    if (editor.scrollIntoView) editor.scrollIntoView({ block: 'nearest' });
   }
   function closeTemplateEditor() {
     editingTemplateId = null;
     var editor = $('template-editor');
     if (editor) editor.hidden = true;
   }
-  async function saveTemplate() {
+  function saveTemplate() {
     var titleInput = $('template-title-input');
     var bodyInput = $('template-body-input');
-    if (!titleInput || !bodyInput) return;
-    var title = titleInput.value.trim();
-    var body = bodyInput.value.split('\r\n').join('\n').split('\r').join('\n').trim();
-    if (!title) { setTemplateStatus('Enter a template title.', 'error'); titleInput.focus(); return; }
-    if (!body) { setTemplateStatus('Enter a prompt body.', 'error'); bodyInput.focus(); return; }
-    if (title.length > TEMPLATE_TITLE_MAX) { setTemplateStatus('Title is too long. Keep it under ' + TEMPLATE_TITLE_MAX + ' characters.', 'error'); titleInput.focus(); return; }
-    if (body.length > TEMPLATE_BODY_MAX) { setTemplateStatus('Prompt body is too long. Keep it under ' + TEMPLATE_BODY_MAX + ' characters.', 'error'); bodyInput.focus(); return; }
-    var isNew = !editingTemplateId;
-    var editingId = editingTemplateId;
-    var saveButton = $('template-save');
-    if (saveButton) saveButton.disabled = true;
-    setTemplateStatus('Saving template…', 'loading');
-    try {
-      var payload = { title: title, body: body };
-      var url = '/api/templates';
-      var method = 'POST';
-      if (editingId) {
-        var current = findTemplate(editingId);
-        payload.pinned = current ? !!current.pinned : false;
-        url = '/api/templates/' + encodeURIComponent(editingId);
-        method = 'PUT';
-      }
-      var response = await apiFetch(url, {
-        method: method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!response.ok) throw new Error(await errorMessage(response));
-      var data = await response.json();
-      applyTemplatesFromResponse(data);
-      closeTemplateEditor();
-      setTemplateStatus((isNew ? 'Created “' : 'Saved “') + title + '”.', 'ok');
-      announce(isNew ? 'Template created.' : 'Template saved.');
-    } catch (error) {
-      setTemplateStatus('Could not save template. ' + (error && error.message ? error.message : 'Check the backend and try again.'), 'error');
-    } finally {
-      if (saveButton) saveButton.disabled = false;
+    var categoryInput = $('template-category-input');
+    var title = titleInput ? titleInput.value.trim() : '';
+    var body = bodyInput ? bodyInput.value : '';
+    var category = categoryInput ? categoryInput.value.trim() : '';
+    if (!title) {
+      setTemplateStatus('Add a prompt title.', 'error');
+      if (titleInput) titleInput.focus();
+      return;
+    }
+    if (!body.trim()) {
+      setTemplateStatus('Add a prompt body.', 'error');
+      if (bodyInput) bodyInput.focus();
+      return;
+    }
+    var existing = editingTemplateId ? findTemplate(editingTemplateId) : null;
+    var otherIds = templates.filter(function (item) { return !existing || item.id !== existing.id; }).map(function (item) { return item.id; });
+    var candidate = normalizeTemplate({
+      id: existing ? existing.id : PromptLib.newPromptId(title, otherIds),
+      title: title,
+      body: body,
+      category: category,
+      builtIn: existing ? existing.builtIn : false,
+      pinned: existing ? existing.pinned : false
+    });
+    if (!candidate) {
+      setTemplateStatus('Check the title (max 80 chars) and prompt body (max 4,000 chars).', 'error');
+      return;
+    }
+    if (!existing && templates.length >= PromptLib.MAX_PROMPTS) {
+      setTemplateStatus('Prompt limit reached (' + PromptLib.MAX_PROMPTS + '). Delete a custom prompt before adding more.', 'error');
+      return;
+    }
+    if (existing) {
+      templates = templates.map(function (item) { return item.id === existing.id ? candidate : item; });
+    } else {
+      templates = templates.concat([candidate]);
+    }
+    closeTemplateEditor();
+    var stored = persistTemplateCache();
+    syncCategoryOptions();
+    renderTemplateList();
+    renderTemplateMenu();
+    if (stored) {
+      setTemplateStatus('Saved “' + candidate.title + '” in this browser.', 'ok');
+      announce('Prompt saved: ' + candidate.title);
+    } else {
+      setTemplateStatus('“' + candidate.title + '” changed in this tab, but browser storage is full or blocked. Changes will be lost on reload.', 'error');
+      announce('Prompt changed, but browser storage is unavailable.');
     }
   }
-  async function toggleTemplatePin(id) {
+  function toggleTemplatePin(id) {
     var item = findTemplate(id);
     if (!item) return;
-    setTemplateStatus((item.pinned ? 'Unpinning “' : 'Pinning “') + item.title + '”…', 'loading');
-    try {
-      var response = await apiFetch('/api/templates/' + encodeURIComponent(id), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: item.title, body: item.body, pinned: !item.pinned })
-      });
-      if (!response.ok) throw new Error(await errorMessage(response));
-      var data = await response.json();
-      applyTemplatesFromResponse(data);
-      var updated = data && data.template ? data.template : null;
-      setTemplateStatus((updated && updated.pinned ? 'Pinned “' : 'Unpinned “') + item.title + '”.', 'ok');
-      announce(updated && updated.pinned ? 'Template pinned.' : 'Template unpinned.');
-    } catch (error) {
-      setTemplateStatus('Could not update pin. ' + (error && error.message ? error.message : ''), 'error');
+    item.pinned = !item.pinned;
+    var stored = persistTemplateCache();
+    renderTemplateList();
+    renderTemplateMenu();
+    if (stored) {
+      setTemplateStatus((item.pinned ? 'Pinned “' : 'Unpinned “') + item.title + '”.', 'ok');
+      announce(item.pinned ? 'Prompt pinned.' : 'Prompt unpinned.');
+    } else {
+      setTemplateStatus('Pin changed in this tab, but browser storage is full or blocked. Changes will be lost on reload.', 'error');
+      announce('Pin changed, but browser storage is unavailable.');
     }
   }
-  async function duplicateTemplate(id) {
+  function duplicateTemplate(id) {
     var item = findTemplate(id);
     if (!item) return;
+    if (templates.length >= PromptLib.MAX_PROMPTS) {
+      setTemplateStatus('Prompt limit reached (' + PromptLib.MAX_PROMPTS + '). Delete a custom prompt before duplicating.', 'error');
+      return;
+    }
     var title = (item.title + ' copy').slice(0, TEMPLATE_TITLE_MAX).trim();
-    setTemplateStatus('Duplicating “' + item.title + '”…', 'loading');
-    try {
-      var response = await apiFetch('/api/templates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title, body: item.body, pinned: false })
-      });
-      if (!response.ok) throw new Error(await errorMessage(response));
-      var data = await response.json();
-      applyTemplatesFromResponse(data);
-      setTemplateStatus('Duplicated as “' + title + '”.', 'ok');
-      announce('Template duplicated.');
-    } catch (error) {
-      setTemplateStatus('Could not duplicate template. ' + (error && error.message ? error.message : ''), 'error');
+    var copy = normalizeTemplate({
+      id: PromptLib.newPromptId(title, templates.map(function (entry) { return entry.id; })),
+      title: title,
+      body: item.body,
+      category: item.category,
+      builtIn: false,
+      pinned: false
+    });
+    if (!copy) return;
+    templates = templates.concat([copy]);
+    var stored = persistTemplateCache();
+    syncCategoryOptions();
+    renderTemplateList();
+    renderTemplateMenu();
+    if (stored) {
+      setTemplateStatus('Duplicated as “' + copy.title + '”.', 'ok');
+      announce('Prompt duplicated.');
+    } else {
+      setTemplateStatus('Duplicated in this tab, but browser storage is full or blocked. Changes will be lost on reload.', 'error');
+      announce('Prompt duplicated, but browser storage is unavailable.');
     }
   }
-  async function deleteTemplate(id) {
+  function deleteTemplate(id) {
     var item = findTemplate(id);
-    if (!item) return;
-    if (!window.confirm('Delete template “' + item.title + '”? This removes it for every device on this backend.')) return;
-    setTemplateStatus('Deleting “' + item.title + '”…', 'loading');
-    try {
-      var response = await apiFetch('/api/templates/' + encodeURIComponent(id), { method: 'DELETE' });
-      if (!response.ok) throw new Error(await errorMessage(response));
-      var data = await response.json();
-      applyTemplatesFromResponse(data);
-      if (editingTemplateId === id) closeTemplateEditor();
+    if (!item || item.builtIn) return;
+    if (!window.confirm('Delete prompt “' + item.title + '”? It is removed from this browser.')) return;
+    templates = templates.filter(function (entry) { return entry.id !== id; });
+    if (editingTemplateId === id) closeTemplateEditor();
+    var stored = persistTemplateCache();
+    syncCategoryOptions();
+    renderTemplateList();
+    renderTemplateMenu();
+    if (stored) {
       setTemplateStatus('Deleted “' + item.title + '”.', 'ok');
-      announce('Template deleted.');
-    } catch (error) {
-      setTemplateStatus('Could not delete template. ' + (error && error.message ? error.message : ''), 'error');
+      announce('Prompt deleted.');
+    } else {
+      setTemplateStatus('Deleted in this tab, but browser storage is full or blocked. Changes will be lost on reload.', 'error');
+      announce('Prompt deleted, but browser storage is unavailable.');
     }
+  }
+  function exportPrompts() {
+    var json = PromptLib.buildPromptExport(templates);
+    var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'proxima-prompt-library.json';
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    setTemplateStatus('Exported ' + templates.length + (templates.length === 1 ? ' prompt' : ' prompts') + ' as JSON.', 'ok');
+    announce('Prompt library exported as JSON.');
+  }
+  function importPromptsFromText(text) {
+    var parsed = PromptLib.parsePromptImport(text);
+    if (!parsed.ok) {
+      setTemplateStatus(parsed.error || 'Could not import that JSON file.', 'error');
+      announce('Prompt import failed.');
+      return;
+    }
+    var merged = PromptLib.mergeImportedPrompts(templates, parsed.prompts);
+    if (!merged.added) {
+      var message = merged.full
+        ? 'Prompt limit reached (' + PromptLib.MAX_PROMPTS + '). No prompts were imported.'
+        : 'No new prompts were imported. ' + (merged.skipped || parsed.skipped || 0) + ' duplicate or invalid item(s) skipped.';
+      setTemplateStatus(message, 'error');
+      announce('No new prompts were imported.');
+      return;
+    }
+    templates = merged.prompts;
+    var stored = persistTemplateCache();
+    syncCategoryOptions();
+    renderTemplateList();
+    renderTemplateMenu();
+    var skipped = (merged.skipped || 0) + (parsed.skipped || 0);
+    if (!stored) {
+      setTemplateStatus('Imported ' + merged.added + (merged.added === 1 ? ' prompt' : ' prompts') + ' in this tab, but browser storage is full or blocked. Changes will be lost on reload.', 'error');
+      announce('Prompts imported, but browser storage is unavailable.');
+      return;
+    }
+    var note = 'Imported ' + merged.added + (merged.added === 1 ? ' prompt' : ' prompts') + (skipped ? ' · ' + skipped + ' skipped' : '') + (merged.full ? ' · prompt limit reached' : '') + '.';
+    setTemplateStatus(note, merged.full ? 'error' : 'ok');
+    announce(note);
   }
   function renderTemplateMenu() {
     if (!templateMenu) return;
     clear(templateMenu);
     var groups = [];
-    var pinned = sortedTemplatesForDisplay().filter(function (item) { return item.pinned; });
+    var sorted = sortedTemplatesForDisplay();
+    var pinned = sorted.filter(function (item) { return item.pinned; });
     var recents = recentTemplates().filter(function (item) { return !item.pinned; });
     if (!pinned.length && !recents.length) {
-      groups.push({ label: 'Templates', items: sortedTemplatesForDisplay() });
+      groups.push({ label: 'Prompts', items: sorted });
     } else {
-      if (pinned.length) groups.push({ label: 'Pinned', items: pinned });
-      if (recents.length) groups.push({ label: 'Recent', items: recents });
+      var shown = {};
+      if (pinned.length) {
+        groups.push({ label: 'Pinned', items: pinned });
+        pinned.forEach(function (item) { shown[item.id] = true; });
+      }
+      if (recents.length) {
+        groups.push({ label: 'Recent', items: recents });
+        recents.forEach(function (item) { shown[item.id] = true; });
+      }
+      var rest = sorted.filter(function (item) { return !shown[item.id]; });
+      if (rest.length) groups.push({ label: 'All prompts', items: rest });
     }
     if (!templates.length) {
-      templateMenu.appendChild(el('p', 'tpl-empty', 'No templates yet. Open Manage templates to create one.'));
+      templateMenu.appendChild(el('p', 'tpl-empty', 'No prompts yet. Open the Prompt Library to create one.'));
     } else {
       groups.forEach(function (group) {
         templateMenu.appendChild(el('p', 'tpl-menu-label', group.label));
@@ -13721,7 +13902,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           option.dataset.templateId = item.id;
           var main = el('span', 'tpl-menu-main');
           main.appendChild(el('span', 'tpl-menu-title', item.title));
-          var sub = vars.length ? vars.map(function (name) { return '{{' + name + '}}'; }).join(' · ') : clip(cleanText(item.body), 60);
+          var sub = item.category + ' · ' + (vars.length ? vars.map(function (name) { return '{{' + name + '}}'; }).join(' ') : clip(cleanText(item.body), 48));
           main.appendChild(el('span', 'tpl-menu-sub', sub));
           option.appendChild(main);
           option.appendChild(el('span', 'tpl-menu-key', vars.length ? (vars.length + (vars.length === 1 ? ' field' : ' fields')) : 'Insert'));
@@ -13739,8 +13920,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     manage.type = 'button';
     manage.setAttribute('role', 'menuitem');
     var manageMain = el('span', 'tpl-menu-main');
-    manageMain.appendChild(el('span', 'tpl-menu-title', 'Manage templates…'));
-    manageMain.appendChild(el('span', 'tpl-menu-sub', 'Create, edit, pin, duplicate, or delete'));
+    manageMain.appendChild(el('span', 'tpl-menu-title', 'Open Prompt Library…'));
+    manageMain.appendChild(el('span', 'tpl-menu-sub', 'Create, edit, categorize, import, or export prompts'));
     manage.appendChild(manageMain);
     manage.addEventListener('click', function (event) {
       event.preventDefault();
@@ -13769,106 +13950,112 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     templateButton.setAttribute('aria-expanded', 'true');
     var first = templateMenu.querySelector('.tpl-menu-item');
     if (first) first.focus();
-    if (!templatesLoading) loadTemplates(true);
   }
   function renderFilledTemplate(body, vars, values) {
     var allowed = {};
     vars.forEach(function (name) { allowed[name] = true; });
-    return String(body || '').replace(/[{][{]([A-Za-z0-9_-]+)[}][}]/g, function (token, name) {
-      if (Object.prototype.hasOwnProperty.call(allowed, name) && values[name] != null) return values[name];
-      return token;
+    var picked = {};
+    Object.keys(values || {}).forEach(function (name) {
+      if (allowed[name]) picked[name] = values[name];
     });
+    return PromptLib.renderPrompt(body, picked);
   }
-  function closeTemplateFill() {
+  function closeTemplateFill(restoreValue) {
+    var state = templateFillState;
     templateFillState = null;
-    var bar = $('template-fill');
-    if (bar) { bar.hidden = true; clear(bar); }
+    var dialog = $('template-fill');
+    if (dialog) {
+      if (dialog.open && typeof dialog.close === 'function') {
+        try { dialog.close(); } catch (error) { /* already closed */ }
+      }
+      dialog.removeAttribute('open');
+    }
+    var fields = $('template-fill-fields');
+    if (fields) clear(fields);
+    var status = $('template-fill-status');
+    if (status) { status.textContent = ''; delete status.dataset.state; }
+    if (restoreValue && state && chatInput) {
+      chatInput.value = state.previousValue || '';
+      autoGrow();
+      syncModePill();
+    }
   }
   function cancelTemplateFill() {
     if (!templateFillState) return;
-    closeTemplateFill();
-    if (chatInput) chatInput.focus();
+    closeTemplateFill(true);
+    if (chatInput) {
+      chatInput.focus();
+      try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
+    }
   }
   function submitTemplateFill() {
     if (!templateFillState || !chatInput) return;
     var item = templateFillState.template;
     var values = {};
     templateFillState.vars.forEach(function (name) {
-      values[name] = String(templateFillState.values[name] || '').trim();
+      values[name] = String(templateFillState.values[name] == null ? '' : templateFillState.values[name]).trim();
     });
     var text = renderFilledTemplate(item.body, templateFillState.vars, values);
     if (text.length > 20000) {
-      showComposerError('Filled prompt is too long. Keep it under 20,000 characters.');
+      var status = $('template-fill-status');
+      if (status) { status.textContent = 'Filled prompt is too long. Keep it under 20,000 characters.'; status.dataset.state = 'error'; }
       announce('Filled prompt is too long.');
       return;
     }
-    closeTemplateFill();
+    closeTemplateFill(false);
     chatInput.value = text;
     autoGrow();
     syncModePill();
     closeSlashMenu(false);
+    closeTemplateMenu(false);
+    showComposerError('');
     chatInput.focus();
     try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
-    showComposerError('');
-    announce('Template inserted: ' + item.title);
+    announce('Prompt inserted: ' + item.title);
   }
   function openTemplateFill(item, vars) {
-    var bar = $('template-fill');
-    if (!bar) {
-      if (chatInput) { chatInput.value = item.body; autoGrow(); chatInput.focus(); }
+    var dialog = $('template-fill');
+    var fields = $('template-fill-fields');
+    if (!dialog || !fields) {
+      if (chatInput) { chatInput.value = item.body; autoGrow(); syncModePill(); chatInput.focus(); }
       return;
     }
-    closeTemplateFill();
-    templateFillState = { template: item, vars: vars, values: {} };
-    clear(bar);
-    bar.hidden = false;
-    var head = el('div', 'tpl-fill-head');
-    var titleWrap = el('div', 'tpl-fill-title');
-    titleWrap.appendChild(el('span', null, 'Fill template'));
-    titleWrap.appendChild(el('strong', null, item.title));
-    head.appendChild(titleWrap);
-    var cancel = el('button', 'icon-btn tpl-fill-cancel');
-    cancel.type = 'button';
-    cancel.setAttribute('aria-label', 'Cancel template fill');
-    cancel.title = 'Cancel template fill';
-    cancel.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    cancel.addEventListener('click', cancelTemplateFill);
-    head.appendChild(cancel);
-    bar.appendChild(head);
-    var fields = el('div', 'tpl-fill-fields');
+    if (templateFillState) closeTemplateFill(false);
+    templateFillState = { template: item, vars: vars, values: {}, previousValue: chatInput ? chatInput.value : '' };
+    var titleNode = $('template-fill-title');
+    var noteNode = $('template-fill-note');
+    if (titleNode) titleNode.textContent = item.title;
+    if (noteNode) noteNode.textContent = 'Fill ' + vars.length + (vars.length === 1 ? ' field' : ' fields') + ' for this ' + (item.category || 'General') + ' prompt. Empty fields insert as blank text.';
+    clear(fields);
     var inputs = [];
-    var hintText = null;
-    var countNode = null;
-    function updateFillHint(activeIndex) {
-      if (countNode) countNode.textContent = (activeIndex + 1) + ' / ' + vars.length;
-      if (hintText) hintText.textContent = vars.length === 1 ? 'Press Enter to insert into the composer' : (activeIndex === vars.length - 1 ? 'Final Enter inserts into the composer' : 'Enter moves to the next field');
-    }
     vars.forEach(function (name, index) {
-      var field = el('div', 'tpl-fill-field');
-      var inputId = 'tpl-fill-input-' + index;
+      var field = el('div', 'prompt-fill-field');
+      var inputId = 'template-fill-input-' + index;
       var label = el('label', null, '{{' + name + '}}');
       label.setAttribute('for', inputId);
-      var input = el('input', 'tpl-fill-input');
+      var input = el('input', 'prompt-fill-input');
       input.type = 'text';
       input.id = inputId;
       input.name = name;
+      input.dataset.variable = name;
       input.maxLength = 4000;
       input.autocomplete = 'off';
       input.spellcheck = false;
       input.placeholder = 'Value for ' + name;
-      input.setAttribute('aria-label', 'Value for ' + name);
-      input.value = templateFillState.values[name] || '';
       input.addEventListener('input', function () {
         if (templateFillState) templateFillState.values[name] = input.value;
-        if (composerError && !composerError.hidden) showComposerError('');
+        var status = $('template-fill-status');
+        if (status) { status.textContent = ''; delete status.dataset.state; }
       });
-      input.addEventListener('focus', function () { updateFillHint(index); });
       input.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') { event.preventDefault(); cancelTemplateFill(); return; }
         if (event.key === 'Enter' && !event.isComposing) {
           event.preventDefault();
-          if (index < inputs.length - 1) { inputs[index + 1].focus(); inputs[index + 1].select(); }
-          else submitTemplateFill();
+          if (index < inputs.length - 1) {
+            inputs[index + 1].focus();
+            inputs[index + 1].select();
+          } else {
+            submitTemplateFill();
+          }
         }
       });
       field.appendChild(label);
@@ -13876,15 +14063,20 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       fields.appendChild(field);
       inputs.push(input);
     });
-    bar.appendChild(fields);
-    var hint = el('div', 'tpl-fill-hint');
-    hintText = el('span', null, '');
-    countNode = el('span', null, '1 / ' + vars.length);
-    hint.appendChild(hintText);
-    hint.appendChild(countNode);
-    bar.appendChild(hint);
-    updateFillHint(0);
-    if (inputs[0]) { inputs[0].focus(); inputs[0].select(); }
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) {
+        try { dialog.showModal(); } catch (error) { dialog.setAttribute('open', ''); }
+      }
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    if (inputs[0]) {
+      inputs[0].focus();
+      inputs[0].select();
+    } else {
+      var insertButton = $('template-fill-insert');
+      if (insertButton) insertButton.focus();
+    }
   }
   function applyTemplate(item) {
     if (!item || !chatInput) return;
@@ -13896,14 +14088,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       openTemplateFill(item, vars);
       return;
     }
-    closeTemplateFill();
+    closeTemplateFill(false);
     chatInput.value = item.body;
     autoGrow();
     syncModePill();
     showComposerError('');
     chatInput.focus();
     try { chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); } catch (error) { /* ignore */ }
-    announce('Template inserted: ' + item.title);
+    announce('Prompt inserted: ' + item.title);
   }
   function initTemplateControls() {
     var searchInput = $('template-search');
@@ -13913,23 +14105,87 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         renderTemplateList();
       });
     }
+    var categoryFilter = $('template-category-filter');
+    if (categoryFilter) {
+      categoryFilter.addEventListener('change', function () {
+        templateCategoryFilter = categoryFilter.value || 'all';
+        renderTemplateList();
+      });
+    }
     var newButton = $('template-new');
     if (newButton) newButton.addEventListener('click', function () { openTemplateEditor(null); });
     var cancelButton = $('template-cancel');
     if (cancelButton) cancelButton.addEventListener('click', function () { closeTemplateEditor(); setTemplateStatus('', ''); });
     var saveButton = $('template-save');
     if (saveButton) saveButton.addEventListener('click', saveTemplate);
+    var exportButton = $('template-export');
+    if (exportButton) exportButton.addEventListener('click', exportPrompts);
+    var importButton = $('template-import');
+    var importFile = $('template-import-file');
+    if (importButton && importFile) {
+      importButton.addEventListener('click', function () { importFile.click(); });
+      importFile.addEventListener('change', function () {
+        var file = importFile.files && importFile.files[0];
+        if (!file) return;
+        var done = function (text) {
+          importPromptsFromText(text);
+          try { importFile.value = ''; } catch (error) { /* ignore */ }
+        };
+        if (typeof file.text === 'function') {
+          file.text().then(done).catch(function () {
+            setTemplateStatus('Could not read that JSON file.', 'error');
+            try { importFile.value = ''; } catch (error) { /* ignore */ }
+          });
+        } else {
+          var reader = new FileReader();
+          reader.onload = function () { done(String(reader.result || '')); };
+          reader.onerror = function () {
+            setTemplateStatus('Could not read that JSON file.', 'error');
+            try { importFile.value = ''; } catch (error) { /* ignore */ }
+          };
+          reader.readAsText(file);
+        }
+      });
+    }
     var titleInput = $('template-title-input');
     if (titleInput) {
       titleInput.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); var bodyInput = $('template-body-input'); if (bodyInput) bodyInput.focus(); }
+        if (event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          var bodyInput = $('template-body-input');
+          if (bodyInput) bodyInput.focus();
+        }
       });
     }
     var bodyInput = $('template-body-input');
     if (bodyInput) {
       bodyInput.addEventListener('input', updateEditorVars);
       bodyInput.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) { event.preventDefault(); saveTemplate(); }
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+          event.preventDefault();
+          saveTemplate();
+        }
+      });
+    }
+    var fillForm = $('template-fill-form');
+    if (fillForm) {
+      fillForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        submitTemplateFill();
+      });
+    }
+    var fillCancel = $('template-fill-cancel');
+    if (fillCancel) fillCancel.addEventListener('click', cancelTemplateFill);
+    var fillClose = $('template-fill-close');
+    if (fillClose) fillClose.addEventListener('click', cancelTemplateFill);
+    var fillDialog = $('template-fill');
+    if (fillDialog) {
+      fillDialog.addEventListener('cancel', function (event) {
+        event.preventDefault();
+        cancelTemplateFill();
+      });
+      fillDialog.addEventListener('click', function (event) {
+        if (event.target === fillDialog) cancelTemplateFill();
       });
     }
     if (templateButton) {
@@ -13974,6 +14230,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     });
   }
   initTemplateControls();
+  syncCategoryOptions();
   renderTemplateList();
   renderTemplateMenu();
   loadTemplates(false);

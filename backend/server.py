@@ -876,6 +876,8 @@ _GUARD_PATH_PATTERNS = (
     (re.compile(r"^/api/skills/[^/]+$"), "/api/skills/{name}"),
     (re.compile(r"^/api/mcp/[^/]+$"), "/api/mcp/{name}"),
     (re.compile(r"^/api/templates/[^/]+$"), "/api/templates/{template_id}"),
+    (re.compile(r"^/api/folders/[^/]+$"), "/api/folders/{folder_id}"),
+    (re.compile(r"^/api/conversations/[^/]+/auto-organize$"), "/api/conversations/{conversation_id}/auto-organize"),
     (re.compile(r"^/api/conversations/(?!sync$)[^/]+$"), "/api/conversations/{conversation_id}"),
 )
 
@@ -1217,10 +1219,26 @@ CONVERSATION_MAX_TAGS = 12
 CONVERSATION_ROUTE_MAX = 64
 CONVERSATION_ROUTE_SUMMARY_MAX = 120
 CONVERSATION_MESSAGE_MAX_CHARS = 200_000
+CONVERSATION_SEARCH_TEXT_MAX_CHARS = 20_000
 CONVERSATION_MAX_MESSAGES = 500
 CONVERSATION_SYNC_MAX_ITEMS = 500
 CONVERSATION_LIST_MAX_LIMIT = 100
 CONVERSATION_ARTIFACTS_JSON_MAX = 200_000
+CONVERSATION_FOLDER_MAX = 64
+FOLDER_NAME_MAX = 48
+FOLDER_ID_MAX = 64
+FOLDER_SORT_MAX = 1000
+FOLDER_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+FOLDER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+FOLDER_COLOR_DEFAULT = "#d97757"
+FOLDER_ICON_DEFAULT = "folder"
+FOLDER_ICONS = ("folder", "book", "code", "cube", "heart", "star", "flask", "briefcase", "note", "archive")
+DEFAULT_FOLDERS: tuple[dict[str, Any], ...] = (
+    {"id": "folder-school", "name": "School", "color": "#5b8def", "icon": "book", "sort_order": 0},
+    {"id": "folder-coding", "name": "Coding", "color": "#4fb286", "icon": "code", "sort_order": 1},
+    {"id": "folder-3d-printing", "name": "3D Printing", "color": "#d97757", "icon": "cube", "sort_order": 2},
+    {"id": "folder-personal", "name": "Personal", "color": "#b47ae6", "icon": "heart", "sort_order": 3},
+)
 
 HISTORY_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS conversations (
@@ -1230,7 +1248,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     tags_json TEXT NOT NULL DEFAULT '[]',
     updated_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
-    route_summary TEXT NOT NULL DEFAULT ''
+    route_summary TEXT NOT NULL DEFAULT '',
+    folder_id TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_conversations_pinned_updated ON conversations (pinned DESC, updated_at DESC);
 CREATE TABLE IF NOT EXISTS messages (
@@ -1238,6 +1257,7 @@ CREATE TABLE IF NOT EXISTS messages (
     conversation_id TEXT NOT NULL,
     role TEXT NOT NULL,
     content TEXT NOT NULL DEFAULT '',
+    search_text TEXT NOT NULL DEFAULT '',
     route TEXT NOT NULL DEFAULT '',
     artifacts_json TEXT NOT NULL DEFAULT '[]',
     created_at INTEGER NOT NULL,
@@ -1250,6 +1270,27 @@ CREATE TABLE IF NOT EXISTS conversation_tombstones (
     deleted_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_conversation_tombstones_deleted ON conversation_tombstones (deleted_at DESC);
+CREATE TABLE IF NOT EXISTS folders (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#d97757',
+    icon TEXT NOT NULL DEFAULT 'folder',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS history_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS conversation_fts USING fts5(
+    conversation_id UNINDEXED,
+    title,
+    tags,
+    content,
+    artifacts,
+    tokenize = 'unicode61 remove_diacritics 2'
+);
 """
 
 _HISTORY_DB_LOCK = threading.RLock()
@@ -1266,15 +1307,25 @@ def _history_now_ms() -> int:
 
 
 def init_history_db(path: Path | str | None = None) -> Path:
-    """Create the SQLite schema if needed, safely and idempotently."""
+    """Create or migrate the SQLite schema, seed starter folders, and rebuild FTS5."""
     global _HISTORY_DB_READY
     db_path = Path(path) if path is not None else _history_db_path()
     with _HISTORY_DB_LOCK:
         db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(db_path), timeout=10.0)
+        conn.row_factory = sqlite3.Row
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(HISTORY_SCHEMA_SQL)
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(conversations)").fetchall()}
+            if "folder_id" not in columns:
+                conn.execute("ALTER TABLE conversations ADD COLUMN folder_id TEXT NOT NULL DEFAULT ''")
+            message_columns = {row[1] for row in conn.execute("PRAGMA table_info(messages)").fetchall()}
+            if "search_text" not in message_columns:
+                conn.execute("ALTER TABLE messages ADD COLUMN search_text TEXT NOT NULL DEFAULT ''")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_conversations_folder_updated ON conversations (folder_id, updated_at DESC)")
+            _seed_default_folders(conn)
+            _rebuild_conversation_fts(conn)
             conn.commit()
         finally:
             conn.close()
@@ -1313,10 +1364,16 @@ def _check_control_chars(value: str, *, allow_newlines: bool = False) -> str:
 
 ConversationIdText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
 ConversationTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CONVERSATION_TITLE_MAX)]
+ConversationFolderId = Annotated[str, StringConstraints(strip_whitespace=True, max_length=CONVERSATION_FOLDER_MAX)]
+FolderName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=FOLDER_NAME_MAX)]
+FolderColor = Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=7)]
+FolderIcon = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)]
+FolderSort = Annotated[int, Field(strict=True, ge=0, le=FOLDER_SORT_MAX)]
 ConversationTag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CONVERSATION_TAG_MAX)]
 ConversationRoute = Annotated[str, StringConstraints(strip_whitespace=True, max_length=CONVERSATION_ROUTE_MAX)]
 ConversationRouteSummary = Annotated[str, StringConstraints(strip_whitespace=True, max_length=CONVERSATION_ROUTE_SUMMARY_MAX)]
 ConversationContent = Annotated[str, StringConstraints(max_length=CONVERSATION_MESSAGE_MAX_CHARS)]
+ConversationSearchText = Annotated[str, StringConstraints(max_length=CONVERSATION_SEARCH_TEXT_MAX_CHARS)]
 HistoryTimestamp = Annotated[int, Field(strict=True, ge=0, le=4102444800000)]
 
 
@@ -1346,6 +1403,45 @@ def _valid_conversation_route(value: str) -> str:
     return value
 
 
+def _valid_conversation_folder_id(value: str) -> str:
+    _check_control_chars(value)
+    if value and not FOLDER_ID_RE.fullmatch(value):
+        raise ValueError("folder_id must be empty or 1-64 letters, digits, dashes, or underscores.")
+    return value
+
+
+def _valid_folder_id(value: str) -> str:
+    _check_control_chars(value)
+    cleaned = value.strip()
+    if not cleaned or not FOLDER_ID_RE.fullmatch(cleaned):
+        raise ValueError("Folder id must be 1-64 letters, digits, dashes, or underscores.")
+    return cleaned
+
+
+def _valid_folder_name(value: str) -> str:
+    _check_control_chars(value)
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Folder name cannot be empty.")
+    return cleaned
+
+
+def _valid_folder_color(value: str) -> str:
+    _check_control_chars(value)
+    cleaned = value.strip()
+    if not FOLDER_COLOR_RE.fullmatch(cleaned):
+        raise ValueError("Folder color must be a six-digit hex color like #d97757.")
+    return cleaned.lower()
+
+
+def _valid_folder_icon(value: str) -> str:
+    _check_control_chars(value)
+    cleaned = value.strip()
+    if cleaned not in FOLDER_ICONS:
+        raise ValueError("Folder icon is not supported.")
+    return cleaned
+
+
 def _valid_conversation_message_content(value: str) -> str:
     normalized = value.replace("\r\n", "\n").replace("\r", "\n")
     _check_control_chars(normalized, allow_newlines=True)
@@ -1358,6 +1454,7 @@ class ConversationMessageInput(BaseModel):
     id: ConversationIdText
     role: Literal["user", "assistant", "system", "tool"]
     content: ConversationContent = Field(validation_alias=AliasChoices("content", "text"))
+    search_text: ConversationSearchText = ""
     route: ConversationRoute = ""
     artifacts: list[dict[str, Any]] = Field(default_factory=list, max_length=24)
     created_at: HistoryTimestamp | None = Field(default=None, validation_alias=AliasChoices("created_at", "createdAt"))
@@ -1371,6 +1468,11 @@ class ConversationMessageInput(BaseModel):
     @field_validator("content")
     @classmethod
     def check_content(cls, value: str) -> str:
+        return _valid_conversation_message_content(value)
+
+    @field_validator("search_text")
+    @classmethod
+    def check_search_text(cls, value: str) -> str:
         return _valid_conversation_message_content(value)
 
     @field_validator("route")
@@ -1404,6 +1506,10 @@ class _ConversationFields(BaseModel):
         default="",
         validation_alias=AliasChoices("route_summary", "routeSummary"),
     )
+    folder_id: ConversationFolderId = Field(
+        default="",
+        validation_alias=AliasChoices("folder_id", "folderId"),
+    )
 
     @field_validator("title")
     @classmethod
@@ -1419,6 +1525,11 @@ class _ConversationFields(BaseModel):
     @classmethod
     def check_route_summary(cls, value: str) -> str:
         return _valid_conversation_route(value)
+
+    @field_validator("folder_id")
+    @classmethod
+    def check_folder_id(cls, value: str) -> str:
+        return _valid_conversation_folder_id(value)
 
 
 class ConversationUpsert(_ConversationFields):
@@ -1461,6 +1572,7 @@ class ConversationPatch(BaseModel):
     title: ConversationTitle | None = None
     pinned: StrictBool | None = None
     tags: list[ConversationTag] | None = Field(default=None, max_length=CONVERSATION_MAX_TAGS)
+    folder_id: ConversationFolderId | None = Field(default=None, validation_alias=AliasChoices("folder_id", "folderId"))
 
     @field_validator("title")
     @classmethod
@@ -1476,10 +1588,92 @@ class ConversationPatch(BaseModel):
             return None
         return _valid_conversation_tags(value)
 
+    @field_validator("folder_id")
+    @classmethod
+    def check_folder_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_conversation_folder_id(value)
+
     @model_validator(mode="after")
     def require_change(self) -> "ConversationPatch":
-        if self.title is None and self.pinned is None and self.tags is None:
-            raise ValueError("Provide at least one of title, pinned, or tags.")
+        if self.title is None and self.pinned is None and self.tags is None and self.folder_id is None:
+            raise ValueError("Provide at least one of title, pinned, tags, or folder_id.")
+        return self
+
+
+class _FolderFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: FolderName
+    color: FolderColor = FOLDER_COLOR_DEFAULT
+    icon: FolderIcon = FOLDER_ICON_DEFAULT
+    sort_order: FolderSort | None = None
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, value: str) -> str:
+        return _valid_folder_name(value)
+
+    @field_validator("color")
+    @classmethod
+    def check_color(cls, value: str) -> str:
+        return _valid_folder_color(value)
+
+    @field_validator("icon")
+    @classmethod
+    def check_icon(cls, value: str) -> str:
+        return _valid_folder_icon(value)
+
+
+class FolderCreate(_FolderFields):
+    id: str | None = None
+
+    @field_validator("id")
+    @classmethod
+    def check_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_folder_id(value)
+
+
+class FolderUpsert(FolderCreate):
+    pass
+
+
+class FolderPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: FolderName | None = None
+    color: FolderColor | None = None
+    icon: FolderIcon | None = None
+    sort_order: FolderSort | None = None
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_folder_name(value)
+
+    @field_validator("color")
+    @classmethod
+    def check_color(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_folder_color(value)
+
+    @field_validator("icon")
+    @classmethod
+    def check_icon(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _valid_folder_icon(value)
+
+    @model_validator(mode="after")
+    def require_change(self) -> "FolderPatch":
+        if self.name is None and self.color is None and self.icon is None and self.sort_order is None:
+            raise ValueError("Provide at least one of name, color, icon, or sort_order.")
         return self
 
 
@@ -1511,8 +1705,155 @@ def _history_tags_list(raw: Any) -> list[str]:
     return [item for item in _history_json_list(raw) if isinstance(item, str)]
 
 
+def _seed_default_folders(conn: sqlite3.Connection) -> None:
+    seeded = conn.execute("SELECT value FROM history_meta WHERE key = ?", ("default_folders_seeded",)).fetchone()
+    if seeded is not None:
+        return
+    count = int(conn.execute("SELECT COUNT(*) FROM folders").fetchone()[0])
+    now = _history_now_ms()
+    if count == 0:
+        for folder in DEFAULT_FOLDERS:
+            conn.execute(
+                "INSERT INTO folders (id, name, color, icon, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (folder["id"], folder["name"], folder["color"], folder["icon"], folder["sort_order"], now, now),
+            )
+    conn.execute(
+        "INSERT INTO history_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        ("default_folders_seeded", "1"),
+    )
+
+
+def _artifact_names_text(raw: Any) -> str:
+    names: list[str] = []
+    items = raw if isinstance(raw, list) else []
+
+    def add(value: Any) -> None:
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if cleaned:
+                names.append(cleaned[:500])
+        elif isinstance(value, dict):
+            for key in ("name", "filename", "title"):
+                candidate = value.get(key)
+                if isinstance(candidate, str) and candidate.strip():
+                    names.append(candidate.strip()[:500])
+
+    for item in items:
+        add(item)
+    return "\n".join(dict.fromkeys(names))
+
+
+def _refresh_conversation_fts(conn: sqlite3.Connection, conversation_id: str) -> None:
+    conn.execute("DELETE FROM conversation_fts WHERE conversation_id = ?", (conversation_id,))
+    row = conn.execute("SELECT title, tags_json FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
+    if row is None:
+        return
+    message_rows = conn.execute(
+        "SELECT content, search_text, artifacts_json FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC",
+        (conversation_id,),
+    ).fetchall()
+    content_parts: list[str] = []
+    artifact_names: list[str] = []
+    for item in message_rows:
+        base_content = str(item["content"] or "").strip()
+        if base_content:
+            content_parts.append(base_content)
+        extra_content = str(item["search_text"] or "").strip()
+        if extra_content and extra_content != base_content:
+            content_parts.append(extra_content)
+        text = _artifact_names_text(_history_json_list(item["artifacts_json"]))
+        if text:
+            artifact_names.extend(text.split("\n"))
+    content = "\n".join(content_parts)
+    artifacts = "\n".join(dict.fromkeys(artifact_names))
+    tags = " ".join(_history_tags_list(row["tags_json"]))
+    conn.execute(
+        "INSERT INTO conversation_fts (conversation_id, title, tags, content, artifacts) VALUES (?, ?, ?, ?, ?)",
+        (conversation_id, row["title"], tags, content, artifacts),
+    )
+
+
+def _rebuild_conversation_fts(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM conversation_fts")
+    ids = conn.execute("SELECT id FROM conversations ORDER BY updated_at DESC, id ASC").fetchall()
+    for item in ids:
+        _refresh_conversation_fts(conn, str(item[0]))
+
+
+_FTS_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def _history_search_tokens(value: str) -> list[str]:
+    tokens = [match.group(0).lower() for match in _FTS_TOKEN_RE.finditer(value or "")]
+    return tokens[:24]
+
+
+def _history_fts_match_query(tokens: list[str]) -> str:
+    parts: list[str] = []
+    for index, token in enumerate(tokens):
+        quoted = '"' + token.replace('"', '""') + '"'
+        if index == len(tokens) - 1:
+            quoted += "*"
+        parts.append(quoted)
+    return " AND ".join(parts)
+
+
+def _fts_snippet_highlight(raw: Any, field: str) -> dict[str, Any] | None:
+    if not isinstance(raw, str) or "\x01" not in raw:
+        return None
+    plain: list[str] = []
+    ranges: list[list[int]] = []
+    active: int | None = None
+    position = 0
+    for char in raw:
+        if char == "\x01":
+            active = position
+            continue
+        if char == "\x02":
+            if active is not None and position > active:
+                ranges.append([active, position])
+            active = None
+            continue
+        plain.append(char)
+        position += 1
+    text = "".join(plain).strip()
+    if not text or not ranges:
+        return None
+    # Trimming the plain text shifts ranges; rebuild them from stripped bounds.
+    lead = len("".join(plain)) - len("".join(plain).lstrip())
+    trailing = len("".join(plain)) - len("".join(plain).rstrip())
+    limit = len("".join(plain)) - trailing
+    shifted: list[list[int]] = []
+    for start, end in ranges:
+        start = max(lead, start) - lead
+        end = min(limit, end) - lead
+        if end > start:
+            shifted.append([start, end])
+    if not shifted:
+        return None
+    return {"field": field, "text": text, "ranges": shifted}
+
+
+def _fts_row_highlights(row: sqlite3.Row) -> list[dict[str, Any]]:
+    highlights: list[dict[str, Any]] = []
+    for key, field in (
+        ("title_snippet", "title"),
+        ("tags_snippet", "tag"),
+        ("content_snippet", "message"),
+        ("artifacts_snippet", "artifact"),
+    ):
+        try:
+            raw = row[key]
+        except (IndexError, KeyError):
+            raw = None
+        parsed = _fts_snippet_highlight(raw, field)
+        if parsed is not None:
+            highlights.append(parsed)
+    return highlights
+
+
 def _message_from_row(row: sqlite3.Row) -> dict[str, Any]:
-    return {
+    message = {
         "id": row["id"],
         "conversation_id": row["conversation_id"],
         "role": row["role"],
@@ -1521,6 +1862,13 @@ def _message_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "artifacts": _history_json_list(row["artifacts_json"]),
         "created_at": int(row["created_at"]),
     }
+    try:
+        search_text = str(row["search_text"] or "")
+    except (IndexError, KeyError):
+        search_text = ""
+    if search_text:
+        message["search_text"] = search_text
+    return message
 
 
 def _summary_from_row(row: sqlite3.Row) -> dict[str, Any]:
@@ -1532,7 +1880,12 @@ def _summary_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "updated_at": int(row["updated_at"]),
         "created_at": int(row["created_at"]),
         "route_summary": row["route_summary"],
+        "folder_id": "",
     }
+    try:
+        summary["folder_id"] = str(row["folder_id"] or "")
+    except (IndexError, KeyError, TypeError):
+        pass
     try:
         summary["message_count"] = int(row["message_count"])
     except (IndexError, KeyError, TypeError, ValueError):
@@ -1543,7 +1896,7 @@ def _summary_from_row(row: sqlite3.Row) -> dict[str, Any]:
 def _fetch_conversation(conn: sqlite3.Connection, conversation_id: str, *, include_messages: bool = True) -> dict[str, Any] | None:
     row = conn.execute(
         """
-        SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary,
+        SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary, c.folder_id,
                (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
         FROM conversations c
         WHERE c.id = ?
@@ -1556,7 +1909,7 @@ def _fetch_conversation(conn: sqlite3.Connection, conversation_id: str, *, inclu
     if include_messages:
         message_rows = conn.execute(
             """
-            SELECT id, conversation_id, role, content, route, artifacts_json, created_at
+            SELECT id, conversation_id, role, content, search_text, route, artifacts_json, created_at
             FROM messages
             WHERE conversation_id = ?
             ORDER BY created_at ASC, rowid ASC
@@ -1585,17 +1938,18 @@ def _write_conversation_record(conn: sqlite3.Connection, item: ConversationUpser
     conn.execute("DELETE FROM conversation_tombstones WHERE id = ?", (conversation_id,))
     conn.execute(
         """
-        INSERT INTO conversations (id, title, pinned, tags_json, updated_at, created_at, route_summary)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO conversations (id, title, pinned, tags_json, updated_at, created_at, route_summary, folder_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             pinned = excluded.pinned,
             tags_json = excluded.tags_json,
             updated_at = excluded.updated_at,
             created_at = excluded.created_at,
-            route_summary = excluded.route_summary
+            route_summary = excluded.route_summary,
+            folder_id = excluded.folder_id
         """,
-        (conversation_id, item.title, 1 if item.pinned else 0, tags_json, updated_at, created_at, item.route_summary),
+        (conversation_id, item.title, 1 if item.pinned else 0, tags_json, updated_at, created_at, item.route_summary, item.folder_id or ""),
     )
     conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
     for message in item.messages:
@@ -1603,11 +1957,12 @@ def _write_conversation_record(conn: sqlite3.Connection, item: ConversationUpser
         artifacts_json = json.dumps(message.artifacts, ensure_ascii=False, separators=(",", ":"))
         conn.execute(
             """
-            INSERT INTO messages (id, conversation_id, role, content, route, artifacts_json, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO messages (id, conversation_id, role, content, search_text, route, artifacts_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (message.id, conversation_id, message.role, message.content, message.route or "", artifacts_json, message_created),
+            (message.id, conversation_id, message.role, message.content, message.search_text or "", message.route or "", artifacts_json, message_created),
         )
+    _refresh_conversation_fts(conn, conversation_id)
 
 
 def _history_like_pattern(value: str) -> str:
@@ -1619,47 +1974,97 @@ def _history_like_pattern(value: str) -> str:
 async def api_conversations_list(
     q: Annotated[str, Query(max_length=200)] = "",
     tag: Annotated[str, Query(max_length=64)] = "",
+    folder: Annotated[str, Query(max_length=CONVERSATION_FOLDER_MAX)] = "",
+    folder_id: Annotated[str, Query(max_length=CONVERSATION_FOLDER_MAX)] = "",
     pinned_only: bool = False,
     limit: Annotated[str, Query(description="Maximum conversations to return (integer 1-100).")] = "50",
 ) -> dict[str, Any]:
     parsed_limit = _parse_history_limit(limit)
     term = (q or "").strip()
     tag_term = (tag or "").strip()
-    where: list[str] = []
-    params: list[Any] = []
+    folder_term = (folder or folder_id or "").strip()
+    base_where: list[str] = []
+    base_params: list[Any] = []
     if pinned_only:
-        where.append("c.pinned = 1")
-    if term:
-        where.append(
-            "(LOWER(c.title) LIKE ? ESCAPE '\\' OR EXISTS ("
-            "SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND LOWER(m.content) LIKE ? ESCAPE '\\'))"
-        )
-        pattern = _history_like_pattern(term)
-        params.extend([pattern, pattern])
+        base_where.append("c.pinned = 1")
+    if folder_term:
+        base_where.append("c.folder_id = ?")
+        base_params.append(folder_term)
     if tag_term:
-        where.append("EXISTS (SELECT 1 FROM json_each(c.tags_json) j WHERE LOWER(CAST(j.value AS TEXT)) = LOWER(?))")
-        params.append(tag_term)
-    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+        base_where.append("EXISTS (SELECT 1 FROM json_each(c.tags_json) j WHERE LOWER(CAST(j.value AS TEXT)) = LOWER(?))")
+        base_params.append(tag_term)
+
+    tokens = _history_search_tokens(term) if term else []
+    engine = "like"
+    rows: list[sqlite3.Row] = []
+    total = 0
+    select_fields = (
+        "c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary, c.folder_id, "
+        "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count"
+    )
     with _HISTORY_DB_LOCK:
         conn = _history_connection()
         try:
-            total = int(conn.execute("SELECT COUNT(*) FROM conversations c" + where_sql, params).fetchone()[0])
-            rows = conn.execute(
-                """
-                SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary,
-                       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
-                FROM conversations c
-                """
-                + where_sql
-                + " ORDER BY c.pinned DESC, c.updated_at DESC, c.id ASC LIMIT ?",
-                [*params, parsed_limit],
-            ).fetchall()
+            if tokens:
+                match_query = _history_fts_match_query(tokens)
+                fts_where = ["conversation_fts MATCH ?"] + base_where
+                fts_where_sql = " WHERE " + " AND ".join(fts_where)
+                fts_params = [match_query, *base_params]
+                try:
+                    total = int(
+                        conn.execute(
+                            "SELECT COUNT(*) FROM conversation_fts JOIN conversations c ON c.id = conversation_fts.conversation_id"
+                            + fts_where_sql,
+                            fts_params,
+                        ).fetchone()[0]
+                    )
+                    rows = conn.execute(
+                        "SELECT "
+                        + select_fields
+                        + ", snippet(conversation_fts, 1, char(1), char(2), '…', 10) AS title_snippet"
+                        + ", snippet(conversation_fts, 2, char(1), char(2), '…', 10) AS tags_snippet"
+                        + ", snippet(conversation_fts, 3, char(1), char(2), '…', 18) AS content_snippet"
+                        + ", snippet(conversation_fts, 4, char(1), char(2), '…', 12) AS artifacts_snippet"
+                        + " FROM conversation_fts JOIN conversations c ON c.id = conversation_fts.conversation_id"
+                        + fts_where_sql
+                        + " ORDER BY c.pinned DESC, c.updated_at DESC, c.id ASC LIMIT ?",
+                        [*fts_params, parsed_limit],
+                    ).fetchall()
+                    engine = "fts5"
+                except sqlite3.OperationalError:
+                    engine = "like"
+            if engine == "like":
+                like_where = list(base_where)
+                like_params = list(base_params)
+                if term:
+                    like_where.append(
+                        "(LOWER(c.title) LIKE ? ESCAPE '\\' OR LOWER(c.tags_json) LIKE ? ESCAPE '\\' OR EXISTS ("
+                        "SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ("
+                        "LOWER(m.content) LIKE ? ESCAPE '\\' OR LOWER(m.search_text) LIKE ? ESCAPE '\\' "
+                        "OR LOWER(m.artifacts_json) LIKE ? ESCAPE '\\')))"
+                    )
+                    pattern = _history_like_pattern(term)
+                    like_params.extend([pattern, pattern, pattern, pattern, pattern])
+                like_where_sql = (" WHERE " + " AND ".join(like_where)) if like_where else ""
+                total = int(conn.execute("SELECT COUNT(*) FROM conversations c" + like_where_sql, like_params).fetchone()[0])
+                rows = conn.execute(
+                    "SELECT " + select_fields + " FROM conversations c" + like_where_sql
+                    + " ORDER BY c.pinned DESC, c.updated_at DESC, c.id ASC LIMIT ?",
+                    [*like_params, parsed_limit],
+                ).fetchall()
             tombstone_rows = conn.execute(
                 "SELECT id, deleted_at FROM conversation_tombstones ORDER BY deleted_at DESC, id ASC LIMIT 500"
             ).fetchall()
         finally:
             conn.close()
-    conversations = [_summary_from_row(row) for row in rows]
+    conversations: list[dict[str, Any]] = []
+    for row in rows:
+        summary = _summary_from_row(row)
+        if engine == "fts5":
+            summary["highlights"] = _fts_row_highlights(row)
+        else:
+            summary["highlights"] = []
+        conversations.append(summary)
     tombstones = [{"id": row["id"], "deleted_at": int(row["deleted_at"])} for row in tombstone_rows]
     return {
         "conversations": conversations,
@@ -1668,9 +2073,226 @@ async def api_conversations_list(
         "limit": parsed_limit,
         "q": term,
         "tag": tag_term,
+        "folder": folder_term,
         "pinned_only": pinned_only,
+        "search_engine": engine,
         "tombstones": tombstones,
     }
+
+
+def _path_folder_id(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned or len(cleaned) > FOLDER_ID_MAX or not FOLDER_ID_RE.fullmatch(cleaned):
+        raise HTTPException(status_code=422, detail="Folder id must be 1-64 letters, digits, dashes, or underscores.")
+    return cleaned
+
+
+def _folder_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "color": row["color"],
+        "icon": row["icon"],
+        "sort_order": int(row["sort_order"]),
+        "created_at": int(row["created_at"]),
+        "updated_at": int(row["updated_at"]),
+    }
+
+
+def _fetch_folder(conn: sqlite3.Connection, folder_id: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT id, name, color, icon, sort_order, created_at, updated_at FROM folders WHERE id = ?",
+        (folder_id,),
+    ).fetchone()
+    return _folder_from_row(row) if row is not None else None
+
+
+def _folder_payload(folder: dict[str, Any]) -> dict[str, Any]:
+    return {**folder, "folder": folder}
+
+
+def _next_folder_sort_order(conn: sqlite3.Connection) -> int:
+    value = conn.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folders").fetchone()[0]
+    return min(FOLDER_SORT_MAX, max(0, int(value)))
+
+
+def _new_folder_id(conn: sqlite3.Connection) -> str:
+    for _ in range(8):
+        candidate = "folder-" + uuid.uuid4().hex[:10]
+        if conn.execute("SELECT 1 FROM folders WHERE id = ?", (candidate,)).fetchone() is None:
+            return candidate
+    return "folder-" + uuid.uuid4().hex
+
+
+@app.get("/api/folders")
+async def api_folders_list() -> dict[str, Any]:
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            rows = conn.execute(
+                "SELECT id, name, color, icon, sort_order, created_at, updated_at "
+                "FROM folders ORDER BY sort_order ASC, name COLLATE NOCASE ASC, id ASC"
+            ).fetchall()
+        finally:
+            conn.close()
+    folders = [_folder_from_row(row) for row in rows]
+    return {"folders": folders, "count": len(folders)}
+
+
+@app.post("/api/folders")
+async def api_folder_create(req: FolderCreate) -> dict[str, Any]:
+    if req.id is not None:
+        folder_id = _valid_folder_id(req.id)
+    else:
+        folder_id = ""
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if folder_id:
+                if conn.execute("SELECT 1 FROM folders WHERE id = ?", (folder_id,)).fetchone() is not None:
+                    conn.rollback()
+                    raise HTTPException(status_code=409, detail="Folder id already exists.")
+            else:
+                folder_id = _new_folder_id(conn)
+            sort_order = req.sort_order if req.sort_order is not None else _next_folder_sort_order(conn)
+            now = _history_now_ms()
+            conn.execute(
+                "INSERT INTO folders (id, name, color, icon, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (folder_id, req.name, req.color, req.icon, sort_order, now, now),
+            )
+            conn.commit()
+            folder = _fetch_folder(conn, folder_id)
+        except HTTPException:
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    if folder is None:
+        raise HTTPException(status_code=500, detail="Could not save folder.")
+    return _folder_payload(folder)
+
+
+@app.put("/api/folders/{folder_id}")
+async def api_folder_put(folder_id: str, req: FolderUpsert) -> dict[str, Any]:
+    fid = _path_folder_id(folder_id)
+    if req.id is not None and req.id != fid:
+        raise HTTPException(status_code=422, detail="Folder id in body must match the URL.")
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = _fetch_folder(conn, fid)
+            sort_order = req.sort_order
+            if sort_order is None:
+                sort_order = existing["sort_order"] if existing is not None else _next_folder_sort_order(conn)
+            now = _history_now_ms()
+            created_at = existing["created_at"] if existing is not None else now
+            updated_at = max(now, (existing["updated_at"] + 1) if existing is not None else now)
+            conn.execute(
+                """
+                INSERT INTO folders (id, name, color, icon, sort_order, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    color = excluded.color,
+                    icon = excluded.icon,
+                    sort_order = excluded.sort_order,
+                    updated_at = excluded.updated_at
+                """,
+                (fid, req.name, req.color, req.icon, sort_order, created_at, updated_at),
+            )
+            conn.commit()
+            folder = _fetch_folder(conn, fid)
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    if folder is None:
+        raise HTTPException(status_code=500, detail="Could not save folder.")
+    return _folder_payload(folder)
+
+
+@app.patch("/api/folders/{folder_id}")
+async def api_folder_patch(folder_id: str, req: FolderPatch) -> dict[str, Any]:
+    fid = _path_folder_id(folder_id)
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT id, name, color, icon, sort_order, created_at, updated_at FROM folders WHERE id = ?",
+                (fid,),
+            ).fetchone()
+            if row is None:
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="Folder not found.")
+            name = req.name if req.name is not None else row["name"]
+            color = req.color if req.color is not None else row["color"]
+            icon = req.icon if req.icon is not None else row["icon"]
+            sort_order = req.sort_order if req.sort_order is not None else int(row["sort_order"])
+            updated_at = max(_history_now_ms(), int(row["updated_at"]) + 1)
+            conn.execute(
+                "UPDATE folders SET name = ?, color = ?, icon = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+                (name, color, icon, sort_order, updated_at, fid),
+            )
+            conn.commit()
+            folder = _fetch_folder(conn, fid)
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    if folder is None:
+        raise HTTPException(status_code=404, detail="Folder not found.")
+    return _folder_payload(folder)
+
+
+@app.delete("/api/folders/{folder_id}")
+async def api_folder_delete(folder_id: str) -> dict[str, Any]:
+    fid = _path_folder_id(folder_id)
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT id FROM folders WHERE id = ?", (fid,)).fetchone()
+            if row is None:
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="Folder not found.")
+            now = _history_now_ms()
+            moved = conn.execute(
+                "UPDATE conversations SET folder_id = '', updated_at = MAX(updated_at + 1, ?) WHERE folder_id = ?",
+                (now, fid),
+            ).rowcount
+            conn.execute("DELETE FROM folders WHERE id = ?", (fid,))
+            conn.commit()
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    return {"deleted": True, "id": fid, "moved_conversations": int(moved or 0)}
 
 
 @app.get("/api/conversations/{conversation_id}")
@@ -1720,7 +2342,7 @@ async def api_conversation_patch(conversation_id: str, req: ConversationPatch) -
         try:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
-                "SELECT title, pinned, tags_json, updated_at FROM conversations WHERE id = ?",
+                "SELECT title, pinned, tags_json, folder_id, updated_at FROM conversations WHERE id = ?",
                 (conv_id,),
             ).fetchone()
             if row is None:
@@ -1732,11 +2354,13 @@ async def api_conversation_patch(conversation_id: str, req: ConversationPatch) -
                 tags_json = json.dumps(_valid_conversation_tags(list(req.tags)), ensure_ascii=False, separators=(",", ":"))
             else:
                 tags_json = row["tags_json"]
+            folder_id = req.folder_id if req.folder_id is not None else row["folder_id"]
             updated_at = max(_history_now_ms(), int(row["updated_at"]) + 1)
             conn.execute(
-                "UPDATE conversations SET title = ?, pinned = ?, tags_json = ?, updated_at = ? WHERE id = ?",
-                (title, pinned, tags_json, updated_at, conv_id),
+                "UPDATE conversations SET title = ?, pinned = ?, tags_json = ?, folder_id = ?, updated_at = ? WHERE id = ?",
+                (title, pinned, tags_json, folder_id or "", updated_at, conv_id),
             )
+            _refresh_conversation_fts(conn, conv_id)
             conn.commit()
             conversation = _fetch_conversation(conn, conv_id, include_messages=True)
         except HTTPException:
@@ -1769,6 +2393,7 @@ async def api_conversation_delete(conversation_id: str) -> dict[str, Any]:
             deleted_at = max(_history_now_ms(), int(row["updated_at"]) + 1)
             conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conv_id,))
             conn.execute("DELETE FROM conversations WHERE id = ?", (conv_id,))
+            _refresh_conversation_fts(conn, conv_id)
             conn.execute(
                 """
                 INSERT INTO conversation_tombstones (id, deleted_at)
@@ -1790,6 +2415,170 @@ async def api_conversation_delete(conversation_id: str) -> dict[str, Any]:
         finally:
             conn.close()
     return {"deleted": True, "id": conv_id}
+
+
+_AUTO_TITLE_FILLER_RE = re.compile(
+    r"^(?:(?:please|can you|could you|would you|help me|i need to|i want to|how do i|what is|tell me|show me|give me)\s+)+",
+    re.IGNORECASE,
+)
+_AUTO_TITLE_WORD_RE = re.compile(r"[^\W_]+(?:['’\-][^\W_]+)*", re.UNICODE)
+_AUTO_TITLE_STOPWORDS = frozenset(
+    {
+        "a", "about", "after", "along", "an", "and", "are", "as", "at", "be", "before", "been", "by",
+        "can", "could", "did", "do", "does", "for", "from", "how", "i", "in", "into", "is", "it", "its",
+        "let", "me", "my", "need", "of", "on", "or", "our", "over", "please", "should", "that", "the",
+        "these", "this", "those", "to", "us", "want", "was", "we", "were", "what", "when", "where",
+        "which", "who", "why", "will", "with", "would", "you", "your",
+    }
+)
+_AUTO_ROUTE_TAG_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("3d-printing", ("3d", "cad", "model", "stl")),
+    ("slides", ("pptx", "slide", "slides", "deck")),
+    ("study", ("study",)),
+    ("website", ("web", "site", "website")),
+    ("research", ("research", "brief")),
+    ("coding", ("python", "code")),
+)
+_AUTO_KEYWORD_TAG_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("3d-printing", ("3d print", "3d printing", "3d-print", "3d-printing", "stl", "openscad", "cad", "filament", "printer", "nozzle", "extruder")),
+    ("coding", ("python", "javascript", "typescript", "function", "bug", "api", "sql", "react", "git", "script", "compile", "codebase", "algorithm")),
+    ("website", ("website", "landing page", "web page", "web design", "responsive", "html", "css")),
+    ("slides", ("slide", "slides", "presentation", "deck", "pptx", "powerpoint")),
+    ("study", ("study", "flashcard", "flashcards", "quiz", "exam", "revision", "homework", "lecture")),
+    ("school", ("school", "class", "course", "math", "physics", "chemistry", "biology", "essay", "thesis", "notes")),
+    ("research", ("research", "sources", "cite", "compare", "brief", "investigate")),
+    ("personal", ("recipe", "travel", "workout", "health", "budget", "journal", "gift", "weekend", "menu")),
+)
+
+
+def _auto_title_from_text(text: str) -> str:
+    source = str(text or "")
+    source = re.sub(r"```.*?```", " ", source, flags=re.S)
+    source = re.sub(r"`[^`]*`", " ", source)
+    source = re.sub(r"https?://\S+", " ", source)
+    source = re.sub(r"^\s*/[A-Za-z0-9]+\s*", "", source)
+    source = re.sub(r"\s+", " ", source).strip()
+    source = _AUTO_TITLE_FILLER_RE.sub("", source).strip()
+    words = [match.group(0) for match in _AUTO_TITLE_WORD_RE.finditer(source)]
+    picked = [word for word in words if word.lower() not in _AUTO_TITLE_STOPWORDS][:6]
+    if not picked:
+        picked = words[:4]
+    if not picked:
+        return "Untitled chat"
+    rendered: list[str] = []
+    for word in picked:
+        if any(char.isupper() for char in word[1:]) or (len(word) >= 2 and word.isupper()):
+            rendered.append(word)
+        else:
+            rendered.append(word[:1].upper() + word[1:])
+    title = " ".join(rendered)
+    if len(title) > 64:
+        title = title[:63].rstrip() + "…"
+    return title
+
+
+def _auto_title_for_messages(messages: list[dict[str, Any]], fallback_title: str = "") -> str:
+    for message in messages:
+        if str(message.get("role") or "") == "user" and str(message.get("content") or "").strip():
+            return _auto_title_from_text(str(message["content"]))
+    if fallback_title and fallback_title.strip().lower() not in {"new chat", "untitled chat", "untitled"}:
+        return _auto_title_from_text(fallback_title)
+    return "Untitled chat"
+
+
+def _auto_phrase_in(text: str, phrase: str) -> bool:
+    return re.search(r"(?<![a-z0-9])" + re.escape(phrase.lower()) + r"(?![a-z0-9])", text) is not None
+
+
+def _auto_tags_for_messages(messages: list[dict[str, Any]], route_summary: str = "", title: str = "") -> list[str]:
+    pieces: list[str] = [str(title or ""), str(route_summary or "")]
+    for message in messages:
+        content = str(message.get("content") or "")
+        if content:
+            pieces.append(content)
+        search_text = str(message.get("search_text") or "")
+        if search_text and search_text != content:
+            pieces.append(search_text)
+        artifact_text = _artifact_names_text(message.get("artifacts") or [])
+        if artifact_text:
+            pieces.append(artifact_text)
+    haystack = " ".join(pieces).lower()
+    route_text = str(route_summary or "").lower()
+    tags: list[str] = []
+
+    def add(tag: str) -> None:
+        if tag not in tags:
+            tags.append(tag)
+
+    for tag, phrases in _AUTO_ROUTE_TAG_RULES:
+        if any(_auto_phrase_in(route_text, phrase) for phrase in phrases):
+            add(tag)
+    for tag, phrases in _AUTO_KEYWORD_TAG_RULES:
+        if any(_auto_phrase_in(haystack, phrase) for phrase in phrases):
+            add(tag)
+    if not tags:
+        add("general")
+    return tags[:5]
+
+
+@app.post("/api/conversations/{conversation_id}/auto-organize")
+async def api_conversation_auto_organize(conversation_id: str) -> dict[str, Any]:
+    conv_id = _path_conversation_id(conversation_id)
+    auto_title = ""
+    auto_tags: list[str] = []
+    conversation: dict[str, Any] | None = None
+    with _HISTORY_DB_LOCK:
+        conn = _history_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT id, title, route_summary, updated_at FROM conversations WHERE id = ?",
+                (conv_id,),
+            ).fetchone()
+            if existing is None:
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            message_rows = conn.execute(
+                "SELECT role, content, search_text, artifacts_json FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC",
+                (conv_id,),
+            ).fetchall()
+            if not message_rows:
+                conn.rollback()
+                raise HTTPException(status_code=422, detail="Conversation has no messages to organize.")
+            messages = [
+                {
+                    "role": row["role"],
+                    "content": row["content"],
+                    "search_text": row["search_text"],
+                    "artifacts": _history_json_list(row["artifacts_json"]),
+                }
+                for row in message_rows
+            ]
+            auto_title = _auto_title_for_messages(messages, str(existing["title"] or ""))
+            auto_tags = _auto_tags_for_messages(messages, str(existing["route_summary"] or ""), str(existing["title"] or ""))
+            tags_json = json.dumps(_valid_conversation_tags(auto_tags), ensure_ascii=False, separators=(",", ":"))
+            updated_at = max(_history_now_ms(), int(existing["updated_at"]) + 1)
+            conn.execute(
+                "UPDATE conversations SET title = ?, tags_json = ?, updated_at = ? WHERE id = ?",
+                (auto_title, tags_json, updated_at, conv_id),
+            )
+            _refresh_conversation_fts(conn, conv_id)
+            conn.commit()
+            conversation = _fetch_conversation(conn, conv_id, include_messages=True)
+        except HTTPException:
+            try:
+                conn.rollback()
+            except sqlite3.Error:
+                pass
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {**_single_conversation_payload(conversation), "auto": {"title": auto_title, "tags": auto_tags}}
 
 
 @app.post("/api/conversations/sync")
@@ -1830,7 +2619,7 @@ async def api_conversations_sync(payload: list[ConversationSyncItem]) -> dict[st
             conn.commit()
             rows = conn.execute(
                 """
-                SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary,
+                SELECT c.id, c.title, c.pinned, c.tags_json, c.updated_at, c.created_at, c.route_summary, c.folder_id,
                        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
                 FROM conversations c
                 ORDER BY c.pinned DESC, c.updated_at DESC, c.id ASC

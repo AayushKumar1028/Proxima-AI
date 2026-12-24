@@ -405,6 +405,86 @@ test("other persona styles use their own completion alerts", () => {
   }
 });
 
+test("curly apostrophes in natural triggers still resolve the transcript goal", () => {
+  const curly = "Hey Prox, you have 30 minutes—build it and let me know when you’re done.";
+  const parsed = Mission.parseMissionBrief(curly, { transcript: CAD_TRANSCRIPT });
+  assert.equal(parsed.trigger, true);
+  assert.equal(parsed.usedTranscript, true);
+  assert.match(parsed.goal, /bracket/i);
+  assert.equal(parsed.budgetMinutes, 30);
+  assert.deepEqual(parsed.allowedTools, ["cad"]);
+
+  const explicit = Mission.parseMissionBrief(
+    "Hey Prox, you have 15 minutes—build a landing page for a bakery and let me know when you’re done.",
+  );
+  assert.equal(explicit.goal, "build a landing page for a bakery");
+  assert.deepEqual(explicit.allowedTools, ["web"]);
+});
+
+test("blocked mission tools are flagged instead of silently routing to another tool", () => {
+  const parsed = Mission.parseMissionBrief("write a project proposal", {
+    allowedTools: ["cad", "pptx", "web"],
+  });
+  assert.deepEqual(parsed.detectedTools, ["docs"]);
+  assert.deepEqual(Mission.disallowedMissionTools(parsed), ["docs"]);
+
+  const allowed = Mission.parseMissionBrief("write a project proposal and build a bracket", {
+    allowedTools: ["cad", "pptx", "web"],
+  });
+  assert.deepEqual(Mission.disallowedMissionTools(allowed), []);
+
+  const matched = Mission.parseMissionBrief("write a project proposal", { allowedTools: ["docs", "web"] });
+  assert.deepEqual(Mission.disallowedMissionTools(matched), []);
+});
+
+test("self-tests reject failure prose and prose-only outputs, then pass with real build evidence", () => {
+  function run(tool, goal, text, artifacts = []) {
+    const mission = Mission.createMission({ goal, allowedTools: [tool] }, { now: 1000 });
+    Mission.recordOutput(mission, { stage: "build", tool, text, artifacts, createdAt: 1100 });
+    return Mission.runMissionSelfTest(mission).find((check) => check.tool === tool);
+  }
+
+  const cadFailure = run(
+    "cad",
+    "Build a 3D printable bracket in OpenSCAD",
+    "Hello, I could not finish the bracket, sorry about that!",
+  );
+  assert.equal(cadFailure.passed, false);
+  assert.match(cadFailure.detail, /failure/i);
+  const cadSource = run(
+    "cad",
+    "Build a 3D printable bracket in OpenSCAD",
+    "```scad\nmodule bracket() { cube([20, 10, 5]); }\n```",
+  );
+  assert.equal(cadSource.passed, true);
+
+  const webProse = run("web", "Build a landing page", "Here is a nice description of a bakery landing page with warm colors.");
+  assert.equal(webProse.passed, false);
+  const webHtml = run("web", "Build a landing page", "<!DOCTYPE html><html><body><h1>Bakery</h1></body></html>");
+  assert.equal(webHtml.passed, true);
+
+  const pptxProse = run("pptx", "Build a slide deck", "This presentation talks about solar power and why it matters for the future.");
+  assert.equal(pptxProse.passed, false);
+  const pptxOutline = run(
+    "pptx",
+    "Build a slide deck",
+    "## Slide 1: Solar Power\n- Sunlight is abundant.\n## Slide 2: Benefits\n- Lower bills and cleaner air.",
+  );
+  assert.equal(pptxOutline.passed, true);
+
+  const codeProse = run("code", "Write a script", "Here are notes about the script you should write for the project.");
+  assert.equal(codeProse.passed, false);
+  const codeFence = run(
+    "code",
+    "Write a script",
+    "### app.js\n```js\nfunction add(a, b) { return a + b; }\nconsole.log(add(2, 3));\n```",
+  );
+  assert.equal(codeFence.passed, true);
+
+  const docsFailure = run("docs", "Write a proposal", "Sorry, I could not finish the proposal for you today.");
+  assert.equal(docsFailure.passed, false);
+});
+
 /* ---- Host contracts ------------------------------------------------------ */
 
 test("desktop shell exposes Voice & Persona settings and Mission Mode controls", () => {

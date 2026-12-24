@@ -47,7 +47,7 @@
       shortLabel: 'Code',
       command: '/chat',
       keywords: ['code', 'repo', 'repository', 'github', 'script', 'function', 'refactor', 'bug', 'debug', 'pull request', 'commit'],
-      buildInstruction: 'Write the complete working code or repository changes. Name every file, include setup and run steps, and add a short self-test.',
+      buildInstruction: 'Write the complete working code or repository changes. Present every file as its own fenced code block with a heading naming the file path (for example ### src/app.js), include setup and run steps, and add a short self-test.',
       keywordsRegex: /\b(code|coding|repo|repository|github|script|function|refactor|debug|bug|pull request|commit|api client|webhook|algorithm)\b/i
     },
     {
@@ -428,6 +428,10 @@
 
   /* ---- Time budget + trigger parsing -------------------------------------- */
 
+  function normalizeApostrophes(text) {
+    return String(text == null ? '' : text).replace(/[\u2018\u2019\u02BC]/g, "'");
+  }
+
   var MINUTES_RE = /\b(\d{1,3})\s*[- ]?\s*(minutes?|mins?|min|m)\b/i;
   var HOURS_RE = /\b(\d+(?:\.\d+)?)\s*[- ]?\s*(hours?|hrs?|hr|h)\b/i;
 
@@ -457,7 +461,7 @@
   }
 
   function isMissionTrigger(text) {
-    var raw = String(text == null ? '' : text).trim();
+    var raw = normalizeApostrophes(String(text == null ? '' : text)).trim();
     if (!raw) return false;
     if (/^\/mission\b/i.test(raw)) return true;
     if (/\bautonomous mission\b/i.test(raw)) return true;
@@ -475,7 +479,7 @@
   }
 
   function stripMissionTrigger(text) {
-    var raw = String(text == null ? '' : text);
+    var raw = normalizeApostrophes(String(text == null ? '' : text));
     var stripped = raw
       .replace(/^\s*\/mission(?:\s+\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|m|hours?|hrs?|hr|h))?\b/i, ' ')
       .replace(/\bhey,?\s+prox\b[,.!?]?/gi, ' ')
@@ -501,7 +505,7 @@
   }
 
   function isReferentialGoal(text) {
-    var stripped = cleanText(text).replace(/^[\s,;:.!?—–-]+|[\s,;:.!?—–-]+$/g, '');
+    var stripped = cleanText(normalizeApostrophes(text)).replace(/^[\s,;:.!?—–-]+|[\s,;:.!?—–-]+$/g, '');
     if (!stripped) return true;
     if (/^(?:build|make|create|do|finish|handle|complete|prepare|work on|take care of)$/i.test(stripped)) return true;
     if (/^(?:(?:please\s+)?(?:can you\s+|could you\s+)?(?:build|make|create|do|finish|handle|complete|prepare|work on|take care of)\s+)?(?:it|that|this|them|those|these)(?:\s+(?:for me|please|and[\s\S]*))?[\s.!?,]*$/i.test(stripped)) return true;
@@ -814,6 +818,14 @@
     return [allowed[0]];
   }
 
+  function disallowedMissionTools(parsed) {
+    var detected = sanitizeToolIds(parsed && parsed.detectedTools);
+    var allowed = sanitizeToolIds(parsed && parsed.allowedTools);
+    if (!detected.length) return [];
+    var usable = detected.filter(function (id) { return allowed.indexOf(id) !== -1; });
+    return usable.length ? [] : detected;
+  }
+
   function createMissionPlan(mission) {
     var targets = selectBuildTargets(mission.goal, mission.allowedTools);
     var deliverables = targets.map(function (toolId) {
@@ -1066,6 +1078,11 @@
     });
   }
 
+  function outputLooksFailed(text) {
+    var lower = normalizeApostrophes(String(text == null ? '' : text)).toLowerCase();
+    return /\b(?:i(?:'m| am)?\s+sorry|sorry\s*[,.!]|i\s+(?:could not|cannot|can't|was unable)|unable to\s+(?:complete|finish|build|create|generate|compile)|could(?: not|n't)\s+(?:finish|complete|build|create|generate|compile)|failed to\s+(?:build|create|generate|compile)|not able to\s+(?:finish|complete|build|create))\b/i.test(lower);
+  }
+
   function runMissionSelfTest(mission) {
     var checks = [];
     var targets = mission && mission.plan && Array.isArray(mission.plan.targets) && mission.plan.targets.length
@@ -1105,40 +1122,52 @@
       }
       var text = String(output.text || '');
       var lower = text.toLowerCase();
+      var compact = cleanText(text);
       var artifacts = output.artifacts || [];
-      var substantial = cleanText(text).length >= 20;
+      var failure = outputLooksFailed(text);
       var passed = false;
       var detail = '';
       if (toolId === 'cad') {
         var cadArtifact = hasExtension(artifacts, ['.stl', '.scad']);
-        var cadText = /openscad|\bscad\b|\.stl\b|\bcompiled\b|\bmodule\s+[a-z_]\w*|\bcube\s*\(|\bcylinder\s*\(|\blinear_extrude\s*\(|\bdifference\s*\(/.test(lower);
-        passed = cadArtifact || cadText || substantial;
+        var cadSource = /(?:^|\n)\s*module\s+[a-z_]\w*\s*\(|\b(?:cube|cylinder|sphere|polyhedron|linear_extrude|rotate_extrude|difference|union|intersection|translate|rotate|scale|hull|minkowski|offset)\s*\(|\b(?:include|use)\s*<[^>]+>|\$fn\s*=/i.test(text);
+        var cadCompileSummary = /\b[a-z0-9._-]+\.(?:stl|scad)\b/i.test(text) && /\b(?:compiled|generated|exported|saved|built|created|ready|triangles?|manifold|watertight)\b/i.test(text);
+        passed = cadArtifact || (!failure && compact.length >= 12 && (cadSource || cadCompileSummary));
         detail = passed
-          ? (cadArtifact ? 'STL or SCAD artifact is ready.' : 'CAD source or compile summary is ready.')
-          : 'No compile-ready CAD output yet.';
+          ? (cadArtifact ? 'STL or SCAD artifact is ready.' : (cadSource ? 'OpenSCAD source is ready.' : 'CAD compile summary is ready.'))
+          : (failure ? 'CAD output reported a failure; a working model is needed.' : 'No compile-ready CAD source, STL artifact, or compile summary yet.');
       } else if (toolId === 'pptx') {
         var pptxArtifact = hasExtension(artifacts, ['.pptx']);
-        var pptxText = /\.pptx\b|\bslide deck\b|\bpresentation\b|\bslides?\b/.test(lower);
-        passed = pptxArtifact || pptxText || (substantial && text.trim().length >= 40);
+        var slideMarkers = (text.match(/(?:^|\n)\s*(?:#{1,4}\s*)?(?:slide|section)\s*\d+\b/gi) || []).length;
+        var headingMarkers = (text.match(/(?:^|\n)\s*#{1,4}\s+\S/g) || []).length;
+        var separators = (text.match(/(?:^|\n)\s*---+\s*(?:\n|$)/g) || []).length;
+        var mentionsSlides = /\.pptx\b|\bslide deck\b|\bpresentation\b|\bslides?\b/i.test(text);
+        var deckStructure = slideMarkers >= 2 || separators >= 2 || (headingMarkers >= 2 && mentionsSlides);
+        passed = pptxArtifact || (!failure && compact.length >= 40 && deckStructure);
         detail = passed
-          ? (pptxArtifact ? 'PPTX artifact is ready.' : 'Slide deck content is ready.')
-          : 'No slide deck output yet.';
+          ? (pptxArtifact ? 'PPTX artifact is ready.' : 'Slide deck outline is ready for review.')
+          : (failure ? 'Slide output reported a failure; a working deck is needed.' : 'No PPTX artifact or slide-by-slide deck outline yet.');
       } else if (toolId === 'web') {
-        var webArtifact = hasExtension(artifacts, ['.html', '.zip']);
-        var webText = /<!doctype html|<html[\s>]|<\/html>/.test(lower);
-        passed = webArtifact || webText || substantial;
+        var webArtifact = hasExtension(artifacts, ['.html', '.htm', '.zip']);
+        var webTags = (lower.match(/<(?:section|header|nav|main|div|article|h1|h2|style|script)\b/g) || []).length;
+        var webDoc = /<!doctype\s+html|<html[\s>]|<body[\s>]|<main[\s>]/.test(lower) || (webTags >= 2 && /<\/[a-z][^>]*>/.test(lower));
+        passed = webArtifact || (!failure && compact.length >= 30 && webDoc);
         detail = passed
-          ? (webArtifact ? 'Website artifact is ready.' : 'Website draft is ready.')
-          : 'No website output yet.';
+          ? (webArtifact ? 'Website artifact is ready.' : 'Website HTML is ready for review.')
+          : (failure ? 'Web output reported a failure; a working page is needed.' : 'No HTML artifact or complete page markup yet.');
       } else if (toolId === 'code') {
-        var codeArtifact = hasExtension(artifacts, ['.py', '.js', '.mjs', '.ts', '.tsx', '.json', '.zip', '.md']);
-        var codeText = /```/.test(text);
-        passed = codeArtifact || codeText || substantial;
-        detail = passed ? 'Code output is ready.' : 'No code output yet.';
+        var codeArtifact = hasExtension(artifacts, ['.py', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.json', '.sh', '.rs', '.go', '.java', '.c', '.cpp', '.h', '.cs', '.rb', '.php', '.sql', '.yaml', '.yml', '.html', '.css', '.zip']);
+        var codeBlocks = (text.match(/```[\s\S]*?```/g) || []).filter(function (block) { return compactBlock(block).length >= 20; });
+        passed = codeArtifact || (!failure && codeBlocks.length > 0);
+        detail = passed
+          ? (codeArtifact ? 'Code artifact is ready.' : 'Fenced code output is ready for review.')
+          : (failure ? 'Code output reported a failure; working code is needed.' : 'No code artifact or fenced code file yet.');
       } else {
-        var docsArtifact = hasExtension(artifacts, ['.md', '.txt', '.pdf', '.docx', '.pptx']);
-        passed = docsArtifact || substantial;
-        detail = passed ? 'Document output is ready.' : 'No document output yet.';
+        var docsArtifact = hasExtension(artifacts, ['.md', '.txt', '.pdf', '.docx', '.rtf']);
+        var docsWords = (compact.match(/\b\w+\b/g) || []).length;
+        passed = docsArtifact || (!failure && compact.length >= 20 && docsWords >= 4);
+        detail = passed
+          ? (docsArtifact ? 'Document artifact is ready.' : 'Document output is ready.')
+          : (failure ? 'Document output reported a failure; finished copy is needed.' : 'No finished document output yet.');
       }
       checks.push({
         id: toolId + '-self-test',
@@ -1149,6 +1178,10 @@
       });
     });
     return checks;
+  }
+
+  function compactBlock(block) {
+    return String(block || '').replace(/```[a-z0-9_-]*/gi, '').trim();
   }
 
   function buildMissionPrompt(mission, stage, toolId, options) {
@@ -2250,6 +2283,12 @@
         if (els.brief) els.brief.focus();
         return;
       }
+      var blockedTools = disallowedMissionTools(parsed);
+      if (blockedTools.length) {
+        setSetupStatus('This brief needs ' + blockedTools.map(toolLabel).join(', ') + ', which is not in Allowed tools. Enable ' + (blockedTools.length === 1 ? 'it' : 'them') + ' or change the brief.', 'error');
+        if (els.brief) els.brief.focus();
+        return;
+      }
       if (!touched.budget) setBudgetSelect(parsed.budgetMinutes);
       if (!touched.tools) setSelectedTools(parsed.allowedTools);
       activeMission = null;
@@ -2577,6 +2616,7 @@
     getTimeBudgetStatus: getBudgetStatus,
     shouldStopForBudget: shouldStopForBudget,
     selectBuildTargets: selectBuildTargets,
+    disallowedMissionTools: disallowedMissionTools,
     createMissionPlan: createMissionPlan,
     buildMissionPlan: createMissionPlan,
     createMission: createMission,

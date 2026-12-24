@@ -30,6 +30,13 @@ import {
   parseStlBytes,
   validateScadSource,
 } from "../../web/js/local-stl.js";
+import {
+  PRINT_CHECK_LIMITS,
+  analyzeStl,
+  exportBinaryStl,
+  resolveScale,
+  transformAnalysis,
+} from "../../web/js/stl-inspector.js";
 import OpenScadWorker from "./workers/openscad-worker.js?worker";
 import {
   buildDebugReport,
@@ -181,7 +188,7 @@ const state = {
   wizardStep: 1,
   chat: { messages: [], busy: false, attachments: [], attachmentSeq: 0 },
   pptx: { last: null, busy: false },
-  model: { busy: false, controller: null, cachedSource: "", cachedBytes: null, cachedInfo: null, viewer: null },
+  model: { busy: false, controller: null, cachedSource: "", cachedBytes: null, cachedInfo: null, viewer: null, checker: null, fileName: "" },
   update: {
     available: null,
     currentVersion: APP_VERSION_FALLBACK,
@@ -449,7 +456,9 @@ const DOM_IDS = {
   modelViewerStage: "model-viewer-stage",
   modelViewerReset: "model-viewer-reset",
   modelViewerWire: "model-viewer-wire",
+  modelViewerMaterial: "model-viewer-material",
   modelViewerMeta: "model-viewer-meta",
+  modelChecker: "model-checker",
   modelLocalResult: "model-local-result",
   modelStatus: "model-status",
   modelResult: "model-result",
@@ -4521,28 +4530,83 @@ async function loadThree() {
   return threePromise;
 }
 
-async function createStlViewer(container, bytes) {
+const DESKTOP_STL_APPEARANCES = [
+  {
+    name: "Clay",
+    color: 0xd97757,
+    wireColor: 0xf0a07e,
+    roughness: 0.52,
+    metalness: 0.18,
+    keyColor: 0xffffff,
+    keyIntensity: 2.1,
+    fillColor: 0xffd9c7,
+    fillIntensity: 0.85,
+    rimColor: 0x9fb4d8,
+    rimIntensity: 0.35,
+    ambientIntensity: 1.15,
+  },
+  {
+    name: "Metal",
+    color: 0xd7dde5,
+    wireColor: 0xf2c14e,
+    roughness: 0.24,
+    metalness: 0.92,
+    keyColor: 0xffffff,
+    keyIntensity: 2.8,
+    fillColor: 0x9fc3f0,
+    fillIntensity: 0.9,
+    rimColor: 0xffd7b8,
+    rimIntensity: 0.55,
+    ambientIntensity: 0.7,
+  },
+  {
+    name: "Matte",
+    color: 0x8fbf9f,
+    wireColor: 0xe8f5ee,
+    roughness: 0.94,
+    metalness: 0,
+    keyColor: 0xfaf6ec,
+    keyIntensity: 1.7,
+    fillColor: 0xd8e4dc,
+    fillIntensity: 0.85,
+    rimColor: 0xffe8d6,
+    rimIntensity: 0.25,
+    ambientIntensity: 1.25,
+  },
+];
+
+async function createStlViewer(container, bytes, options = {}) {
   const { THREE, OrbitControls, STLLoader } = await loadThree();
   container.replaceChildren();
   const width = Math.max(container.clientWidth || 0, 320);
   const height = Math.max(container.clientHeight || 0, 260);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  // Cap the drawing buffer at 2x device pixels so orbit frames stay fast on high-DPI screens.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(width, height);
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
   renderer.domElement.style.display = "block";
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute(
+    "aria-label",
+    `Interactive 3D preview of ${options.fileName || "STL model"}. Drag to orbit, right-drag or arrow keys to pan, scroll to zoom.`,
+  );
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100000);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+  const ambientLight = new THREE.AmbientLight(0xffffff, 1.15);
+  scene.add(ambientLight);
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
   keyLight.position.set(120, 180, 160);
   scene.add(keyLight);
   const fillLight = new THREE.DirectionalLight(0xffd9c7, 0.85);
   fillLight.position.set(-140, 80, -120);
   scene.add(fillLight);
+  const rimLight = new THREE.DirectionalLight(0x9fb4d8, 0.35);
+  rimLight.position.set(-120, 130, -160);
+  scene.add(rimLight);
 
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const geometry = new STLLoader().parse(buffer);
@@ -4551,8 +4615,8 @@ async function createStlViewer(container, bytes) {
   const size = new THREE.Vector3();
   if (geometry.boundingBox) geometry.boundingBox.getSize(size);
   geometry.center();
-  const radius = Math.max(size.x, size.y, size.z, 1);
-  const vertical = Math.max(size.z, 1);
+  const baseRadius = Math.max(size.x, size.y, size.z, 1);
+  const baseVertical = Math.max(size.z, 1);
 
   const material = new THREE.MeshStandardMaterial({
     color: 0xd97757,
@@ -4564,26 +4628,94 @@ async function createStlViewer(container, bytes) {
   mesh.rotation.x = -Math.PI / 2;
   scene.add(mesh);
 
-  const grid = new THREE.GridHelper(radius * 5, 20, 0x4a453f, 0x2a2724);
-  grid.position.y = -vertical / 2;
+  const grid = new THREE.GridHelper(baseRadius * 5, 20, 0x4a453f, 0x2a2724);
+  grid.position.y = -baseVertical / 2;
   scene.add(grid);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.enablePan = false;
-  controls.minDistance = radius * 0.45;
-  controls.maxDistance = radius * 8;
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
+  controls.minDistance = baseRadius * 0.45;
+  controls.maxDistance = baseRadius * 8;
+  if (typeof controls.listenToKeyEvents === "function") controls.listenToKeyEvents(renderer.domElement);
+
+  let appearanceIndex = 0;
+  let wireframe = false;
+  let modelScale = 1;
+  let running = true;
+  let inView = true;
+  let frame = 0;
+
+  function isPaused() {
+    return !running || !!document.hidden || !inView;
+  }
+
+  function renderNow() {
+    if (isPaused()) return;
+    try {
+      controls.update();
+      renderer.render(scene, camera);
+    } catch {
+      /* renderer may be gone during teardown */
+    }
+  }
+
+  function wakeLoop() {
+    if (frame || isPaused()) return;
+    frame = requestAnimationFrame(loop);
+  }
+
+  function loop() {
+    frame = 0;
+    if (isPaused()) return;
+    renderNow();
+    frame = requestAnimationFrame(loop);
+  }
+
+  function applyAppearance(index, silent = false) {
+    appearanceIndex = ((Math.floor(Number(index) || 0) % DESKTOP_STL_APPEARANCES.length) + DESKTOP_STL_APPEARANCES.length) % DESKTOP_STL_APPEARANCES.length;
+    const preset = DESKTOP_STL_APPEARANCES[appearanceIndex];
+    material.roughness = preset.roughness;
+    material.metalness = preset.metalness;
+    material.color.set(wireframe ? preset.wireColor : preset.color);
+    material.needsUpdate = true;
+    keyLight.color.set(preset.keyColor);
+    keyLight.intensity = preset.keyIntensity;
+    fillLight.color.set(preset.fillColor);
+    fillLight.intensity = preset.fillIntensity;
+    rimLight.color.set(preset.rimColor);
+    rimLight.intensity = preset.rimIntensity;
+    ambientLight.intensity = preset.ambientIntensity;
+    renderNow();
+  }
 
   const resetCamera = () => {
+    const radius = baseRadius * modelScale;
     camera.position.set(radius * 1.15, radius * 1.05, radius * 1.5);
     camera.near = Math.max(0.01, radius / 200);
     camera.far = radius * 200;
     camera.updateProjectionMatrix();
+    controls.minDistance = radius * 0.45;
+    controls.maxDistance = radius * 8;
     controls.target.set(0, 0, 0);
     controls.update();
+    renderNow();
   };
-  resetCamera();
+
+  function applyModelTransform(next) {
+    const requested = Number(next && next.scale);
+    const resolved = requested > 0 && Number.isFinite(requested) ? requested : 1;
+    const changed = resolved !== modelScale;
+    modelScale = resolved;
+    mesh.scale.setScalar(modelScale);
+    grid.scale.setScalar(modelScale);
+    grid.position.y = -(baseVertical * modelScale) / 2;
+    if (changed) resetCamera();
+    else renderNow();
+    return { scale: modelScale, centerOnBuildPlate: Boolean(next && next.centerOnBuildPlate) };
+  }
 
   const resize = () => {
     const nextWidth = Math.max(container.clientWidth || 0, 320);
@@ -4591,29 +4723,74 @@ async function createStlViewer(container, bytes) {
     camera.aspect = nextWidth / nextHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(nextWidth, nextHeight);
+    renderNow();
   };
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   if (observer) observer.observe(container);
 
-  let running = true;
-  let frame = 0;
-  const renderLoop = () => {
-    if (!running) return;
-    frame = requestAnimationFrame(renderLoop);
-    controls.update();
-    renderer.render(scene, camera);
+  const visibilityHandler = () => {
+    if (document.hidden) {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    } else {
+      wakeLoop();
+      renderNow();
+    }
   };
-  renderLoop();
+  document.addEventListener("visibilitychange", visibilityHandler);
+
+  const intersectionObserver =
+    typeof IntersectionObserver === "function"
+      ? new IntersectionObserver(
+          (entries) => {
+            if (!entries || !entries.length) return;
+            inView = Boolean(entries[entries.length - 1].isIntersecting);
+            if (!inView) {
+              if (frame) {
+                cancelAnimationFrame(frame);
+                frame = 0;
+              }
+            } else {
+              wakeLoop();
+              renderNow();
+            }
+          },
+          { threshold: 0.01 },
+        )
+      : null;
+  if (intersectionObserver) intersectionObserver.observe(container);
+
+  applyAppearance(0, true);
+  resetCamera();
+  wakeLoop();
 
   return {
     resetCamera,
     setWireframe(enabled) {
-      material.wireframe = Boolean(enabled);
+      wireframe = Boolean(enabled);
+      material.wireframe = wireframe;
+      const preset = DESKTOP_STL_APPEARANCES[appearanceIndex];
+      material.color.set(wireframe ? preset.wireColor : preset.color);
+      renderNow();
     },
+    setAppearance(index) {
+      applyAppearance(index, false);
+      return { name: DESKTOP_STL_APPEARANCES[appearanceIndex].name };
+    },
+    cycleAppearance() {
+      applyAppearance(appearanceIndex + 1, false);
+      return { name: DESKTOP_STL_APPEARANCES[appearanceIndex].name };
+    },
+    applyModelTransform,
     dispose() {
       running = false;
-      cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
       if (observer) observer.disconnect();
+      if (intersectionObserver) intersectionObserver.disconnect();
+      document.removeEventListener("visibilitychange", visibilityHandler);
       controls.dispose();
       geometry.dispose();
       material.dispose();
@@ -4623,7 +4800,274 @@ async function createStlViewer(container, bytes) {
   };
 }
 
+function stlMetric(value, digits = 2) {
+  if (!Number.isFinite(value)) return "0";
+  const abs = Math.abs(value);
+  if (abs >= 1000) return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const places = abs >= 100 ? 1 : abs >= 10 ? Math.min(digits, 2) : Math.min(digits + 1, 3);
+  return value.toFixed(places).replace(/\.?0+$/, "");
+}
+
+function stlDimensionsText(analysis) {
+  const values = analysis.dimensionsMm.values;
+  return `${stlMetric(values[0])} × ${stlMetric(values[1])} × ${stlMetric(values[2])} mm`;
+}
+
+function stlVolumeText(analysis) {
+  const value = analysis.volumeCm3;
+  if (value >= 100) return `${value.toFixed(0)} cm³`;
+  if (value >= 10) return `${value.toFixed(1)} cm³`;
+  if (value >= 1) return `${value.toFixed(2)} cm³`;
+  return `${value.toFixed(3)} cm³`;
+}
+
+async function saveExportedStl(fileName, bytes) {
+  if (isTauriRuntime()) {
+    try {
+      const target = await saveBytesToDownloads(fileName, bytes);
+      return { target, where: "downloads" };
+    } catch {
+      const target = await saveBytesWithDialog(fileName, bytes, "STL 3D model");
+      if (!target) return { target: "", where: "cancelled" };
+      return { target, where: "dialog" };
+    }
+  }
+  downloadBytesInBrowser(fileName, bytes, "model/stl");
+  return { target: "", where: "browser" };
+}
+
+function attachStlChecker(host, bytes, options = {}) {
+  if (!host) return null;
+  host.replaceChildren();
+  host.hidden = false;
+  const viewer = options.viewer || null;
+  const report = typeof options.onStatus === "function" ? options.onStatus : () => {};
+  let baseBytes = bytes;
+  let baseAnalysis;
+  try {
+    baseAnalysis = analyzeStl(bytes);
+  } catch (error) {
+    host.hidden = true;
+    report(errorText(error), "error");
+    return null;
+  }
+  let currentAnalysis = baseAnalysis;
+  let transform = { scale: 1, centerOnBuildPlate: false };
+  const exportNameBase =
+    String(options.fileName || "proxima-part.stl")
+      .replace(/\.(stl|scad)$/i, "")
+      .replace(/[^A-Za-z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "proxima-part";
+  const exportFileName = `${exportNameBase}.stl`;
+
+  const root = htmlEl("section", "stl-checker");
+  root.setAttribute("aria-label", "Interactive 3D Viewer & 3D Printing Checker");
+  const head = htmlEl("div", "stl-checker-head");
+  head.appendChild(htmlEl("span", "stl-checker-title", "Interactive 3D Viewer & 3D Printing Checker"));
+  const statusEl = htmlEl("span", "stl-checker-status", "Ready to slice");
+  statusEl.setAttribute("role", "status");
+  statusEl.setAttribute("aria-live", "polite");
+  head.appendChild(statusEl);
+  root.appendChild(head);
+
+  const stats = htmlEl("dl", "stl-stats");
+  function addStat(label) {
+    const cell = htmlEl("div", "stl-stat");
+    cell.appendChild(htmlEl("dt", "", label));
+    const value = htmlEl("dd", "", "—");
+    cell.appendChild(value);
+    stats.appendChild(cell);
+    return value;
+  }
+  const bboxStat = addStat("Bounding box");
+  const volumeStat = addStat("Estimated volume");
+  const trianglesStat = addStat("Triangles");
+  const wallStat = addStat("Min wall");
+  root.appendChild(stats);
+
+  const warningsList = htmlEl("ul", "stl-warnings");
+  warningsList.setAttribute("aria-label", "Printability warnings");
+  root.appendChild(warningsList);
+
+  const controls = htmlEl("div", "stl-print-controls");
+  const scaleField = htmlEl("fieldset", "stl-scale");
+  scaleField.appendChild(htmlEl("legend", "", "Scale Model"));
+  const scaleInput = htmlEl("input");
+  scaleInput.type = "number";
+  scaleInput.min = "1";
+  scaleInput.max = "1000";
+  scaleInput.step = "1";
+  scaleInput.value = "100";
+  scaleInput.inputMode = "decimal";
+  scaleInput.setAttribute("aria-label", "Scale model value");
+  const scaleUnit = htmlEl("select");
+  scaleUnit.setAttribute("aria-label", "Scale model unit");
+  const percentOption = htmlEl("option", "", "%");
+  percentOption.value = "percent";
+  const heightOption = htmlEl("option", "", "mm height");
+  heightOption.value = "height";
+  scaleUnit.append(percentOption, heightOption);
+  const scaleApply = htmlEl("button", "btn btn-secondary btn-small", "Apply");
+  scaleApply.type = "button";
+  scaleApply.setAttribute("aria-label", "Scale Model");
+  scaleField.append(scaleInput, scaleUnit, scaleApply);
+  const actions = htmlEl("div", "stl-print-actions");
+  const centerBtn = htmlEl("button", "btn btn-secondary btn-small", "Center on Build Plate");
+  centerBtn.type = "button";
+  centerBtn.setAttribute("aria-label", "Center on Build Plate");
+  const exportBtn = htmlEl("button", "btn btn-primary btn-small", "Export .stl");
+  exportBtn.type = "button";
+  exportBtn.setAttribute("aria-label", "Export .stl");
+  actions.append(centerBtn, exportBtn);
+  controls.append(scaleField, actions);
+  root.appendChild(controls);
+  host.appendChild(root);
+
+  function setStatus(text, state) {
+    statusEl.textContent = text;
+    statusEl.dataset.state = state || "";
+  }
+  function render(analysis, statusText) {
+    const wallEstimated = Boolean(analysis.wallCheck && analysis.wallCheck.estimated);
+    bboxStat.textContent = stlDimensionsText(analysis);
+    volumeStat.textContent = stlVolumeText(analysis);
+    trianglesStat.textContent = analysis.triangleCount.toLocaleString("en-US");
+    wallStat.textContent = wallEstimated ? `≈ ${stlMetric(analysis.minWallMm)} mm` : "Not estimated";
+    warningsList.replaceChildren();
+    if (!analysis.warnings.length) {
+      const okText = wallEstimated
+        ? "Print check passed: manifold mesh, grounded on the build plate, and sampled wall thickness looks printable."
+        : "Print check passed for manifold mesh and build plate. Wall thickness was not estimated for this mesh.";
+      warningsList.appendChild(htmlEl("li", "stl-warning is-ok", okText));
+    } else {
+      analysis.warnings.forEach((warning) => {
+        const item = htmlEl("li", "stl-warning", warning.text);
+        item.dataset.code = warning.code;
+        warningsList.appendChild(item);
+      });
+    }
+    if (statusText) setStatus(statusText, analysis.warnings.length ? "warn" : "ok");
+    else if (analysis.warnings.length) {
+      setStatus(`${analysis.warnings.length} print check warning${analysis.warnings.length === 1 ? "" : "s"}`, "warn");
+    } else {
+      setStatus("Ready to slice", "ok");
+    }
+  }
+  function syncScaleField(analysis, mode) {
+    if (mode) scaleUnit.value = mode;
+    if (scaleUnit.value === "height") {
+      const baseHeight = baseAnalysis && baseAnalysis.dimensionsMm ? baseAnalysis.dimensionsMm.height : 0;
+      if (baseHeight > 0) {
+        scaleInput.min = String(Number((baseHeight * PRINT_CHECK_LIMITS.minScale).toPrecision(6)));
+        scaleInput.max = String(Number((baseHeight * PRINT_CHECK_LIMITS.maxScale).toPrecision(6)));
+        scaleInput.step = baseHeight >= 10 ? "0.1" : "0.01";
+      } else {
+        scaleInput.min = "0.1";
+        scaleInput.max = "2000";
+        scaleInput.step = "0.1";
+      }
+      scaleInput.value = String(Number(analysis.dimensionsMm.height.toPrecision(6)));
+    } else {
+      scaleInput.min = "1";
+      scaleInput.max = "1000";
+      scaleInput.step = "1";
+      const percent = Math.round((analysis.transform ? analysis.transform.scale : 1) * 10000) / 100;
+      scaleInput.value = String(Number(percent.toFixed(2)));
+    }
+  }
+  function updateTransform(nextOptions, statusBuilder) {
+    const next = {
+      scale: nextOptions && nextOptions.scale != null ? nextOptions.scale : transform.scale,
+      centerOnBuildPlate:
+        nextOptions && nextOptions.centerOnBuildPlate != null
+          ? nextOptions.centerOnBuildPlate
+          : transform.centerOnBuildPlate,
+    };
+    let transformed;
+    try {
+      transformed = transformAnalysis(baseAnalysis, next);
+    } catch (error) {
+      setStatus(errorText(error), "error");
+      return null;
+    }
+    transform = {
+      scale: transformed.transform.scale,
+      centerOnBuildPlate: transformed.transform.centerOnBuildPlate,
+    };
+    currentAnalysis = transformed;
+    render(transformed);
+    if (statusBuilder) setStatus(statusBuilder(transformed), transformed.warnings.length ? "warn" : "ok");
+    syncScaleField(transformed);
+    if (viewer && typeof viewer.applyModelTransform === "function") viewer.applyModelTransform(transform);
+    return transformed;
+  }
+
+  scaleUnit.addEventListener("change", () => syncScaleField(currentAnalysis, scaleUnit.value));
+  scaleInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      scaleApply.click();
+    }
+  });
+  scaleApply.addEventListener("click", () => {
+    let spec;
+    try {
+      spec = resolveScale(baseAnalysis, scaleUnit.value, scaleInput.value);
+    } catch (error) {
+      setStatus(errorText(error), "error");
+      return;
+    }
+    const label = spec.mode === "height" ? `${stlMetric(spec.targetHeightMm)} mm height` : `${stlMetric(spec.percent)}%`;
+    const transformed = updateTransform({ scale: spec.scale }, (analysis) => `Scaled to ${label} · ${stlDimensionsText(analysis)}`);
+    if (transformed) report(`Model scaled to ${label}.`, "ok");
+  });
+  centerBtn.addEventListener("click", () => {
+    const transformed = updateTransform(
+      { centerOnBuildPlate: true },
+      (analysis) => `Centered on build plate · ${stlDimensionsText(analysis)}`,
+    );
+    if (transformed) report("Model centered on the build plate at X/Y zero and Z zero.", "ok");
+  });
+  exportBtn.addEventListener("click", async () => {
+    try {
+      const outBytes = exportBinaryStl(baseBytes, transform);
+      const saved = await saveExportedStl(exportFileName, outBytes);
+      if (saved.where === "cancelled") {
+        setStatus("Export cancelled.", "info");
+        return;
+      }
+      const label = `${exportFileName} · ${stlDimensionsText(currentAnalysis)} · ${stlVolumeText(currentAnalysis)}`;
+      setStatus(`Exported ${label}`, currentAnalysis.warnings.length ? "warn" : "ok");
+      report(`Exported ${exportFileName}. ${stlDimensionsText(currentAnalysis)}, ${stlVolumeText(currentAnalysis)}.`, "ok");
+    } catch (error) {
+      setStatus(errorText(error), "error");
+    }
+  });
+
+  render(baseAnalysis);
+  syncScaleField(baseAnalysis, "percent");
+  return {
+    dispose() {
+      host.replaceChildren();
+      host.hidden = true;
+    },
+  };
+}
+
 function disposeModelViewer() {
+  if (state.model.checker) {
+    try {
+      state.model.checker.dispose();
+    } catch {
+      /* checker may already be gone */
+    }
+    state.model.checker = null;
+  }
+  if (dom.modelChecker) {
+    dom.modelChecker.replaceChildren();
+    dom.modelChecker.hidden = true;
+  }
   if (state.model.viewer) {
     try {
       state.model.viewer.dispose();
@@ -4633,6 +5077,23 @@ function disposeModelViewer() {
     state.model.viewer = null;
   }
   if (dom.modelViewer) dom.modelViewer.hidden = true;
+}
+
+function mountModelChecker(bytes, fallbackName = "proxima-part.stl") {
+  if (!dom.modelChecker) return;
+  if (state.model.checker) {
+    try {
+      state.model.checker.dispose();
+    } catch {
+      /* previous checker already cleared */
+    }
+    state.model.checker = null;
+  }
+  state.model.checker = attachStlChecker(dom.modelChecker, bytes, {
+    fileName: state.model.fileName || fallbackName,
+    viewer: state.model.viewer,
+    onStatus: (message, kind) => setStatus(dom.modelLocalStatus, message, kind),
+  });
 }
 
 function invalidateModelOutput() {
@@ -4762,12 +5223,16 @@ async function handleModelPreview() {
     try {
       disposeModelViewer();
       dom.modelViewer.hidden = false;
-      state.model.viewer = await createStlViewer(dom.modelViewerStage, bytes);
+      state.model.viewer = await createStlViewer(dom.modelViewerStage, bytes, {
+        fileName: state.model.fileName || "proxima-part.stl",
+      });
+      mountModelChecker(bytes, state.model.fileName || "proxima-part.stl");
     } catch (previewError) {
       disposeModelViewer();
+      mountModelChecker(bytes, state.model.fileName || "proxima-part.stl");
       setStatus(
         dom.modelLocalStatus,
-        `STL compiled (${info.triangles} triangles), but 3D preview needs WebGL in this window. You can still download the STL.`,
+        `STL compiled (${info.triangles} triangles), but 3D preview needs WebGL in this window. Stats, scaling, and export still work below.`,
         "warn",
       );
       return;
@@ -4930,11 +5395,14 @@ async function handleHostModel() {
     disposeModelViewer();
     dom.modelViewer.hidden = false;
     try {
-      state.model.viewer = await createStlViewer(dom.modelViewerStage, bytes);
-      if (dom.modelViewerMeta) dom.modelViewerMeta.textContent = `${info.triangles} triangles · host OpenSCAD`;
+      state.model.viewer = await createStlViewer(dom.modelViewerStage, bytes, { fileName });
+      mountModelChecker(bytes, fileName);
     } catch {
       disposeModelViewer();
+      dom.modelViewer.hidden = true;
     }
+    if (!state.model.viewer) mountModelChecker(bytes, fileName);
+    if (dom.modelViewerMeta) dom.modelViewerMeta.textContent = `${info.triangles} triangles · host OpenSCAD`;
     setStatus(
       dom.modelLocalStatus,
       `Host OpenSCAD returned ${info.triangles} triangles (${formatBytes(bytes.byteLength)}). Choose where to save it.`,
@@ -4996,6 +5464,14 @@ function initModel() {
       const next = dom.modelViewerWire.getAttribute("aria-pressed") !== "true";
       dom.modelViewerWire.setAttribute("aria-pressed", String(next));
       state.model.viewer.setWireframe(next);
+    });
+  }
+  if (dom.modelViewerMaterial) {
+    dom.modelViewerMaterial.addEventListener("click", () => {
+      if (!state.model.viewer || typeof state.model.viewer.cycleAppearance !== "function") return;
+      const preset = state.model.viewer.cycleAppearance();
+      dom.modelViewerMaterial.textContent = `Material: ${preset && preset.name ? preset.name : "Clay"}`;
+      dom.modelViewerMaterial.setAttribute("aria-label", `Switch lighting and material (current: ${preset && preset.name ? preset.name : "Clay"})`);
     });
   }
 }
@@ -5459,6 +5935,7 @@ function renderChat() {
       bubble.appendChild(htmlEl("pre", "chat-reply-text", message.text));
       const artifacts = Array.isArray(message.artifacts) ? message.artifacts : [];
       const scadArtifact = artifacts.find((artifact) => artifact && /\.scad$/i.test(artifact.name || ""));
+      const stlArtifact = artifacts.find((artifact) => artifact && /\.stl$/i.test(artifact.name || ""));
       const pptxArtifact = artifacts.find((artifact) => artifact && /\.pptx$/i.test(artifact.name || ""));
       const hasScad = Boolean((message.scad && String(message.scad).trim()) || scadArtifact || extractScadFromText(message.text));
       if (artifacts.length) {
@@ -5472,8 +5949,8 @@ function renderChat() {
         });
         if (row.childElementCount) bubble.appendChild(row);
       }
-      if (hasScad) {
-        bubble.appendChild(buildChatScadCard(message, scadArtifact || null));
+      if (hasScad || stlArtifact) {
+        bubble.appendChild(buildChatScadCard(message, scadArtifact || stlArtifact || null));
       }
       if (message.deck || pptxArtifact) {
         bubble.appendChild(buildChatPptxCard(message, pptxArtifact || null));
@@ -5506,7 +5983,7 @@ const chatScadState = new WeakMap();
 function chatScadEntry(message) {
   let entry = chatScadState.get(message);
   if (!entry) {
-    entry = { source: "", bytes: null, info: null, viewer: null, busy: false, controller: null };
+    entry = { source: "", bytes: null, info: null, viewer: null, checker: null, busy: false, controller: null };
     chatScadState.set(message, entry);
   }
   return entry;
@@ -5531,6 +6008,14 @@ async function resolveChatScadSource(message, artifact) {
 }
 
 function disposeChatScadViewer(entry) {
+  if (entry.checker) {
+    try {
+      entry.checker.dispose();
+    } catch {
+      /* checker may already be gone */
+    }
+    entry.checker = null;
+  }
   if (entry.viewer) {
     try {
       entry.viewer.dispose();
@@ -5543,8 +6028,28 @@ function disposeChatScadViewer(entry) {
 
 async function compileChatScad(message, artifact) {
   const entry = chatScadEntry(message);
-  const source = await resolveChatScadSource(message, artifact);
   if (entry.bytes && entry.info) return { bytes: entry.bytes, info: entry.info, entry };
+  const isStlArtifact = Boolean(artifact && artifact.url && /\.stl$/i.test(artifact.name || ""));
+  if (isStlArtifact) {
+    const hasSource = Boolean(
+      (typeof message.scad === "string" && message.scad.trim()) || extractScadFromText(message.text || ""),
+    );
+    if (!hasSource) {
+      const response = await apiFetch(artifact.url, { cache: "no-store" }, 60000);
+      const buffer = await response.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      if (!bytes.byteLength) throw new Error("The STL artifact is empty.");
+      const parsed = parseStlBytes(bytes);
+      entry.bytes = bytes;
+      entry.info = {
+        triangles: parsed.triangles,
+        size: bytes.byteLength,
+        extents: parsed.extents || [],
+      };
+      return { bytes: entry.bytes, info: entry.info, entry };
+    }
+  }
+  const source = await resolveChatScadSource(message, isStlArtifact ? null : artifact);
   const controller = new AbortController();
   entry.controller = controller;
   try {
@@ -5568,13 +6073,17 @@ async function compileChatScad(message, artifact) {
 function buildChatScadCard(message, artifact) {
   const card = htmlEl("div", "chat-local-card chat-scad-card");
   const head = htmlEl("div", "chat-local-head");
-  head.appendChild(htmlEl("span", "chat-local-kicker", "LOCAL · OpenSCAD WASM"));
-  head.appendChild(htmlEl("span", "chat-local-title", ".scad → .stl on this computer"));
+  const stlOnly =
+    Boolean(artifact && /\.stl$/i.test(artifact.name || "")) &&
+    !(message.scad && String(message.scad).trim()) &&
+    !extractScadFromText(message.text || "");
+  head.appendChild(htmlEl("span", "chat-local-kicker", stlOnly ? "LOCAL · STL artifact" : "LOCAL · OpenSCAD WASM"));
+  head.appendChild(htmlEl("span", "chat-local-title", stlOnly ? ".stl on this computer" : ".scad → .stl on this computer"));
   card.appendChild(head);
   const actions = htmlEl("div", "chat-local-actions");
   const preview = htmlEl("button", "btn btn-secondary btn-small", "Preview 3D");
   preview.type = "button";
-  const compile = htmlEl("button", "btn btn-primary btn-small", "Compile & Download .stl");
+  const compile = htmlEl("button", "btn btn-primary btn-small", stlOnly ? "Download .stl" : "Compile & Download .stl");
   compile.type = "button";
   const cancel = htmlEl("button", "btn btn-secondary btn-small", "Cancel compile");
   cancel.type = "button";
@@ -5588,9 +6097,41 @@ function buildChatScadCard(message, artifact) {
   viewerWrap.hidden = true;
   const stage = htmlEl("div", "stl-viewer-stage");
   viewerWrap.appendChild(stage);
+  const viewerToolbar = htmlEl("div", "stl-viewer-toolbar");
+  const chatResetBtn = htmlEl("button", "btn btn-secondary btn-small", "Reset camera");
+  chatResetBtn.type = "button";
+  const chatWireBtn = htmlEl("button", "btn btn-secondary btn-small", "Wireframe");
+  chatWireBtn.type = "button";
+  chatWireBtn.setAttribute("aria-pressed", "false");
+  const chatMaterialBtn = htmlEl("button", "btn btn-secondary btn-small", "Material: Clay");
+  chatMaterialBtn.type = "button";
+  chatMaterialBtn.setAttribute("aria-label", "Switch lighting and material (current: Clay)");
+  viewerToolbar.append(chatResetBtn, chatWireBtn, chatMaterialBtn);
+  const checkerHost = htmlEl("div", "stl-checker-host chat-stl-checker");
+  checkerHost.hidden = true;
+  viewerWrap.appendChild(viewerToolbar);
   card.appendChild(viewerWrap);
+  card.appendChild(checkerHost);
 
   const entry = chatScadEntry(message);
+  chatResetBtn.addEventListener("click", () => {
+    if (entry.viewer) entry.viewer.resetCamera();
+  });
+  chatWireBtn.addEventListener("click", () => {
+    if (!entry.viewer) return;
+    const next = chatWireBtn.getAttribute("aria-pressed") !== "true";
+    chatWireBtn.setAttribute("aria-pressed", String(next));
+    entry.viewer.setWireframe(next);
+  });
+  chatMaterialBtn.addEventListener("click", () => {
+    if (!entry.viewer || typeof entry.viewer.cycleAppearance !== "function") return;
+    const preset = entry.viewer.cycleAppearance();
+    chatMaterialBtn.textContent = `Material: ${preset && preset.name ? preset.name : "Clay"}`;
+    chatMaterialBtn.setAttribute(
+      "aria-label",
+      `Switch lighting and material (current: ${preset && preset.name ? preset.name : "Clay"})`,
+    );
+  });
   const setBusy = (busy) => {
     entry.busy = busy;
     preview.disabled = busy;
@@ -5608,18 +6149,35 @@ function buildChatScadCard(message, artifact) {
     try {
       const { bytes, info } = await compileChatScad(message, artifact);
       if (mode === "preview") {
-        viewerWrap.hidden = false;
+        const previewBase = (artifact && artifact.name ? artifact.name : "proxima-part.scad").replace(/\.[^.]+$/, "");
+        const previewName = `${sanitizeFilename(previewBase).replace(/\.stl$/i, "") || "proxima-part"}.stl`;
+        disposeChatScadViewer(entry);
         try {
-          disposeChatScadViewer(entry);
           viewerWrap.hidden = false;
-          entry.viewer = await createStlViewer(stage, bytes);
+          entry.viewer = await createStlViewer(stage, bytes, { fileName: previewName });
+          checkerHost.hidden = false;
+          entry.checker = attachStlChecker(checkerHost, bytes, {
+            fileName: previewName,
+            viewer: entry.viewer,
+            onStatus: (message, kind) => setStatus(status, message, kind),
+          });
         } catch (previewError) {
           disposeChatScadViewer(entry);
           viewerWrap.hidden = true;
-          setStatus(status, `STL compiled (${info.triangles} triangles), but 3D preview needs WebGL here. Download still works.`, "warn");
+          checkerHost.hidden = false;
+          entry.checker = attachStlChecker(checkerHost, bytes, {
+            fileName: previewName,
+            viewer: null,
+            onStatus: (message, kind) => setStatus(status, message, kind),
+          });
+          setStatus(
+            status,
+            `STL ready (${info.triangles} triangles), but 3D preview needs WebGL here. Stats, scaling, export, and download still work below.`,
+            "warn",
+          );
           return;
         }
-        setStatus(status, `3D preview ready · ${info.triangles} triangles · ${formatBytes(bytes.byteLength)}. Drag to orbit.`, "ok");
+        setStatus(status, `3D preview ready · ${info.triangles} triangles · ${formatBytes(bytes.byteLength)}. Drag to orbit, right-drag or arrow keys to pan, scroll to zoom.`, "ok");
       } else {
         const base = (artifact && artifact.name ? artifact.name : "proxima-part.scad").replace(/\.[^.]+$/, "");
         const fileName = `${sanitizeFilename(base).replace(/\.stl$/i, "") || "proxima-part"}.stl`;

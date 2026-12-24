@@ -11,6 +11,7 @@ var SHELL = [
   '/vendor/pptxgen/pptxgen.bundle.js',
   '/js/local-pptx.js',
   '/js/local-stl.js',
+  '/js/stl-inspector.js',
   '/js/openscad-worker.js',
   '/vendor/openscad/openscad.mjs',
   '/vendor/openscad/openscad-factory.mjs',

@@ -272,6 +272,47 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .cad-fallback p{max-width:38ch;margin:0}
 .cad-card .result-actions .btn{min-height:38px}
 .cad-card .file-note{margin-top:-2px}
+.cad-checker{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);min-width:0}
+.cad-checker-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.cad-checker-title{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.08em;line-height:1.5;text-transform:uppercase;color:var(--accent-text)}
+.cad-checker-status{font-family:var(--mono);font-size:9px;letter-spacing:.04em;line-height:1.5;color:var(--muted)}
+.cad-checker-status[data-state="ok"]{color:var(--ok)}
+.cad-checker-status[data-state="warn"]{color:var(--accent-text)}
+.cad-checker-status[data-state="error"]{color:var(--danger)}
+.cad-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+.cad-stat{min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.cad-stat dt{font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.08em;line-height:1.4;text-transform:uppercase;color:var(--muted)}
+.cad-stat dd{margin:4px 0 0;font-family:var(--mono);font-size:11px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.cad-warnings{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.cad-warning{display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border:1px solid var(--accent-border);border-radius:8px;background:var(--accent-soft);font-size:11.5px;line-height:1.5;color:var(--ink-2)}
+.cad-warning::before{content:"!";flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-top:1px;border-radius:50%;background:var(--accent);color:#fff;font-family:var(--mono);font-size:9px;font-weight:700}
+.cad-warning.is-ok{border-color:var(--line);background:var(--bg);color:var(--muted)}
+.cad-warning.is-ok::before{content:"✓";background:var(--ok);color:#08120d}
+.cad-print-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0}
+.cad-scale{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;flex:1 1 230px;min-width:0;margin:0;padding:0;border:0}
+.cad-scale legend{display:block;width:100%;padding:0;margin-bottom:4px;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.08em;line-height:1.4;text-transform:uppercase;color:var(--muted)}
+.cad-scale input,.cad-scale select{min-height:34px;padding:6px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:11px}
+.cad-scale input{width:84px;flex:0 1 84px}
+.cad-scale select{flex:1 1 108px;min-width:96px}
+.cad-scale-apply,.cad-print-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.06em;line-height:1.4;text-transform:uppercase;color:var(--ink-2);cursor:pointer;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.cad-scale-apply{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.cad-scale-apply:hover:not(:disabled),.cad-print-btn:hover:not(:disabled){border-color:var(--accent-border);background:var(--surface-2);color:var(--ink)}
+.cad-scale-apply:disabled,.cad-print-btn:disabled,.cad-scale input:disabled,.cad-scale select:disabled{opacity:.45;cursor:not-allowed}
+.cad-scale input:focus-visible,.cad-scale select:focus-visible,.cad-scale-apply:focus-visible,.cad-print-btn:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.cad-print-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cad-print-btn svg{width:12px;height:12px;flex:none}
+.artifact-cad-preview{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;width:100%;min-width:0;min-height:0;overflow:auto}
+.artifact-cad-preview .cad-viewport{height:clamp(220px,36vh,330px)}
+.artifact-cad-preview .cad-embedded-card{border:0;border-radius:0;background:transparent;padding:0;gap:12px;min-height:0}
+.artifact-cad-preview .cad-embedded-card > .file-head,
+.artifact-cad-preview .cad-embedded-card .cad-actions,
+.artifact-cad-preview .cad-embedded-card .cad-collapse{display:none}
+.artifact-cad-preview .cad-embedded-card .file-note{padding:0 2px}
+.artifact-cad-preview .cad-embedded-card .cad-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:700px){.cad-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){
+  .cad-print-btn,.cad-scale-apply,.cad-scale input,.cad-scale select{min-height:38px}
+}
 @media (max-width:560px){
   .cad-viewport{height:clamp(240px,68vw,320px)}
   .cad-tool{min-height:38px;padding:6px 9px;font-size:9px}
@@ -1375,7 +1416,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   .preloader{transition:none}
   .preloader-line::after{animation:none;transform:scaleX(1);opacity:.7}
   .btn,.new-chat,.suggest,.send-btn,.flip-inner,.quiz-bar-fill{transition:none!important}
-  .cad-collapse,.cad-tool,.cad-collapse svg,.cad-loading-mark{transition:none!important;animation:none!important}
+  .cad-collapse,.cad-tool,.cad-collapse svg,.cad-loading-mark,.cad-scale-apply,.cad-print-btn{transition:none!important;animation:none!important}
 }
 
 /* Global command palette */
@@ -1863,6 +1904,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
                 <span class="artifact-binary-meta" id="artifact-binary-meta">Binary asset</span>
                 <p class="artifact-binary-note">Binary files open in their own apps. Use Download File to save it, or Pop Out to New Window for a preview card.</p>
               </div>
+              <div class="artifact-cad-preview" id="artifact-cad-preview" aria-label="Interactive 3D STL preview" hidden></div>
             </div>
           </div>
           <section class="artifact-code" id="artifact-code" aria-label="Artifact code editor" hidden>
@@ -4234,6 +4276,16 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       });
     }
     return localStlModulePromise;
+  }
+  var stlInspectorModulePromise = null;
+  function loadStlInspectorModule() {
+    if (!stlInspectorModulePromise) {
+      stlInspectorModulePromise = import('/js/stl-inspector.js').catch(function (error) {
+        stlInspectorModulePromise = null;
+        throw new Error('Could not load the STL geometry checker. Reload the page and try again.');
+      });
+    }
+    return stlInspectorModulePromise;
   }
   function extractScadFromText(text) {
     var raw = String(text || '');
@@ -6770,6 +6822,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   var CAD_CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var CAD_WIRE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
   var CAD_RESET_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v5h5"/></svg>';
+  var CAD_MATERIAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.8 8.2c5.6 2.1 10.8 2.1 16.4 0M3.8 15.8c5.6-2.1 10.8-2.1 16.4 0"/></svg>';
+  var CAD_CENTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h16M8 4v16M16 4v16"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>';
+  var CAD_EXPORT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>';
+  var CAD_APPEARANCES = [
+    { name: 'Clay', color: 0xc98263, wireColor: 0xe89175, roughness: 0.5, metalness: 0.08, keyColor: 0xfff1e3, keyIntensity: 2.6, fillColor: 0xb9c7d9, fillIntensity: 0.9, rimColor: 0xff9d7d, rimIntensity: 0.7, ambientIntensity: 0.28, exposure: 1.06 },
+    { name: 'Metal', color: 0xd7dde5, wireColor: 0xf2c14e, roughness: 0.24, metalness: 0.92, keyColor: 0xffffff, keyIntensity: 3.1, fillColor: 0x8fb4e8, fillIntensity: 1.1, rimColor: 0xffd7b8, rimIntensity: 0.85, ambientIntensity: 0.22, exposure: 1.0 },
+    { name: 'Matte', color: 0x8fbfa5, wireColor: 0xe8f5ee, roughness: 0.94, metalness: 0.0, keyColor: 0xfaf6ec, keyIntensity: 2.1, fillColor: 0xd8e4dc, fillIntensity: 1.0, rimColor: 0xffe8d6, rimIntensity: 0.4, ambientIntensity: 0.5, exposure: 1.08 }
+  ];
 
   function cadArtifacts(artifacts) {
     var list = Array.isArray(artifacts) ? artifacts.filter(function (art) { return art && typeof art === 'object' && art.name; }) : [];
@@ -6843,7 +6903,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     return cadThreePromise;
   }
 
-  function showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, message) {
+  function showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, materialBtn, message) {
     if (loading) loading.hidden = true;
     if (hint) hint.hidden = true;
     if (toolbar) toolbar.hidden = true;
@@ -6855,6 +6915,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     }
     if (wireBtn) { wireBtn.disabled = true; wireBtn.setAttribute('aria-pressed', 'false'); }
     if (resetBtn) resetBtn.disabled = true;
+    if (materialBtn) materialBtn.disabled = true;
     if (stage) clear(stage);
     if (viewport) {
       viewport.classList.remove('is-ready');
@@ -6872,6 +6933,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var hint = opts.hint;
     var wireBtn = opts.wireBtn;
     var resetBtn = opts.resetBtn;
+    var materialBtn = opts.materialBtn || null;
     var cache = opts.cache || {};
     var fileName = opts.fileName || '3D part';
     var stlArt = opts.stlArt || {};
@@ -6881,11 +6943,16 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var reduced = cadPrefersReduced();
     var renderer = null, scene = null, camera = null, controls = null;
     var mesh = null, material = null, geometry = null, grid = null, ground = null, keyLight = null;
+    var fillLight = null, rimLight = null, ambientLight = null;
     var canvas = null;
     var homePosition = null, homeTarget = null;
+    var baseSize = null, baseRadius = 0, modelScale = 1, centeredOnPlate = false, desiredTransform = null;
+    var fovDegrees = 36;
+    var appearanceIndex = 0;
     var rafLoop = 0, rafInvalidate = 0, rafLayout = 0, rafReset = 0;
     var loopInTick = false, interacting = false, tweening = false, loopIdle = 0, renderDirty = false;
     var resizeObserver = null, windowResizeHandler = null, motionHandler = null;
+    var visibilityHandler = null, intersectionObserver = null, inView = true;
     var abortController = null;
     var frameWidth = 0, frameHeight = 0;
     var wireframe = false;
@@ -6911,6 +6978,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (toolbar) toolbar.hidden = true;
       if (wireBtn) { wireBtn.disabled = true; wireBtn.setAttribute('aria-pressed', 'false'); }
       if (resetBtn) resetBtn.disabled = true;
+      if (materialBtn) materialBtn.disabled = true;
       if (stage) clear(stage);
       if (root) {
         root.classList.remove('is-ready', 'is-error');
@@ -6920,7 +6988,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
     function showFallback(message) {
       if (disposed) return;
-      showCadFallbackUI(root, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, message);
+      showCadFallbackUI(root, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, materialBtn, message);
+      if (typeof opts.onFallback === 'function') {
+        try { opts.onFallback(message); } catch (error) { /* checker updates are best-effort */ }
+      }
     }
 
     function disposeResources() {
@@ -6932,6 +7003,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (rafReset) { window.cancelAnimationFrame(rafReset); rafReset = 0; }
       renderDirty = false;
       if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+      if (intersectionObserver) { try { intersectionObserver.disconnect(); } catch (error) { /* already disconnected */ } intersectionObserver = null; }
+      if (visibilityHandler) { document.removeEventListener('visibilitychange', visibilityHandler); visibilityHandler = null; }
       if (windowResizeHandler) { window.removeEventListener('resize', windowResizeHandler); windowResizeHandler = null; }
       if (motionHandler) { removeMediaChangeListener(reducedMotionQuery, motionHandler); motionHandler = null; }
       if (controls) {
@@ -6962,7 +7035,9 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         keyLight.shadow.map = null;
       }
       disposeGeometryAndMaterial();
-      keyLight = null; mesh = null; material = null; geometry = null; grid = null; ground = null;
+      keyLight = null; fillLight = null; rimLight = null; ambientLight = null;
+      mesh = null; material = null; geometry = null; grid = null; ground = null;
+      baseSize = null; baseRadius = 0;
       if (renderer) {
         try { renderer.dispose(); } catch (error) { /* renderer already released */ }
         try { if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss(); } catch (error) { /* context already lost */ }
@@ -6986,6 +7061,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (toolbar) toolbar.hidden = true;
       if (wireBtn) { wireBtn.disabled = true; wireBtn.setAttribute('aria-pressed', 'false'); }
       if (resetBtn) resetBtn.disabled = true;
+      if (materialBtn) materialBtn.disabled = true;
       if (root) {
         root.classList.remove('is-ready', 'is-error');
         root.setAttribute('aria-busy', 'false');
@@ -7000,13 +7076,36 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (material && typeof material.dispose === 'function') material.dispose();
     }
 
+    function isHidden() {
+      return !!(typeof document !== 'undefined' && document.hidden) || !inView;
+    }
+    function pauseAnimation() {
+      if (rafLoop) { window.cancelAnimationFrame(rafLoop); rafLoop = 0; }
+      if (rafInvalidate) { window.cancelAnimationFrame(rafInvalidate); rafInvalidate = 0; }
+      if (rafReset) {
+        cancelResetTween();
+        settleControls();
+        applyHomeView();
+      }
+      renderDirty = true;
+    }
+    function resumeAnimation() {
+      if (disposed || !ready || isHidden()) return;
+      if (renderDirty || rafInvalidate) {
+        renderDirty = false;
+        renderNow();
+      }
+      if (interacting && !reduced) startLoop();
+    }
     function renderNow() {
       if (disposed || !ready || !renderer || !scene || !camera) return;
+      if (isHidden()) { renderDirty = true; return; }
       if (rafInvalidate) { window.cancelAnimationFrame(rafInvalidate); rafInvalidate = 0; }
       try { renderer.render(scene, camera); } catch (error) { /* WebGL context may be gone */ }
     }
     function invalidate() {
       if (disposed || !ready) return;
+      if (isHidden()) { renderDirty = true; return; }
       if (rafInvalidate) return;
       rafInvalidate = window.requestAnimationFrame(function () {
         rafInvalidate = 0;
@@ -7030,13 +7129,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       invalidate();
     }
     function startLoop() {
-      if (disposed || reduced || !ready || rafLoop) return;
+      if (disposed || reduced || !ready || rafLoop || isHidden()) return;
       loopIdle = 0;
       rafLoop = window.requestAnimationFrame(loopTick);
     }
     function loopTick() {
       rafLoop = 0;
       if (disposed || reduced || !ready || !controls) return;
+      if (isHidden()) { renderDirty = true; return; }
       loopInTick = true;
       var changed = false;
       try { changed = !!controls.update(); } catch (error) { changed = false; }
@@ -7085,7 +7185,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (rafLoop) { window.cancelAnimationFrame(rafLoop); rafLoop = 0; }
       interacting = false;
       settleControls();
-      if (reduced) {
+      if (reduced || isHidden()) {
         applyHomeView();
         announce('Camera reset.');
         return;
@@ -7117,10 +7217,91 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (disposed || !ready || !material || !wireBtn) return;
       wireframe = !wireframe;
       material.wireframe = wireframe;
-      material.color.set(wireframe ? CAD_WIRE_COLOR : CAD_MODEL_COLOR);
+      if (appearanceIndex === 0) {
+        material.color.set(wireframe ? CAD_WIRE_COLOR : CAD_MODEL_COLOR);
+      } else {
+        var activeAppearance = CAD_APPEARANCES[appearanceIndex];
+        material.color.set(wireframe ? activeAppearance.wireColor : activeAppearance.color);
+      }
       wireBtn.setAttribute('aria-pressed', wireframe ? 'true' : 'false');
       announce(wireframe ? 'Wireframe on.' : 'Wireframe off.');
       renderNow();
+    }
+    function applyAppearance(index, silent) {
+      appearanceIndex = ((Math.floor(Number(index) || 0) % CAD_APPEARANCES.length) + CAD_APPEARANCES.length) % CAD_APPEARANCES.length;
+      var preset = CAD_APPEARANCES[appearanceIndex];
+      if (material) {
+        material.roughness = preset.roughness;
+        material.metalness = preset.metalness;
+        if (appearanceIndex === 0) material.color.set(wireframe ? CAD_WIRE_COLOR : CAD_MODEL_COLOR);
+        else material.color.set(wireframe ? preset.wireColor : preset.color);
+        if ('needsUpdate' in material) material.needsUpdate = true;
+      }
+      if (keyLight) { keyLight.color.set(preset.keyColor); keyLight.intensity = preset.keyIntensity; }
+      if (fillLight) { fillLight.color.set(preset.fillColor); fillLight.intensity = preset.fillIntensity; }
+      if (rimLight) { rimLight.color.set(preset.rimColor); rimLight.intensity = preset.rimIntensity; }
+      if (ambientLight) ambientLight.intensity = preset.ambientIntensity;
+      if (renderer && 'toneMappingExposure' in renderer) renderer.toneMappingExposure = preset.exposure;
+      if (materialBtn) {
+        var materialLabel = materialBtn.querySelector('.cad-material-label');
+        if (materialLabel) materialLabel.textContent = 'Material: ' + preset.name;
+        materialBtn.setAttribute('aria-label', 'Switch lighting and material (current: ' + preset.name + ')');
+        materialBtn.title = 'Switch lighting and material (' + preset.name + ')';
+        materialBtn.dataset.cadMaterial = preset.name.toLowerCase();
+      }
+      if (!silent) announce('Lighting and material: ' + preset.name + '.');
+      renderNow();
+    }
+    function cycleAppearance() {
+      if (disposed || !ready || !material) return;
+      applyAppearance(appearanceIndex + 1, false);
+    }
+    function applyModelTransform(options, silent) {
+      var next = options || {};
+      var requestedScale = Number(next.scale);
+      if (!(requestedScale > 0) || !isFinite(requestedScale)) requestedScale = 1;
+      var changedScale = requestedScale !== modelScale;
+      modelScale = requestedScale;
+      centeredOnPlate = !!next.centerOnBuildPlate;
+      desiredTransform = { scale: modelScale, centerOnBuildPlate: centeredOnPlate };
+      if (disposed || !ready || !mesh || !baseSize || !(baseRadius > 0) || !homePosition || !homeTarget) return;
+      mesh.scale.setScalar(modelScale);
+      var scaledSize = baseSize.clone().multiplyScalar(modelScale);
+      var scaledRadius = baseRadius * modelScale;
+      var floor = -scaledSize.y / 2;
+      if (grid) { grid.scale.setScalar(modelScale); grid.position.y = floor; }
+      if (ground) { ground.scale.setScalar(modelScale); ground.position.y = floor - scaledRadius * 0.0008; }
+      if (keyLight) {
+        keyLight.position.set(scaledRadius * 3.0, scaledRadius * 4.6, scaledRadius * 3.4);
+        if (keyLight.shadow) {
+          keyLight.shadow.camera.left = -scaledRadius * 2.6;
+          keyLight.shadow.camera.right = scaledRadius * 2.6;
+          keyLight.shadow.camera.top = scaledRadius * 2.6;
+          keyLight.shadow.camera.bottom = -scaledRadius * 2.6;
+          keyLight.shadow.camera.near = Math.max(0.01, scaledRadius * 0.1);
+          keyLight.shadow.camera.far = scaledRadius * 14;
+          keyLight.shadow.normalBias = scaledRadius * 0.02;
+          keyLight.shadow.camera.updateProjectionMatrix();
+        }
+      }
+      if (fillLight) fillLight.position.set(-scaledRadius * 3.2, scaledRadius * 1.8, -scaledRadius * 2.4);
+      if (rimLight) rimLight.position.set(-scaledRadius * 2.2, scaledRadius * 3.2, -scaledRadius * 3.4);
+      var dist = (scaledRadius / Math.sin((fovDegrees * Math.PI / 180) / 2)) * 1.08;
+      homeTarget.set(0, 0, 0);
+      homePosition.set(0.95, 0.66, 1.12).normalize().multiplyScalar(dist);
+      if (controls) {
+        controls.minDistance = dist * 0.28;
+        controls.maxDistance = dist * 3.4;
+      }
+      if (changedScale) {
+        cancelResetTween();
+        if (rafLoop) { window.cancelAnimationFrame(rafLoop); rafLoop = 0; }
+        interacting = false;
+        applyHomeView();
+      } else {
+        renderNow();
+      }
+      if (!silent) announce(modelScale === 1 ? 'Model scale reset to 100%.' : 'Model scaled to ' + Math.round(modelScale * 100) + '%.');
     }
     function onMotionChange() {
       reduced = cadPrefersReduced();
@@ -7133,7 +7314,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           settleControls();
           applyHomeView();
         }
-      } else if (interacting) {
+      } else if (interacting && !isHidden()) {
         startLoop();
       }
     }
@@ -7162,8 +7343,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       geometry.computeBoundingSphere();
       var radius = geometry.boundingSphere && isFinite(geometry.boundingSphere.radius) ? geometry.boundingSphere.radius : Math.max(size.x, size.y, size.z) / 2;
       if (!(radius > 0)) throw new Error('STL is empty.');
+      baseSize = size.clone();
+      baseRadius = radius;
       var floorY = -size.y / 2;
-      var fov = 36;
+      fovDegrees = 36;
+      var fov = fovDegrees;
       var dist = (radius / Math.sin((fov * Math.PI / 180) / 2)) * 1.08;
       var dims = currentSize();
       frameWidth = dims.width;
@@ -7178,6 +7362,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
       renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
       renderer.setClearColor(0x000000, 0);
+      // Cap the drawing buffer at 2x device pixels to keep orbit frames fast on high-DPI screens.
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(frameWidth, frameHeight, false);
       if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -7213,13 +7398,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         keyLight.shadow.camera.updateProjectionMatrix();
       }
       scene.add(keyLight);
-      var fillLight = new THREE.DirectionalLight(0xb9c7d9, 0.9);
+      fillLight = new THREE.DirectionalLight(0xb9c7d9, 0.9);
       fillLight.position.set(-radius * 3.2, radius * 1.8, -radius * 2.4);
       scene.add(fillLight);
-      var rimLight = new THREE.DirectionalLight(0xff9d7d, 0.7);
+      rimLight = new THREE.DirectionalLight(0xff9d7d, 0.7);
       rimLight.position.set(-radius * 2.2, radius * 3.2, -radius * 3.4);
       scene.add(rimLight);
-      scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
+      scene.add(ambientLight);
 
       var footprint = Math.max(size.x, size.z, radius * 1.15);
       var gridSize = cadNiceGridSize(footprint * 2.2);
@@ -7269,6 +7455,23 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 
       motionHandler = onMotionChange;
       addMediaChangeListener(reducedMotionQuery, motionHandler);
+      visibilityHandler = function () {
+        if (disposed) return;
+        if (isHidden()) pauseAnimation();
+        else resumeAnimation();
+      };
+      document.addEventListener('visibilitychange', visibilityHandler);
+      if (typeof IntersectionObserver !== 'undefined' && root) {
+        intersectionObserver = new IntersectionObserver(function (entries) {
+          if (disposed || !entries || !entries.length) return;
+          var nextVisible = !!entries[entries.length - 1].isIntersecting;
+          if (nextVisible === inView) return;
+          inView = nextVisible;
+          if (isHidden()) pauseAnimation();
+          else resumeAnimation();
+        }, { threshold: 0.01 });
+        intersectionObserver.observe(root);
+      }
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(function () { resize(); });
         resizeObserver.observe(root);
@@ -7279,7 +7482,9 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       wireframe = false;
       wireBtn.disabled = false;
       resetBtn.disabled = false;
+      if (materialBtn) materialBtn.disabled = false;
       wireBtn.setAttribute('aria-pressed', 'false');
+      applyAppearance(appearanceIndex, true);
       loading.hidden = true;
       fallback.hidden = true;
       toolbar.hidden = false;
@@ -7289,7 +7494,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       root.setAttribute('aria-busy', 'false');
       ready = true;
       resize();
-      renderNow();
+      if (desiredTransform && (desiredTransform.scale !== 1 || desiredTransform.centerOnBuildPlate)) {
+        applyModelTransform(desiredTransform, true);
+      } else {
+        renderNow();
+      }
       rafLayout = window.requestAnimationFrame(function () {
         rafLayout = 0;
         resize();
@@ -7299,10 +7508,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     function boot() {
       if (disposed) return;
       setLoadingState();
-      if (!cadWebGLSupported()) {
-        showFallback('3D preview needs WebGL. This browser or device cannot draw it here. Use the download buttons.');
-        return;
-      }
       var fetchPromise;
       if (cache.bytes) {
         fetchPromise = Promise.resolve(cache.bytes);
@@ -7319,18 +7524,26 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           return response.arrayBuffer();
         });
       }
-      Promise.all([cadLoadThree(), fetchPromise]).then(function (values) {
+      fetchPromise.then(function (bytes) {
         if (disposed) return;
         abortController = null;
-        var libs = values[0];
-        var bytes = values[1];
         if (!cache.bytes) cache.bytes = bytes;
-        try {
-          setup(libs, bytes);
-        } catch (error) {
-          disposeResources();
-          showFallback('Could not show the 3D preview. The STL mesh may be invalid. Use the download buttons.');
+        if (typeof opts.onModelBytes === 'function') {
+          try { opts.onModelBytes(bytes); } catch (error) { /* checker updates are best-effort */ }
         }
+        if (!cadWebGLSupported()) {
+          showFallback('3D preview needs WebGL. This browser or device cannot draw it here. Use the checker and download buttons.');
+          return;
+        }
+        return cadLoadThree().then(function (libs) {
+          if (disposed) return;
+          try {
+            setup(libs, bytes);
+          } catch (error) {
+            disposeResources();
+            showFallback('Could not show the 3D preview. The STL mesh may be invalid. Use the download buttons.');
+          }
+        });
       }).catch(function (error) {
         if (disposed) return;
         if (error && error.name === 'AbortError') return;
@@ -7347,7 +7560,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       root: root,
       dispose: dispose,
       resetCamera: resetCamera,
-      toggleWireframe: setWireframe
+      toggleWireframe: setWireframe,
+      cycleAppearance: cycleAppearance,
+      setAppearance: applyAppearance,
+      applyModelTransform: applyModelTransform
     };
     cadViewerRegistry.push(controller);
     boot();
@@ -7428,6 +7644,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     wireBtn.setAttribute('aria-label', 'Toggle wireframe');
     wireBtn.title = 'Toggle wireframe';
     wireBtn.disabled = true;
+    var materialBtn = el('button', 'cad-tool cad-material');
+    materialBtn.type = 'button';
+    materialBtn.innerHTML = CAD_MATERIAL_ICON + '<span class="cad-material-label">Material: Clay</span>';
+    materialBtn.setAttribute('aria-label', 'Switch lighting and material (current: Clay)');
+    materialBtn.title = 'Switch lighting and material (Clay)';
+    materialBtn.dataset.cadMaterial = 'clay';
+    materialBtn.disabled = true;
     var resetBtn = el('button', 'cad-tool cad-reset');
     resetBtn.type = 'button';
     resetBtn.innerHTML = CAD_RESET_ICON + '<span>Reset camera</span>';
@@ -7435,6 +7658,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     resetBtn.title = 'Reset camera';
     resetBtn.disabled = true;
     toolbar.appendChild(wireBtn);
+    toolbar.appendChild(materialBtn);
     toolbar.appendChild(resetBtn);
     viewport.appendChild(toolbar);
 
@@ -7454,9 +7678,96 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     fallback.hidden = true;
     viewport.appendChild(fallback);
 
-    var hint = el('p', 'cad-hint', 'Drag to orbit · Pinch or scroll to zoom');
+    var hint = el('p', 'cad-hint', 'Drag to orbit · Right-drag or arrow keys to pan · Scroll to zoom');
     hint.hidden = true;
     viewport.appendChild(hint);
+
+    var checker = el('section', 'cad-checker');
+    checker.setAttribute('aria-label', 'Interactive 3D Viewer & 3D Printing Checker');
+    var checkerHead = el('div', 'cad-checker-head');
+    checkerHead.appendChild(el('span', 'cad-checker-title', 'Interactive 3D Viewer & 3D Printing Checker'));
+    var checkerStatus = el('span', 'cad-checker-status', cadInfo.stl ? 'Loading STL mesh…' : 'Waiting for STL mesh');
+    checkerStatus.setAttribute('role', 'status');
+    checkerStatus.setAttribute('aria-live', 'polite');
+    checkerStatus.dataset.state = cadInfo.stl ? 'loading' : '';
+    checkerHead.appendChild(checkerStatus);
+    checker.appendChild(checkerHead);
+
+    var stats = el('dl', 'cad-stats');
+    function addCadStat(label) {
+      var stat = el('div', 'cad-stat');
+      stat.appendChild(el('dt', '', label));
+      var value = el('dd', '', '—');
+      stat.appendChild(value);
+      stats.appendChild(stat);
+      return value;
+    }
+    var bboxStat = addCadStat('Bounding box');
+    var volumeStat = addCadStat('Estimated volume');
+    var trianglesStat = addCadStat('Triangles');
+    var wallStat = addCadStat('Min wall');
+    checker.appendChild(stats);
+
+    var warningsList = el('ul', 'cad-warnings');
+    warningsList.setAttribute('aria-label', 'Printability warnings');
+    var checkerNote = el(
+      'li',
+      'cad-warning is-ok',
+      cadInfo.stl ? 'Waiting for the STL mesh before checking.' : 'Compile or open an STL mesh to run the print check.'
+    );
+    warningsList.appendChild(checkerNote);
+    checker.appendChild(warningsList);
+
+    var printControls = el('div', 'cad-print-controls');
+    var scaleField = el('fieldset', 'cad-scale');
+    scaleField.appendChild(el('legend', '', 'Scale Model'));
+    var scaleInput = el('input');
+    scaleInput.type = 'number';
+    scaleInput.id = 'cad-scale-input-' + seq;
+    scaleInput.min = '1';
+    scaleInput.max = '1000';
+    scaleInput.step = '1';
+    scaleInput.value = '100';
+    scaleInput.inputMode = 'decimal';
+    scaleInput.disabled = true;
+    scaleInput.setAttribute('aria-label', 'Scale model value');
+    var scaleUnit = el('select');
+    scaleUnit.id = 'cad-scale-unit-' + seq;
+    scaleUnit.disabled = true;
+    scaleUnit.setAttribute('aria-label', 'Scale model unit');
+    var scalePercentOption = el('option', '', '%');
+    scalePercentOption.value = 'percent';
+    var scaleHeightOption = el('option', '', 'mm height');
+    scaleHeightOption.value = 'height';
+    scaleUnit.appendChild(scalePercentOption);
+    scaleUnit.appendChild(scaleHeightOption);
+    var scaleApply = el('button', 'cad-scale-apply', 'Apply');
+    scaleApply.type = 'button';
+    scaleApply.disabled = true;
+    scaleApply.setAttribute('aria-label', 'Scale Model');
+    scaleApply.title = 'Scale Model by percent or target height in mm';
+    scaleField.appendChild(scaleInput);
+    scaleField.appendChild(scaleUnit);
+    scaleField.appendChild(scaleApply);
+    var printActions = el('div', 'cad-print-actions');
+    var centerBtn = el('button', 'cad-print-btn cad-center-plate');
+    centerBtn.type = 'button';
+    centerBtn.innerHTML = CAD_CENTER_ICON + '<span>Center on Build Plate</span>';
+    centerBtn.disabled = true;
+    centerBtn.setAttribute('aria-label', 'Center on Build Plate');
+    centerBtn.title = 'Center the model on X/Y and set its lowest point to Z=0';
+    var exportBtn = el('button', 'cad-print-btn cad-export-stl');
+    exportBtn.type = 'button';
+    exportBtn.innerHTML = CAD_EXPORT_ICON + '<span>Export .stl</span>';
+    exportBtn.disabled = true;
+    exportBtn.setAttribute('aria-label', 'Export .stl');
+    exportBtn.title = 'Download the current scaled and centered STL';
+    printActions.appendChild(centerBtn);
+    printActions.appendChild(exportBtn);
+    printControls.appendChild(scaleField);
+    printControls.appendChild(printActions);
+    checker.appendChild(printControls);
+    body.appendChild(checker);
 
     var actions = el('div', 'result-actions cad-actions');
     var ordered = [];
@@ -7527,6 +7838,181 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     var collapsed = false;
     var cache = { bytes: null };
     var localState = { source: '', info: null, controller: null, compiling: null };
+    var inspectorModule = null;
+    var checkerLoadSeq = 0;
+    var meshState = {
+      baseBytes: null,
+      baseAnalysis: null,
+      currentAnalysis: null,
+      transform: { scale: 1, centerOnBuildPlate: false }
+    };
+
+    function cadMetric(value, digits) {
+      if (!Number.isFinite(value)) return '0';
+      var abs = Math.abs(value);
+      if (abs >= 1000) return value.toLocaleString('en-US', { maximumFractionDigits: 0 });
+      var places = abs >= 100 ? 1 : abs >= 10 ? Math.min(digits || 2, 2) : Math.min((digits || 2) + 1, 3);
+      return value.toFixed(places).replace(/\.?0+$/, '');
+    }
+    function cadDimensionsText(analysis) {
+      var values = analysis.dimensionsMm.values;
+      return cadMetric(values[0], 2) + ' × ' + cadMetric(values[1], 2) + ' × ' + cadMetric(values[2], 2) + ' mm';
+    }
+    function cadVolumeText(analysis) {
+      var value = analysis.volumeCm3;
+      if (value >= 100) return value.toFixed(0) + ' cm³';
+      if (value >= 10) return value.toFixed(1) + ' cm³';
+      if (value >= 1) return value.toFixed(2) + ' cm³';
+      return value.toFixed(3) + ' cm³';
+    }
+    function setCheckerStatus(text, state) {
+      if (!checkerStatus) return;
+      checkerStatus.textContent = text;
+      checkerStatus.dataset.state = state || '';
+    }
+    function setCheckerControlsEnabled(enabled) {
+      scaleInput.disabled = !enabled;
+      scaleUnit.disabled = !enabled;
+      scaleApply.disabled = !enabled;
+      centerBtn.disabled = !enabled;
+      exportBtn.disabled = !enabled;
+    }
+    function showCheckerUnavailable(message) {
+      if (meshState.baseAnalysis) {
+        setCheckerStatus('STL check ready; 3D preview unavailable.', 'warn');
+        return;
+      }
+      bboxStat.textContent = '—';
+      volumeStat.textContent = '—';
+      trianglesStat.textContent = '—';
+      wallStat.textContent = '—';
+      clear(warningsList);
+      warningsList.appendChild(el('li', 'cad-warning is-ok', message || 'STL mesh unavailable.'));
+      setCheckerStatus('STL unavailable', 'error');
+      setCheckerControlsEnabled(false);
+    }
+    function renderChecker(analysis, statusText) {
+      if (!analysis) return;
+      var wallEstimated = !!(analysis.wallCheck && analysis.wallCheck.estimated);
+      bboxStat.textContent = cadDimensionsText(analysis);
+      volumeStat.textContent = cadVolumeText(analysis);
+      trianglesStat.textContent = analysis.triangleCount.toLocaleString('en-US');
+      wallStat.textContent = wallEstimated ? '≈ ' + cadMetric(analysis.minWallMm, 2) + ' mm' : 'Not estimated';
+      clear(warningsList);
+      if (!analysis.warnings.length) {
+        var okText = wallEstimated
+          ? 'Print check passed: manifold mesh, grounded on the build plate, and sampled wall thickness looks printable.'
+          : 'Print check passed for manifold mesh and build plate. Wall thickness was not estimated for this mesh.';
+        warningsList.appendChild(el('li', 'cad-warning is-ok', okText));
+      } else {
+        analysis.warnings.forEach(function (warning) {
+          var item = el('li', 'cad-warning', warning.text);
+          item.dataset.code = warning.code;
+          warningsList.appendChild(item);
+        });
+      }
+      setCheckerControlsEnabled(true);
+      if (statusText) {
+        setCheckerStatus(statusText, analysis.warnings.length ? 'warn' : 'ok');
+      } else if (analysis.warnings.length) {
+        setCheckerStatus(analysis.warnings.length + ' print check warning' + (analysis.warnings.length === 1 ? '' : 's'), 'warn');
+      } else {
+        setCheckerStatus('Ready to slice', 'ok');
+      }
+    }
+    function syncScaleField(analysis, mode) {
+      if (!analysis) return;
+      if (mode) scaleUnit.value = mode;
+      if (scaleUnit.value === 'height') {
+        var baseForLimits = meshState.baseAnalysis || analysis;
+        var baseHeight = baseForLimits.dimensionsMm ? baseForLimits.dimensionsMm.height : 0;
+        var scaleLimits = (inspectorModule && inspectorModule.PRINT_CHECK_LIMITS) || { minScale: 0.01, maxScale: 100 };
+        if (baseHeight > 0) {
+          scaleInput.min = String(Number((baseHeight * scaleLimits.minScale).toPrecision(6)));
+          scaleInput.max = String(Number((baseHeight * scaleLimits.maxScale).toPrecision(6)));
+          scaleInput.step = baseHeight >= 10 ? '0.1' : '0.01';
+        } else {
+          scaleInput.min = '0.1';
+          scaleInput.max = '2000';
+          scaleInput.step = '0.1';
+        }
+        scaleInput.value = String(Number(analysis.dimensionsMm.height.toPrecision(6)));
+      } else {
+        scaleInput.min = '1';
+        scaleInput.max = '1000';
+        scaleInput.step = '1';
+        var percent = analysis.transform ? analysis.transform.scale * 100 : 100;
+        scaleInput.value = String(Number((Math.round(percent * 100) / 100).toFixed(2)));
+      }
+    }
+    function exportStlFileName() {
+      var sourceName = (cadInfo.stl && cadInfo.stl.name) || (cadInfo.scad && cadInfo.scad.name) || name || 'proxima-part.stl';
+      var base = String(sourceName).replace(/\.(scad|stl)$/i, '');
+      base = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'proxima-part';
+      return base + '.stl';
+    }
+    function hydrateChecker(bytes) {
+      if (!bytes) return;
+      if (meshState.baseBytes === bytes && meshState.baseAnalysis) return;
+      var loadId = ++checkerLoadSeq;
+      meshState.baseBytes = bytes;
+      meshState.baseAnalysis = null;
+      meshState.currentAnalysis = null;
+      meshState.transform = { scale: 1, centerOnBuildPlate: false };
+      setCheckerControlsEnabled(false);
+      setCheckerStatus('Analyzing STL mesh…', 'loading');
+      loadStlInspectorModule().then(function (mod) {
+        if (loadId !== checkerLoadSeq) return;
+        inspectorModule = mod;
+        var analysis;
+        try {
+          analysis = mod.analyzeStl(bytes);
+        } catch (error) {
+          meshState.baseBytes = null;
+          showCheckerUnavailable((error && error.message) || 'Could not analyze this STL mesh.');
+          return;
+        }
+        meshState.baseAnalysis = analysis;
+        meshState.currentAnalysis = analysis;
+        renderChecker(analysis);
+        syncScaleField(analysis, 'percent');
+        if (activeViewer && typeof activeViewer.applyModelTransform === 'function') activeViewer.applyModelTransform(meshState.transform);
+      }).catch(function (error) {
+        if (loadId !== checkerLoadSeq) return;
+        showCheckerUnavailable((error && error.message) || 'Could not load the STL geometry checker.');
+      });
+    }
+    function applyModelTransformFromChecker(options, announceMessage, statusLabel) {
+      if (!meshState.baseBytes || !meshState.baseAnalysis || !inspectorModule) return false;
+      var next = {
+        scale: options && options.scale != null ? options.scale : meshState.transform.scale,
+        centerOnBuildPlate: options && options.centerOnBuildPlate != null ? options.centerOnBuildPlate : meshState.transform.centerOnBuildPlate
+      };
+      var transformed;
+      try {
+        transformed = inspectorModule.transformAnalysis(meshState.baseAnalysis, next);
+      } catch (error) {
+        setCheckerStatus((error && error.message) || 'Could not transform this model.', 'error');
+        return false;
+      }
+      meshState.transform = {
+        scale: transformed.transform.scale,
+        centerOnBuildPlate: transformed.transform.centerOnBuildPlate
+      };
+      meshState.currentAnalysis = transformed;
+      renderChecker(transformed);
+      if (statusLabel) {
+        var label = typeof statusLabel === 'function' ? statusLabel(transformed) : statusLabel;
+        setCheckerStatus(label, transformed.warnings.length ? 'warn' : 'ok');
+      }
+      syncScaleField(transformed, null);
+      if (activeViewer && typeof activeViewer.applyModelTransform === 'function') activeViewer.applyModelTransform(meshState.transform);
+      if (announceMessage) announce(announceMessage);
+      return true;
+    }
+    function onCheckerFallback(message) {
+      if (!meshState.baseAnalysis) showCheckerUnavailable(message);
+    }
 
     function inlineScadSource() {
       if (msg.result && typeof msg.result.scad === 'string' && msg.result.scad.trim()) return msg.result.scad.trim();
@@ -7617,7 +8103,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     function startLocalPreview() {
       if (collapsed || activeViewer) return;
       if (!hasScadSource()) {
-        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'This card has no OpenSCAD source to compile. Ask again to build the part.');
+        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, materialBtn, 'This card has no OpenSCAD source to compile. Ask again to build the part.');
         return;
       }
       loading.hidden = false;
@@ -7637,17 +8123,23 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
           hint: hint,
           wireBtn: wireBtn,
           resetBtn: resetBtn,
+          materialBtn: materialBtn,
           cache: cache,
           fileName: name,
           stlArt: cadInfo.stl || {},
+          onModelBytes: hydrateChecker,
+          onFallback: onCheckerFallback,
           onDispose: function (viewer) { if (activeViewer === viewer) activeViewer = null; }
         });
+        if (activeViewer && meshState.baseAnalysis && typeof activeViewer.applyModelTransform === 'function') {
+          activeViewer.applyModelTransform(meshState.transform);
+        }
       }).catch(function (error) {
         if (collapsed || !card.isConnected) return;
         if (error && error.name === 'AbortError') {
-          showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'Local compile cancelled. Choose Preview 3D to try again.');
+          showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, materialBtn, 'Local compile cancelled. Choose Preview 3D to try again.');
         } else {
-          showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, (error && error.message) || 'Local OpenSCAD compile failed.');
+          showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, materialBtn, (error && error.message) || 'Local OpenSCAD compile failed.');
         }
         setLocalStatusNode(localStatus, (error && error.name === 'AbortError') ? 'Compile cancelled.' : ((error && error.message) || 'Local OpenSCAD compile failed.'), error && error.name === 'AbortError' ? 'warn' : 'error');
       });
@@ -7656,7 +8148,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
       if (activeViewer || collapsed) return;
       if (!cadInfo.stl || !cadInfo.stl.url) {
         if (hasScadSource()) { startLocalPreview(); return; }
-        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, 'No STL mesh or OpenSCAD source is available for this card yet. Regenerate the part to preview it.');
+        showCadFallbackUI(viewport, stage, toolbar, loading, fallback, hint, wireBtn, resetBtn, materialBtn, 'No STL mesh or OpenSCAD source is available for this card yet. Regenerate the part to preview it.');
         return;
       }
       activeViewer = createCadViewer({
@@ -7668,11 +8160,17 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
         hint: hint,
         wireBtn: wireBtn,
         resetBtn: resetBtn,
+        materialBtn: materialBtn,
         cache: cache,
         fileName: name,
         stlArt: cadInfo.stl,
+        onModelBytes: hydrateChecker,
+        onFallback: onCheckerFallback,
         onDispose: function (viewer) { if (activeViewer === viewer) activeViewer = null; }
       });
+      if (activeViewer && meshState.baseAnalysis && typeof activeViewer.applyModelTransform === 'function') {
+        activeViewer.applyModelTransform(meshState.transform);
+      }
     }
     function applyCollapsedState() {
       card.classList.toggle('is-collapsed', collapsed);
@@ -7697,8 +8195,60 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     wireBtn.addEventListener('click', function () {
       if (activeViewer) activeViewer.toggleWireframe();
     });
+    materialBtn.addEventListener('click', function () {
+      if (activeViewer) activeViewer.cycleAppearance();
+    });
     resetBtn.addEventListener('click', function () {
       if (activeViewer) activeViewer.resetCamera();
+    });
+    scaleUnit.addEventListener('change', function () {
+      syncScaleField(meshState.currentAnalysis || meshState.baseAnalysis, scaleUnit.value);
+    });
+    scaleInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        scaleApply.click();
+      }
+    });
+    scaleApply.addEventListener('click', function () {
+      if (!meshState.baseAnalysis || !inspectorModule) return;
+      var spec;
+      try {
+        spec = inspectorModule.resolveScale(meshState.baseAnalysis, scaleUnit.value, scaleInput.value);
+      } catch (error) {
+        setCheckerStatus((error && error.message) || 'Enter a valid scale value.', 'error');
+        return;
+      }
+      var modeLabel = spec.mode === 'height' ? cadMetric(spec.targetHeightMm, 2) + ' mm height' : cadMetric(spec.percent, 2) + '%';
+      applyModelTransformFromChecker(
+        { scale: spec.scale },
+        'Model scaled to ' + modeLabel + '.',
+        function (analysis) { return 'Scaled to ' + modeLabel + ' · ' + cadDimensionsText(analysis); }
+      );
+    });
+    centerBtn.addEventListener('click', function () {
+      if (!meshState.baseAnalysis || !inspectorModule) return;
+      applyModelTransformFromChecker(
+        { centerOnBuildPlate: true },
+        'Model centered on the build plate.',
+        function (analysis) { return 'Centered on build plate · ' + cadDimensionsText(analysis); }
+      );
+    });
+    exportBtn.addEventListener('click', function () {
+      if (!meshState.baseBytes || !meshState.baseAnalysis || !inspectorModule) return;
+      try {
+        var bytes = inspectorModule.exportBinaryStl(meshState.baseBytes, meshState.transform);
+        var fileName = exportStlFileName();
+        saveBlob(new Blob([bytes], { type: 'model/stl' }), fileName);
+        var analysis = meshState.currentAnalysis || meshState.baseAnalysis;
+        setCheckerStatus(
+          'Exported ' + fileName + ' · ' + cadDimensionsText(analysis) + ' · ' + cadVolumeText(analysis),
+          analysis.warnings.length ? 'warn' : 'ok'
+        );
+        announce('Exported ' + fileName + '. ' + cadDimensionsText(analysis) + ', ' + cadVolumeText(analysis) + '.');
+      } catch (error) {
+        setCheckerStatus((error && error.message) || 'Could not export the STL.', 'error');
+      }
     });
     if (localPreviewBtn) {
       localPreviewBtn.addEventListener('click', function () {
@@ -9150,6 +9700,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
   var artBinaryEl = $('artifact-binary');
   var artBinaryNameEl = $('artifact-binary-name');
   var artBinaryMetaEl = $('artifact-binary-meta');
+  var artCadPreviewEl = $('artifact-cad-preview');
   var artCodeEl = $('artifact-code');
   var artEditorShellEl = $('artifact-editor-shell');
   var artCodeEditorEl = $('artifact-code-editor');
@@ -10605,16 +11156,52 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     if (title) frame.title = title;
     return loaded;
   }
+  function disposeArtifactCadPreview() {
+    if (!artCadPreviewEl) return;
+    disposeCadViewersIn(artCadPreviewEl);
+    clear(artCadPreviewEl);
+    artCadPreviewEl.hidden = true;
+    delete artCadPreviewEl.dataset.artifactId;
+  }
   function clearArtifactPreviewFrame() {
     detachArtifactFrame(artFrameEl);
+    disposeArtifactCadPreview();
   }
   function clearArtifactLiveFrame() {
     detachArtifactFrame(artLiveFrameEl);
+  }
+  function renderArtifactCadPreview(artifact) {
+    if (!artCadPreviewEl) return;
+    if (artCadPreviewEl.dataset.artifactId === artifact.id && artCadPreviewEl.firstChild) {
+      artCadPreviewEl.hidden = false;
+      return;
+    }
+    disposeArtifactCadPreview();
+    artCadPreviewEl.dataset.artifactId = artifact.id;
+    artCadPreviewEl.hidden = false;
+    var meta = [artifact.size ? formatBytes(artifact.size) : '', artifact.kindLabel || 'STL'].filter(Boolean);
+    var synthetic = {
+      id: artifact.messageId || null,
+      file: { name: artifact.name || 'part.stl', kicker: '3D CAD artifact', meta: meta },
+      artifacts: [artifact]
+    };
+    var card = buildCadFileCard(synthetic, [artifact], { stl: artifact, scad: null });
+    card.classList.add('cad-embedded-card');
+    artCadPreviewEl.appendChild(card);
   }
   function renderArtifactPreview(artifact) {
     if (!artifact) return;
     var code = artifact.code || '';
     var owner = artifactConsoleOwnerKey(artifact, code);
+    if (artifact.kind === 'stl' && artifact.url) {
+      detachArtifactFrame(artFrameEl);
+      if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
+      if (artBinaryEl) artBinaryEl.hidden = true;
+      renderArtifactCadPreview(artifact);
+      setArtifactConsoleTarget(null, 'stl:' + artifact.id + ':' + artifact.url, owner, false);
+      return;
+    }
+    disposeArtifactCadPreview();
     if (artifactBinaryOnly(artifact)) {
       detachArtifactFrame(artFrameEl);
       if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
@@ -11354,6 +11941,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
     syncArtifactOverlayBackground();
     detachArtifactFrame(artFrameEl);
     detachArtifactFrame(artLiveFrameEl);
+    disposeArtifactCadPreview();
     if (artMarkdownEl) { artMarkdownEl.hidden = true; clear(artMarkdownEl); }
     if (artBinaryEl) artBinaryEl.hidden = true;
     if (artLiveMarkdownEl) { artLiveMarkdownEl.hidden = true; clear(artLiveMarkdownEl); }

@@ -70,6 +70,7 @@ jobs:
           node --check web/sw.js
           node --input-type=module --check < web/js/local-pptx.js
           node --input-type=module --check < web/js/local-stl.js
+          node --input-type=module --check < web/js/stl-inspector.js
           node --input-type=module --check < web/js/openscad-worker.js
 
       - name: Check desktop JavaScript syntax (main, quick, diagnostics, OpenSCAD worker)

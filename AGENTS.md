@@ -14,7 +14,7 @@
 
 | # | Mode | Trigger Keywords / Intent | Skill File | Primary Tools |
 |---|------|--------------------------|------------|---------------|
-| 1 | **WEB DESIGN / 3D** | website, landing page, UI, portfolio, p5.js, Three.js/WebGPU, GSAP, Magic UI, Motion, Lenis, scroll | `.agents/skills/web-design/SKILL.md` | File/Code tools |
+| 1 | **WEB DESIGN / 3D** | website, landing page, UI, portfolio, Three.js, GSAP, Lenis, scroll | `.agents/skills/web-design/SKILL.md` | File/Code tools |
 | 2 | **DEEP RESEARCH** | research, look up, compare, docs, latest, spec sheet, investigate | `.agents/skills/research/SKILL.md` | Web/Docs MCP + `./research-notes.md` |
 | 3 | **ROBOTICS / 3D PRINT** | OpenSCAD, CAD, STL, 3D print, bracket, gear, ESP32, Arduino, ROS, servo | `.agents/skills/robotics-3d/SKILL.md` | File/Code tools |
 | 4 | **STOCKS / WATCHLIST** | stock, ticker, price, watchlist, earnings, market cap, chart | `.agents/skills/stocks/SKILL.md` | Stock Data MCP |
@@ -30,7 +30,7 @@
 
 ## Keeping it Clean
 - Keep `my-ai-studio` strictly for HQ notes and routing rules.
-- Whenever I start a new website, app, or 3D project, create a new descriptive folder inside `/home/aayush-kumar/Projects/` and put all project files there.
+- Whenever starting a new website, app, or 3D project, create a new descriptive folder inside `~/Proxima-Projects/` (the user's home directory `Proxima-Projects` folder on Linux, macOS, or Windows) and put all project files there.
 
 ## Installed Skills (.agents/skills)
 
@@ -83,7 +83,7 @@
 - **`using-superpowers`** (`.agents/skills/using-superpowers/SKILL.md`) — Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions
 - **`verification-before-completion`** (`.agents/skills/verification-before-completion/SKILL.md`) — Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
 - **`video-prompt`** (`.agents/skills/video-prompt/SKILL.md`)
-- **`web-design`** (`.agents/skills/web-design/SKILL.md`) — Default web builder: award-winning, viral-style interactive websites, scrollytelling product showcases, and high-FPS 3D web experiences with the mandatory p5.js 2.4.0 + Three.js r188 WebGPURenderer + GSAP 3.15.1 + Magic UI + Motion v15 stack.
+- **`web-design`** (`.agents/skills/web-design/SKILL.md`) — Builds award-winning, viral-style interactive websites, scrollytelling product showcases, and high-FPS 3D web experiences.
 - **`write-swift`** (`.agents/skills/write-swift/SKILL.md`) — How to write modern Swift well — modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet. Use when writing, reviewing, or migrating Swift, or when a concurrency error, a hang, a data race, a retain cycle, or a performance problem needs fixing.
 - **`writing-plans`** (`.agents/skills/writing-plans/SKILL.md`) — Use when you have a spec or requirements for a multi-step task, before touching code
 - **`writing-skills`** (`.agents/skills/writing-skills/SKILL.md`) — Use when creating new skills, editing existing skills, or verifying skills work before deployment
